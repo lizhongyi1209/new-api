@@ -336,6 +336,11 @@ func KlingMotionControl30Convert() func(c *gin.Context) {
 			"prompt":   prompt,
 			"metadata": metadata,
 		}
+		if options, ok := metadata["options"].(map[string]any); ok {
+			if ext, ok := options["external_task_id"].(string); ok && strings.TrimSpace(ext) != "" {
+				c.Set("kling_external_task_id", strings.TrimSpace(ext))
+			}
+		}
 		jsonData, err := common.Marshal(unifiedReq)
 		if err != nil {
 			c.Next()

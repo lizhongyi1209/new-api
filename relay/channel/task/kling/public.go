@@ -20,6 +20,21 @@ func isKling40Action(action string) bool {
 	}
 }
 
+// UsesKlingOfficialEnvelope reports whether a submit answers in Kling's
+// official {code, message, request_id, data} envelope. Kling 4.0, Flash, the
+// unified 3.0 routes and Image 4.0 always do. 3.0 Motion Control does when it
+// is called at Kling's own root path; /kling/motion-control/kling-3.0 keeps the
+// earlier task_id contract for existing clients.
+func UsesKlingOfficialEnvelope(c *gin.Context, action string) bool {
+	if isKling40Action(action) || isKlingImage40Action(action) {
+		return true
+	}
+	if action != constant.TaskActionMotionControl30 || c == nil || c.Request == nil || c.Request.URL == nil {
+		return false
+	}
+	return !strings.HasPrefix(c.Request.URL.Path, "/kling/")
+}
+
 func kling40UpstreamSlug(info *relaycommon.RelayInfo) string {
 	if info == nil {
 		return "kling-4.0"

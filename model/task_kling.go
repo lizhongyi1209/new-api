@@ -2,7 +2,9 @@ package model
 
 import "github.com/QuantumNous/new-api/constant"
 
-// Kling40TaskActions are the persisted actions for Kling 4.0 and 4.0 Flash.
+// Kling40TaskActions are the persisted actions that Kling's official task
+// queries (GET/POST /tasks) answer: Kling 4.0, Flash, the unified 3.0 routes,
+// Image 4.0 and 3.0 Motion Control.
 func Kling40TaskActions() []string {
 	return []string{
 		constant.TaskActionKling40Text,
@@ -10,6 +12,7 @@ func Kling40TaskActions() []string {
 		constant.TaskActionKling40Omni,
 		constant.TaskActionKlingImage40,
 		constant.TaskActionKlingLongImage40,
+		constant.TaskActionMotionControl30,
 	}
 }
 

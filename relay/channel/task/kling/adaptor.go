@@ -463,7 +463,10 @@ func (a *TaskAdaptor) validateVideoRequest(c *gin.Context, info *relaycommon.Rel
 		if err := validateMotionControl30Request(body); err != nil {
 			return service.TaskErrorWrapperLocal(err, "invalid_request", http.StatusBadRequest)
 		}
-		return relaycommon.ValidateTaskRequestWithOptionalPrompt(c, info, constant.TaskActionMotionControl30)
+		if taskErr := relaycommon.ValidateTaskRequestWithOptionalPrompt(c, info, constant.TaskActionMotionControl30); taskErr != nil {
+			return taskErr
+		}
+		return claimKlingExternalTaskID(c, info, req.Metadata)
 	}
 	if strings.Contains(c.Request.URL.Path, "motion-control") {
 		return relaycommon.ValidateBasicTaskRequest(c, info, constant.TaskActionMotionControl)
@@ -672,7 +675,7 @@ func (a *TaskAdaptor) DoResponse(c *gin.Context, resp *http.Response, info *rela
 		return
 	}
 
-	if isKling40Action(info.Action) {
+	if UsesKlingOfficialEnvelope(c, info.Action) {
 		c.JSON(http.StatusOK, Kling40CreateResponse(c, info, responseBody))
 		return resolvedTaskID, responseBody, nil
 	}

@@ -915,15 +915,13 @@ func presentTaskSubmission(c *gin.Context, outcome *taskSubmissionOutcome) {
 		}
 	}
 	if constant.IsOfficialVideoPlugin(outcome.Task.Platform) {
-		switch outcome.Task.Action {
-		case constant.TaskActionKling40Text, constant.TaskActionKling40Image, constant.TaskActionKling40Omni,
-			constant.TaskActionKlingImage40, constant.TaskActionKlingLongImage40:
+		if kling.UsesKlingOfficialEnvelope(c, outcome.Task.Action) {
 			c.JSON(http.StatusOK, kling.Kling40CreateResponse(c, outcome.RelayInfo, outcome.Task.Data))
-		default:
-			video := outcome.Task.ToOpenAIVideo()
-			video.TaskID = outcome.Task.TaskID
-			c.JSON(http.StatusOK, video)
+			return
 		}
+		video := outcome.Task.ToOpenAIVideo()
+		video.TaskID = outcome.Task.TaskID
+		c.JSON(http.StatusOK, video)
 		return
 	}
 	createdAt := outcome.Task.CreatedAt

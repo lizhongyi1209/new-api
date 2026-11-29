@@ -68,5 +68,20 @@ func TestUnifiedKlingRoutesMatchOfficialPaths(t *testing.T) {
 	require.True(t, routes["GET /kling/tasks"])
 	// The prefixed 3.0 Omni route keeps its earlier task contract.
 	require.True(t, routes["GET /kling/omni-video/kling-3.0-omni/:task_id"])
-	require.False(t, routes["POST /motion-control/kling-3.0"])
+	// 3.0 Motion Control is served at Kling's root path too, and the prefixed
+	// route keeps its earlier contract.
+	require.True(t, routes["POST /motion-control/kling-3.0"])
+	require.True(t, routes["GET /motion-control/kling-3.0/:task_id"])
+	require.True(t, routes["POST /kling/motion-control/kling-3.0"])
+	// Elements and voices answer at Kling's /v1/general paths and the /kling copy.
+	for _, prefix := range []string{"/v1/general", "/kling/v1/general"} {
+		require.True(t, routes["POST "+prefix+"/advanced-custom-elements"], prefix)
+		require.True(t, routes["GET "+prefix+"/advanced-custom-elements/:task_id"], prefix)
+		require.True(t, routes["GET "+prefix+"/advanced-presets-elements"], prefix)
+		require.True(t, routes["POST "+prefix+"/delete-advanced-elements"], prefix)
+		require.True(t, routes["POST "+prefix+"/custom-voices"], prefix)
+		require.True(t, routes["GET "+prefix+"/custom-voices/:id"], prefix)
+		require.True(t, routes["GET "+prefix+"/presets-voices"], prefix)
+		require.True(t, routes["POST "+prefix+"/delete-voices"], prefix)
+	}
 }

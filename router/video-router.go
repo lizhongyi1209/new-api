@@ -209,11 +209,23 @@ func SetVideoRouter(router *gin.Engine) {
 		klingMotionControl30Router.GET("/motion-control/kling-3.0/:task_id", controller.RelayKlingVideo30TaskFetch)
 	}
 
-	// Kling Official Element Management API (2024 New Version)
-	klingElementRouter := router.Group("/kling/v1/general")
-	klingElementRouter.Use(middleware.RouteTag("relay"))
-	klingElementRouter.Use(middleware.TokenOrUserAuth())
+	// The same Motion Control at Kling's own root path answers in the official
+	// envelope: data.id on submit, queried through /tasks like 4.0.
+	klingRootMotionControlRouter := router.Group("")
+	klingRootMotionControlRouter.Use(middleware.RouteTag("relay"), middleware.KlingOfficialErrors())
+	klingRootMotionControlRouter.Use(middleware.KlingMotionControl30Convert(), middleware.TokenAuth(), middleware.Distribute())
 	{
+		klingRootMotionControlRouter.POST("/motion-control/kling-3.0", controller.RelayTask)
+		klingRootMotionControlRouter.GET("/motion-control/kling-3.0/:task_id", controller.RelayKling40TaskFetch)
+	}
+
+	// Kling Official Element Management API (2024 New Version). Kling serves
+	// elements and voices at /v1/general; /kling/v1/general stays for existing
+	// clients.
+	for _, prefix := range []string{"/kling/v1/general", "/v1/general"} {
+		klingElementRouter := router.Group(prefix)
+		klingElementRouter.Use(middleware.RouteTag("relay"))
+		klingElementRouter.Use(middleware.TokenOrUserAuth())
 		klingElementRouter.POST("/advanced-custom-elements", controller.CreateKlingOfficialElement)
 		klingElementRouter.GET("/advanced-custom-elements/:task_id", controller.QueryKlingOfficialElement)
 		klingElementRouter.GET("/advanced-custom-elements", controller.ListKlingOfficialElements)
@@ -224,8 +236,8 @@ func SetVideoRouter(router *gin.Engine) {
 		klingElementRouter.GET("/custom-voices/:id", controller.ProxyKlingGeneralAPI)
 		klingElementRouter.GET("/presets-voices", controller.ProxyKlingGeneralAPI)
 		klingElementRouter.POST("/delete-voices", controller.ProxyKlingGeneralAPI)
-		// Additional convenience routes for management
-		klingElementRouter.POST("/upload", controller.UploadAigcElementImage) // Reuse existing upload handler
+		// Additional convenience route for management.
+		klingElementRouter.POST("/upload", controller.UploadAigcElementImage)
 	}
 
 	// Jimeng official API routes - direct mapping to official API format
