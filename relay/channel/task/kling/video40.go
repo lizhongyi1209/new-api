@@ -200,7 +200,7 @@ func validateVideo40Settings(settings *video40Settings, action string, profile v
 	}
 	if settings.AspectRatio != nil {
 		switch *settings.AspectRatio {
-		case "21:9", "16:9", "9:16", "1:1":
+		case "21:9", "16:9", "9:16", "1:1", "4:3", "3:4":
 		case "adaptive":
 			if action != "omni" {
 				return fmt.Errorf("settings.aspect_ratio adaptive requires omni-video")

@@ -26,6 +26,10 @@ func TestKling40RequestValidation(t *testing.T) {
 		wantErr string
 	}{
 		{"text valid", `{"prompt":"A lake at dawn","settings":{"duration":30,"resolution":"1080p","aspect_ratio":"21:9"}}`, "text", ""},
+		{"text 4:3 ratio", `{"prompt":"A lake at dawn","settings":{"aspect_ratio":"4:3"}}`, "text", ""},
+		{"Flash text 3:4 ratio", `{"prompt":"A lake at dawn","settings":{"aspect_ratio":"3:4"}}`, "flash-text", ""},
+		{"omni 3:4 ratio", `{"contents":[{"type":"prompt","text":"dawn"}],"settings":{"aspect_ratio":"3:4"}}`, "omni", ""},
+		{"unknown ratio", `{"prompt":"A lake at dawn","settings":{"aspect_ratio":"5:4"}}`, "text", "invalid settings.aspect_ratio"},
 		{"text adaptive ratio", `{"prompt":"A lake at dawn","settings":{"aspect_ratio":"adaptive"}}`, "text", "settings.aspect_ratio adaptive requires omni-video"},
 		{"text duration overflow", `{"prompt":"A lake at dawn","settings":{"duration":31}}`, "text", "settings.duration must be between 3 and 30 seconds"},
 		{"image multiple keyframes", `{"contents":[{"type":"first_frame","url":"https://example.com/first.png"},{"type":"middle_frame","url":"https://example.com/middle.png","id":"middle"},{"type":"last_frame","url":"https://example.com/last.png"}]}`, "image", ""},
