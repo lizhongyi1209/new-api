@@ -96,7 +96,15 @@ func OpenAIResponsesRequestToClaudeMessages(c context.Context, info convmeta.Met
 		case ResponsesInputTypeFunctionCall:
 			claudeRequest.Messages = appendClaudeToolUse(claudeRequest.Messages, responsesFunctionCallItemToClaudeToolUse(item, "arguments"))
 		case ResponsesInputTypeCustomToolCall:
-			claudeRequest.Messages = appendClaudeToolUse(claudeRequest.Messages, responsesFunctionCallItemToClaudeToolUse(item, "input"))
+			// The custom tool is declared as a function taking one string
+			// argument, so its raw input is replayed in that shape even when
+			// the input itself happens to be JSON.
+			toolUse := responsesFunctionCallItemToClaudeToolUse(item, "input")
+			if toolUse.Name == "" {
+				return nil, fmt.Errorf("custom_tool_call item is missing name")
+			}
+			toolUse.Input = map[string]any{convmeta.CustomToolInputArgument: responsesArgumentsString(item["input"])}
+			claudeRequest.Messages = appendClaudeToolUse(claudeRequest.Messages, toolUse)
 		case ResponsesInputTypeFunctionCallOutput, ResponsesInputTypeCustomToolOutput:
 			claudeRequest.Messages = appendClaudeToolResult(claudeRequest.Messages, responsesFunctionOutputItemToClaudeToolResult(item))
 		default:
