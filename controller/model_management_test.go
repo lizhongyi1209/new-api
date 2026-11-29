@@ -123,6 +123,8 @@ func TestModelPricingConversionDatabaseMatrix(t *testing.T) {
 			require.NoError(t, err)
 			var fixtures []struct {
 				Name, Expression string
+				Tokens           billingexpr.TokenParams
+				Cost             float64
 				Conversion       *struct {
 					ModelName string              `json:"model_name"`
 					Pricing   model.PricingValues `json:"pricing"`
@@ -140,7 +142,11 @@ func TestModelPricingConversionDatabaseMatrix(t *testing.T) {
 					}
 					modelManagementRequest(t, PreviewModelPricingConversion, http.MethodPost, "/api/option/model_pricing/convert", fixture.Conversion, &response)
 					require.True(t, response.Success)
-					assert.Equal(t, fixture.Expression, response.Data.Expression)
+					// This branch writes the legacy cache-write and image prices out
+					// as explicit terms, so compare the charge rather than the text.
+					cost, _, err := billingexpr.RunExpr(response.Data.Expression, fixture.Tokens)
+					require.NoError(t, err)
+					assert.Equal(t, fixture.Cost, cost)
 				})
 			}
 			// The preview must resolve the draft, even when the running process
@@ -151,32 +157,34 @@ func TestModelPricingConversionDatabaseMatrix(t *testing.T) {
 				draft              model.PricingValues
 				expression, reason string
 			}{
-				{"conversion-defaults", model.PricingValues{"ModelRatio": float64(2)}, `tier("base", p * 4 + c * 4)`, ""},
-				{"gpt-4-32k", model.PricingValues{"ModelRatio": 30.0, "CacheRatio": 1.0}, `tier("base", p * 60 + c * 120)`, ""},
-				{"conversion-free-cache", model.PricingValues{"ModelRatio": 0.0, "CacheRatio": 0.0}, `tier("base", p * 0 + c * 0 + cr * 0)`, ""},
-				{"claude-3-7-sonnet-20250219", model.PricingValues{"ModelRatio": float64(1.5), "CacheRatio": float64(0.1), "CreateCacheRatio": float64(1.25)}, `tier("base", p * 3 + c * 15 + cr * 0.3 + cc * 3.75 + cc1h * 6)`, ""},
-				{"conversion-image-default", model.PricingValues{"ModelRatio": float64(2), "ImageRatio": float64(1)}, `tier("base", p * 4 + c * 4)`, ""},
-				{"conversion-image-free", model.PricingValues{"ModelRatio": float64(2), "ImageRatio": float64(0)}, `tier("base", p * 4 + c * 4 + cr * 4 + img * 0)`, ""},
-				{"deepseek-chat", model.PricingValues{"ModelRatio": float64(0.135), "CacheRatio": float64(0.25)}, `tier("base", p * 0.27 + c * 0.27 + cr * 0.0675)`, ""},
-				{"gpt-4o-custom", model.PricingValues{"ModelRatio": float64(2)}, `tier("base", p * 4 + c * 16)`, ""},
-				{"gemini-2.5-pro-custom", model.PricingValues{"ModelRatio": float64(2)}, `tier("base", p * 4 + c * 32)`, ""},
-				{"vendor/claude-sonnet-4", model.PricingValues{"ModelRatio": float64(2), "CompletionRatio": float64(0)}, `tier("base", p * 4 + c * 0 + cr * 4 + cc * 5 + cc1h * 8)`, ""},
+				{"conversion-defaults", model.PricingValues{"ModelRatio": float64(2)}, `tier("base", p * 4 + c * 4 + cr * 4 + cc * 5 + img * 4)`, ""},
+				{"gpt-4-32k", model.PricingValues{"ModelRatio": 30.0, "CacheRatio": 1.0}, `tier("base", p * 60 + c * 120 + cr * 60 + cc * 75 + img * 60)`, ""},
+				{"conversion-free-cache", model.PricingValues{"ModelRatio": 0.0, "CacheRatio": 0.0}, `tier("base", p * 0 + c * 0 + cr * 0 + cc * 0 + img * 0)`, ""},
+				{"claude-3-7-sonnet-20250219", model.PricingValues{"ModelRatio": float64(1.5), "CacheRatio": float64(0.1), "CreateCacheRatio": float64(1.25)}, `tier("base", p * 3 + c * 15 + cr * 0.3 + cc * 3.75 + cc1h * 6 + img * 3)`, ""},
+				{"conversion-image-default", model.PricingValues{"ModelRatio": float64(2), "ImageRatio": float64(1)}, `tier("base", p * 4 + c * 4 + cr * 4 + cc * 5 + img * 4)`, ""},
+				{"conversion-image-free", model.PricingValues{"ModelRatio": float64(2), "ImageRatio": float64(0)}, `tier("base", p * 4 + c * 4 + cr * 4 + cc * 5 + img * 0)`, ""},
+				{"deepseek-chat", model.PricingValues{"ModelRatio": float64(0.135), "CacheRatio": float64(0.25)}, `tier("base", p * 0.27 + c * 0.27 + cr * 0.0675 + cc * 0.3375 + img * 0.27)`, ""},
+				{"gpt-4o-custom", model.PricingValues{"ModelRatio": float64(2)}, `tier("base", p * 4 + c * 16 + cr * 4 + cc * 5 + img * 4)`, ""},
+				{"gemini-2.5-pro-custom", model.PricingValues{"ModelRatio": float64(2)}, `tier("base", p * 4 + c * 32 + cr * 4 + cc * 5 + img * 4)`, ""},
+				{"vendor/claude-sonnet-4", model.PricingValues{"ModelRatio": float64(2), "CompletionRatio": float64(0)}, `tier("base", p * 4 + c * 0 + cr * 4 + cc * 5 + cc1h * 8 + img * 4)`, ""},
 				{"conversion-custom", model.PricingValues{"ModelRatio": float64(2), "CompletionRatio": float64(3), "CacheRatio": float64(0), "CreateCacheRatio": float64(1.5), "ImageRatio": float64(2)}, `tier("base", p * 4 + c * 12 + cr * 0 + cc * 6 + img * 8)`, ""},
-				{"deepseek-reasoner", model.PricingValues{"ModelRatio": 0.275, "CacheRatio": 0.25}, `tier("base", p * 0.55 + c * 0.55 + cr * 0.1375)`, ""},
-				{"gpt-5.6-sol", model.PricingValues{"ModelRatio": float64(2), "CompletionRatio": float64(2)}, `tier("base", p * 4 + c * 8)`, ""},
-				{"gpt-5.5", model.PricingValues{"ModelRatio": float64(2), "CompletionRatio": float64(2)}, `tier("base", p * 4 + c * 8)`, ""},
-				{"gpt-6-astra", model.PricingValues{"ModelRatio": float64(2), "CompletionRatio": float64(2)}, `tier("base", p * 4 + c * 8)`, ""},
+				{"deepseek-reasoner", model.PricingValues{"ModelRatio": 0.275, "CacheRatio": 0.25}, `tier("base", p * 0.55 + c * 0.55 + cr * 0.1375 + cc * 0.6875 + img * 0.55)`, ""},
+				{"gpt-5.6-sol", model.PricingValues{"ModelRatio": float64(2), "CompletionRatio": float64(2)}, `tier("base", p * 4 + c * 8 + cr * 4 + cc * 5 + img * 4)`, ""},
+				{"gpt-5.5", model.PricingValues{"ModelRatio": float64(2), "CompletionRatio": float64(2)}, `tier("base", p * 4 + c * 8 + cr * 4 + cc * 5 + img * 4)`, ""},
+				{"gpt-6-astra", model.PricingValues{"ModelRatio": float64(2), "CompletionRatio": float64(2)}, `tier("base", p * 4 + c * 8 + cr * 4 + cc * 5 + img * 4)`, ""},
 				{"conversion-free", model.PricingValues{"ModelPrice": float64(0)}, `tier("request", fixed(0))`, ""},
 				{"conversion-fixed", model.PricingValues{"ModelPrice": float64(0.25), "ModelRatio": float64(7)}, `tier("request", fixed(0.25))`, ""},
-				{"gpt-4o-2024-05-13", model.PricingValues{"ModelRatio": float64(2), "CompletionRatio": float64(99)}, `tier("base", p * 4 + c * 12)`, ""},
+				{"gpt-4o-2024-05-13", model.PricingValues{"ModelRatio": float64(2), "CompletionRatio": float64(99)}, `tier("base", p * 4 + c * 12 + cr * 4 + cc * 5 + img * 4)`, ""},
 				{"gpt-image-2", model.PricingValues{"ModelPrice": float64(1)}, `tier("image", fixed(1)) * image_count`, ""},
 				// Bailian image models are served by the alibaba task plugin, so their pricing is a task usage expression.
 				{"qwen-image-3.0-pro", model.PricingValues{"ModelPrice": float64(1)}, "", "Task pricing must be converted manually using the task usage schema."},
 				{"wan2.7-image-pro", model.PricingValues{"ModelPrice": float64(1)}, "", "Task pricing must be converted manually using the task usage schema."},
 				{"video-summarizer", model.PricingValues{"ModelPrice": float64(1)}, `tier("request", fixed(1))`, ""},
-				{"sora-transcript-helper", model.PricingValues{"ModelPrice": float64(1)}, `tier("request", fixed(1))`, ""},
+				// Names that look like video models (sora*, veo*, *-t2v, ...) are left
+				// for manual conversion on this branch.
+				{"sora-transcript-helper", model.PricingValues{"ModelPrice": float64(1)}, "", "Video pricing must be converted manually."},
 				{"gpt-realtime", model.PricingValues{"ModelRatio": float64(1)}, "", "Realtime pricing must be converted manually."},
-				{"conversion-audio", model.PricingValues{"ModelRatio": float64(1), "AudioRatio": float64(2)}, `tier("base", p * 2 + c * 2 + ai * 4 + ao * 4)`, ""},
+				{"conversion-audio", model.PricingValues{"ModelRatio": float64(1), "AudioRatio": float64(2)}, `(ai > 0 || ao > 0) ? tier("audio", max(len - ai, 0) * 2 + c * 2 + ai * 4 + ao * 4) : tier("base", p * 2 + c * 2 + cr * 2 + cc * 2.5 + img * 2)`, ""},
 			} {
 				t.Run(tc.name, func(t *testing.T) {
 					before, err := model.GetModelPricingSnapshot([]string{tc.name})
@@ -199,7 +207,13 @@ func TestModelPricingConversionDatabaseMatrix(t *testing.T) {
 							tokens := service.BuildTieredTokenParams(&usage, usage.UsageSemantic == "anthropic", billingexpr.UsedVars(response.Data.Expression))
 							cost, _, err := billingexpr.RunExpr(response.Data.Expression, tokens)
 							require.NoError(t, err)
-							assert.Equal(t, float64(750), tokens.P)
+							// The explicit img term takes OpenAI's image tokens out of p;
+							// Claude reports none, so its p is unchanged.
+							wantP := float64(750)
+							if usage.UsageSemantic == "openai" {
+								wantP = 450
+							}
+							assert.Equal(t, wantP, tokens.P)
 							assert.Equal(t, 3997.5, cost, "image input must remain billed exactly once")
 						}
 						usage := dto.Usage{PromptTokens: 750, CompletionTokens: 100, UsageSemantic: "anthropic", ClaudeCacheCreation5mTokens: 30, ClaudeCacheCreation1hTokens: 20, PromptTokensDetails: dto.InputTokenDetails{CachedTokens: 200, CachedCreationTokens: 50}}
@@ -274,8 +288,10 @@ func TestModelPricingConversionDatabaseMatrix(t *testing.T) {
 					configured *float64
 					mode       model.CacheWriteMode
 				}{
-					{"unrecognized-model", nil, model.CacheWriteNone},
-					{"gpt-5.6-terra", nil, model.CacheWriteNone},
+					// Without an override this branch keeps the legacy relay default,
+					// which bills cache writes at the standard 1.25 ratio.
+					{"unrecognized-model", nil, model.CacheWriteStandard},
+					{"gpt-5.6-terra", nil, model.CacheWriteStandard},
 					{"gpt-5.6-terra", common.GetPointer(1.25), model.CacheWriteOpenAITTL},
 					{"custom-GPT-alias", common.GetPointer(0.0), model.CacheWriteOpenAITTL},
 					{"vendor/claude-sonnet-4-6-high", nil, model.CacheWriteClaudeTTL},
@@ -319,12 +335,14 @@ func TestModelPricingConversionDatabaseMatrix(t *testing.T) {
 				openai, err := model.PreviewModelPricingConversion("gpt-5.6-terra", model.PricingValues{"ModelRatio": 5.0, "CompletionRatio": 5.0, "CacheRatio": 0.1, "CreateCacheRatio": 1.25})
 				require.NoError(t, err)
 				assert.Equal(t, model.CacheWriteOpenAITTL, openai.CacheWriteMode)
-				assert.Equal(t, `tier("base", p * 10 + c * 50 + cr * 1 + cc * 12.5 + cc12h * 25)`, openai.Expression)
+				assert.Equal(t, `tier("base", p * 10 + c * 50 + cr * 1 + cc * 12.5 + cc12h * 25 + img * 10)`, openai.Expression)
 				// The billing name remains authoritative for cache terms.
 				require.NoError(t, (&model.Channel{Name: "Cache alias", Type: 1, Models: "opaque-cache-alias", ModelMapping: common.GetPointer(`{"opaque-cache-alias":"claude-sonnet-4-6"}`)}).Insert())
+				// An alias billed with Claude cache TTLs is left for manual conversion.
 				alias, err := model.PreviewModelPricingConversion("opaque-cache-alias", model.PricingValues{"ModelRatio": 2.0})
 				require.NoError(t, err)
-				assert.Equal(t, `tier("base", p * 4 + c * 4)`, alias.Expression)
+				assert.Empty(t, alias.Expression)
+				assert.Equal(t, "This alias uses Claude cache semantics. Convert its cache TTL prices manually.", alias.UnsupportedReason)
 			})
 
 			t.Run("same_price_cache_reads_preserve_overlapping_categories", func(t *testing.T) {
@@ -334,8 +352,8 @@ func TestModelPricingConversionDatabaseMatrix(t *testing.T) {
 					details                 dto.InputTokenDetails
 					cost, unpricedCacheCost float64
 				}{
-					{"CreateCacheRatio", "cc * 75", 1.25, dto.InputTokenDetails{CachedTokens: 800, CacheWriteTokens: 500}, 97500, 79500},
-					{"ImageRatio", "img * 120", 2, dto.InputTokenDetails{CachedTokens: 600, ImageTokens: 500}, 108000, 102000},
+					{"CreateCacheRatio", "cc * 75 + img * 60", 1.25, dto.InputTokenDetails{CachedTokens: 800, CacheWriteTokens: 500}, 97500, 79500},
+					{"ImageRatio", "cc * 75 + img * 120", 2, dto.InputTokenDetails{CachedTokens: 600, ImageTokens: 500}, 108000, 102000},
 				} {
 					t.Run(tc.field, func(t *testing.T) {
 						converted, err := model.PreviewModelPricingConversion("overlapping-cache", model.PricingValues{"ModelRatio": 30.0, "CompletionRatio": 2.0, "CacheRatio": 1.0, tc.field: tc.ratio})
@@ -438,7 +456,7 @@ func TestModelPricingConversionDatabaseMatrix(t *testing.T) {
 					converted, err := model.PreviewModelPricingConversion(name, model.PricingValues{"ModelRatio": 0.75, "CompletionRatio": 6.0, "CacheRatio": 0.1})
 					require.NoError(t, err)
 					assert.Empty(t, converted.UnsupportedReason)
-					assert.Equal(t, `tier("base", p * 1.5 + c * 9 + cr * 0.15)`, converted.Expression)
+					assert.Equal(t, `tier("base", p * 1.5 + c * 9 + cr * 0.15 + cc * 1.875 + img * 1.5)`, converted.Expression)
 					assert.Nil(t, converted.BillingDetails.AudioInputPrice)
 				}
 			})

@@ -291,11 +291,13 @@ func GetModelPricingSnapshot(names []string) (*ModelPricingSnapshot, error) {
 				entry.UsageSchema, entry.UsageExamples = plugin.Meta.UsageForModel(target.Declared)
 			}
 		}
+		listedPlugins := make(map[string]bool)
 		for _, plugin := range generation.PluginsByModel(name) {
 			schema, examples := plugin.Meta.UsageForModel(name)
 			if len(schema) == 0 {
 				continue
 			}
+			listedPlugins[plugin.Meta.Key] = true
 			variant := PricingPluginVariant{
 				PluginKey: plugin.Meta.Key, PluginName: plugin.Meta.Name, Icon: plugin.Meta.Icon,
 				BillingUsageSchema:   jsplugin.CloneUsageSchema(schema),
@@ -325,6 +327,25 @@ func GetModelPricingSnapshot(names []string) (*ModelPricingSnapshot, error) {
 				entry.UsageExamples = variant.BillingUsageExamples
 			}
 		}
+		// A stored provider price whose plugin is gone, or no longer serves
+		// this model, stays visible as stale so an operator can review or
+		// remove it instead of it silently disappearing.
+		if configuredVariants, ok := configured[billing_setting.PluginBillingExprOption].(map[string]any); ok {
+			for _, key := range slices.Sorted(maps.Keys(configuredVariants)) {
+				if listedPlugins[key] {
+					continue
+				}
+				configuredExpr, _ := configuredVariants[key].(string)
+				variant := ModelPricingPluginVariant{
+					PluginKey: key, PluginName: key, Configured: configuredExpr,
+					UsageSchema: map[string]jsplugin.UsageFieldSchema{}, Stale: true,
+				}
+				if plugin, exists := generation.Get(key); exists {
+					variant.PluginName, variant.Icon = plugin.Meta.Name, plugin.Meta.Icon
+				}
+				entry.PluginVariants = append(entry.PluginVariants, variant)
+			}
+		}
 		result.Entries = append(result.Entries, entry)
 	}
 	// Preserve the existing settings editor's full-map interface. Built-in
@@ -351,8 +372,20 @@ func GetModelPricingSnapshot(names []string) (*ModelPricingSnapshot, error) {
 	return result, nil
 }
 
+// ValidateModelPricing checks a legacy option-API draft against the stored
+// pricing, so an unchanged override whose plugin is gone stays saveable.
 func ValidateModelPricing(name string, values PricingValues) error {
-	return validateModelPricing(DB, name, values, nil)
+	variants := make(map[string]any)
+	for key, expression := range billing_setting.GetPluginBillingExprCopy() {
+		if plugin, model, ok := billing_setting.SplitPluginBillingExprKey(key); ok && model == name {
+			variants[plugin] = expression
+		}
+	}
+	previous := PricingValues{billing_setting.PluginBillingExprOption: variants}
+	if expression, ok := billing_setting.GetBillingExpr(name); ok {
+		previous["billing_setting.billing_expr"] = expression
+	}
+	return validateModelPricing(DB, name, values, previous)
 }
 
 func validateModelPricing(db *gorm.DB, name string, values, previous PricingValues) error {
@@ -380,7 +413,7 @@ func validateModelPricing(db *gorm.DB, name string, values, previous PricingValu
 					if previousVariants[pluginKey] == expression {
 						continue
 					}
-					return fmt.Errorf("plugin %s does not declare model %s", pluginKey, name)
+					return fmt.Errorf("model %s: plugin %s does not declare this model", name, pluginKey)
 				}
 				schema, _ := plugin.Meta.UsageForModel(name)
 				if err := billing_setting.SmokeTestTaskExpr(expression, schema); err != nil {
