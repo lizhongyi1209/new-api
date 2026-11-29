@@ -551,8 +551,7 @@ func TaskGetAllTasks(startIdx int, num int, queryParams SyncTaskQueryParams) []*
 
 func GetTimedOutUnfinishedTasks(cutoffUnix int64, limit int) []*Task {
 	var tasks []*Task
-	err := DB.Where("progress != ?", "100%").
-		Where("status NOT IN ?", []string{TaskStatusFailure, TaskStatusSuccess}).
+	err := DB.Where("status NOT IN ?", []string{TaskStatusFailure, TaskStatusSuccess}).
 		Where("submit_time < ?", cutoffUnix).
 		Order("submit_time").
 		Limit(limit).
@@ -591,8 +590,8 @@ func GetAllUnFinishSyncTasks(limit int) []*Task {
 	// Image tasks are completed by their own request/polling paths; the
 	// Suno/video poller has no adaptor for these platforms.
 	imagePlatforms := []constant.TaskPlatform{constant.TaskPlatformAsyncImage, constant.TaskPlatformUnifiedImage, constant.TaskPlatformGenerateImage}
-	err = DB.Where("progress != ?", "100%").
-		Where("status NOT IN ?", []TaskStatus{TaskStatusFailure, TaskStatusSuccess}).
+	// Upstream progress can reach 100% before the task enters a terminal state.
+	err = DB.Where("status NOT IN ?", []TaskStatus{TaskStatusFailure, TaskStatusSuccess}).
 		Where("platform NOT IN ?", imagePlatforms).
 		Limit(limit).Order("id").Find(&tasks).Error
 	if err != nil {
@@ -609,7 +608,6 @@ func HasUnfinishedSyncTasks() bool {
 	var id int64
 	imagePlatforms := []constant.TaskPlatform{constant.TaskPlatformAsyncImage, constant.TaskPlatformUnifiedImage, constant.TaskPlatformGenerateImage}
 	err := DB.Model(&Task{}).
-		Where("progress != ?", "100%").
 		Where("status NOT IN ?", []TaskStatus{TaskStatusFailure, TaskStatusSuccess}).
 		Where("platform NOT IN ?", imagePlatforms).
 		Limit(1).
