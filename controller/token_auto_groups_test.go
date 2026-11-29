@@ -190,11 +190,11 @@ func TestAddTokenRejectsInvalidAutoGroups(t *testing.T) {
 	// and the localized message that identifies which validation fired.
 	require.NoError(t, i18n.Init())
 	tests := []struct {
-		name            string
-		maxCount        string
-		groups          []string
-		messageKey      string
-		messageArgs     map[string]any
+		name        string
+		maxCount    string
+		groups      []string
+		messageKey  string
+		messageArgs map[string]any
 	}{
 		{name: "over limit", maxCount: "1", groups: []string{"default", "vip"}, messageKey: i18n.MsgTokenAutoGroupsTooMany, messageArgs: map[string]any{"Max": 1}},
 		{name: "duplicate", maxCount: "5", groups: []string{"default", "default"}, messageKey: i18n.MsgTokenAutoGroupsDuplicate, messageArgs: map[string]any{"Group": "default"}},

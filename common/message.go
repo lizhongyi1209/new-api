@@ -7,8 +7,11 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Message carries a user-facing English source key and interpolation data.
-// The web console can translate the key while API callers receive readable text.
+// Message is text shown in the web console. Key is the English source text and
+// also its key in web/src/i18n/locales; Params fill its {{name}} placeholders.
+// The web console translates Key with Params, so the backend only renders the
+// English text, for API callers and log fallbacks. Params carry display-ready
+// values: format quota with logger.FormatQuota before passing it.
 type Message struct {
 	Key    string         `json:"key"`
 	Params map[string]any `json:"params,omitempty"`
@@ -22,10 +25,13 @@ func NewMessage(key string, params ...map[string]any) *Message {
 	return message
 }
 
+// Error renders the English text, so a Message can be returned as an error and
+// reach the web console through ApiError.
 func (m *Message) Error() string {
 	if len(m.Params) == 0 {
 		return m.Key
 	}
+	// One pass over the key, so a value that contains "{{name}}" stays as is.
 	pairs := make([]string, 0, len(m.Params)*2)
 	for name, value := range m.Params {
 		pairs = append(pairs, "{{"+name+"}}", fmt.Sprint(value))
@@ -33,6 +39,8 @@ func (m *Message) Error() string {
 	return strings.NewReplacer(pairs...).Replace(m.Key)
 }
 
+// Fields returns the response fields the web console translates. Callers put
+// the English text in the field their response shape already uses.
 func (m *Message) Fields() gin.H {
 	fields := gin.H{"message_key": m.Key}
 	if len(m.Params) > 0 {

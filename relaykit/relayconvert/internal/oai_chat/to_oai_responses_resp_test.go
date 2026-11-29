@@ -5,7 +5,7 @@ import (
 
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/relayconvert/convmeta"
-	"github.com/QuantumNous/new-api/relaykit/relayconvert/kitutil"
+	kitutil "github.com/QuantumNous/new-api/relaykit/relayconvert/kitutil"
 	"github.com/samber/lo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -41,6 +41,54 @@ func TestChatCompletionsResponseToResponsesPreservesTextToolCallsAndUsage(t *tes
 	assert.Equal(t, "call_1", resp.Output[1].CallId)
 	assert.Equal(t, "lookup", resp.Output[1].Name)
 	assert.Equal(t, `"{\"q\":\"x\"}"`, string(resp.Output[1].Arguments))
+}
+
+func TestChatCompletionsResponseToResponsesDropsEmptyNameToolCalls(t *testing.T) {
+	usage := dto.Usage{PromptTokens: 20, CompletionTokens: 5, TotalTokens: 25}
+	usage.PromptTokensDetails.CachedTokens = 7
+	usage.BillingUsage = dto.NewOpenAIChatBillingUsage(&usage)
+	message := dto.Message{Role: "assistant"}
+	message.SetToolCalls([]dto.ToolCallRequest{
+		{
+			ID:   "call_invalid",
+			Type: "function",
+			Function: dto.FunctionRequest{
+				Arguments: `{"ok":true}`,
+			},
+		},
+		{
+			ID:       "call_whitespace",
+			Function: dto.FunctionRequest{Name: " \t\n", Arguments: `{}`},
+		},
+		{
+			ID:   "call_valid",
+			Type: "function",
+			Function: dto.FunctionRequest{
+				Name:      "lookup",
+				Arguments: `{"q":"x"}`,
+			},
+		},
+	})
+
+	resp, convertedUsage, err := ChatCompletionsResponseToResponsesResponse(&dto.OpenAITextResponse{
+		Usage: usage,
+		Choices: []dto.OpenAITextResponseChoice{{
+			Message:      message,
+			FinishReason: "tool_calls",
+		}},
+	}, "resp_1")
+	require.NoError(t, err)
+
+	require.Len(t, resp.Output, 1)
+	assert.Equal(t, "call_valid", resp.Output[0].CallId)
+	assert.Equal(t, "lookup", resp.Output[0].Name)
+	assert.Equal(t, `"{\"q\":\"x\"}"`, string(resp.Output[0].Arguments))
+	assert.Equal(t, 20, convertedUsage.InputTokens)
+	assert.Equal(t, 5, convertedUsage.OutputTokens)
+	assert.Equal(t, 25, convertedUsage.TotalTokens)
+	require.NotNil(t, convertedUsage.InputTokensDetails)
+	assert.Equal(t, 7, convertedUsage.InputTokensDetails.CachedTokens)
+	assert.Equal(t, usage.BillingUsage, convertedUsage.BillingUsage)
 }
 
 func TestUsageFromChatUsagePreservesCacheCreationInputTokensAlone(t *testing.T) {
@@ -312,11 +360,8 @@ func TestChatCompletionsStreamToResponsesReopensItemsAfterMidStreamFinishReason(
 	}
 }
 
-func mustResponsesEventsFromChatChunk(t *testing.T, state *ChatToResponsesStreamState, chunk *dto.ChatCompletionsStreamResponse) []ChatToResponsesStreamEvent {
-	t.Helper()
-	events, err := ChatCompletionsStreamChunkToResponsesEvents(chunk, state)
-	require.NoError(t, err)
-	return events
+func execCustomToolState() *convmeta.ResponsesToolState {
+	return &convmeta.ResponsesToolState{CustomToolNames: map[string]struct{}{"exec": {}}}
 }
 
 func TestChatCompletionsResponseToResponsesRestoresCustomToolCalls(t *testing.T) {
@@ -416,6 +461,121 @@ func TestChatCompletionsStreamToResponsesRestoresCustomToolCalls(t *testing.T) {
 	assert.Equal(t, `"{\"ms\":1}"`, string(output[1].Arguments))
 }
 
-func execCustomToolState() *convmeta.ResponsesToolState {
-	return &convmeta.ResponsesToolState{CustomToolNames: map[string]struct{}{"exec": {}}}
+func TestChatCompletionsStreamToResponsesHoldsNamelessToolUntilNameArrives(t *testing.T) {
+	toolIndex := 0
+	chunk := func(call dto.ToolCallResponse) *dto.ChatCompletionsStreamResponse {
+		return &dto.ChatCompletionsStreamResponse{
+			Choices: []dto.ChatCompletionsStreamResponseChoice{
+				{Index: 0, Delta: dto.ChatCompletionsStreamResponseChoiceDelta{ToolCalls: []dto.ToolCallResponse{call}}},
+			},
+		}
+	}
+
+	t.Run("custom tool", func(t *testing.T) {
+		state := NewChatToResponsesStreamState("resp_1", "gpt-test")
+		state.Tools = execCustomToolState()
+		first := mustResponsesEventsFromChatChunk(t, state, chunk(dto.ToolCallResponse{Index: &toolIndex, ID: "call_exec", Function: dto.FunctionResponse{Arguments: `{"input":`}}))
+		for _, event := range first {
+			assert.NotEqual(t, responsesEventOutputItemAdded, event.Type)
+			assert.NotEqual(t, responsesEventFunctionArgsDelta, event.Type)
+		}
+		second := mustResponsesEventsFromChatChunk(t, state, chunk(dto.ToolCallResponse{Index: &toolIndex, Function: dto.FunctionResponse{Name: "exec", Arguments: `"ls"}`}}))
+		require.Len(t, second, 1)
+		assert.Equal(t, responsesEventOutputItemAdded, second[0].Type)
+		assert.Equal(t, responsesOutputTypeCustomToolCall, second[0].Payload.Item.Type)
+		done := FinalizeChatCompletionsStreamToResponses(state)
+		require.NotEmpty(t, done)
+		output := done[len(done)-1].Payload.Response.Output
+		require.Len(t, output, 1)
+		assert.Equal(t, `"ls"`, string(output[0].Input))
+	})
+
+	t.Run("function tool flushes held arguments", func(t *testing.T) {
+		state := NewChatToResponsesStreamState("resp_1", "gpt-test")
+		first := mustResponsesEventsFromChatChunk(t, state, chunk(dto.ToolCallResponse{Index: &toolIndex, Type: "function", Function: dto.FunctionResponse{Arguments: `{"ms":`}}))
+		require.Len(t, first, 1)
+		assert.Equal(t, responsesEventCreated, first[0].Type)
+		second := mustResponsesEventsFromChatChunk(t, state, chunk(dto.ToolCallResponse{Index: &toolIndex, ID: "call_wait", Function: dto.FunctionResponse{Name: "wait", Arguments: `1}`}}))
+		require.Len(t, second, 2)
+		assert.Equal(t, responsesEventOutputItemAdded, second[0].Type)
+		assert.Equal(t, responsesOutputTypeFunctionCall, second[0].Payload.Item.Type)
+		assert.Equal(t, "call_wait", second[0].Payload.Item.ID)
+		assert.Equal(t, "call_wait", second[0].Payload.Item.CallId)
+		assert.Equal(t, responsesEventFunctionArgsDelta, second[1].Type)
+		assert.Equal(t, "call_wait", second[1].Payload.ItemID)
+		assert.Equal(t, `{"ms":1}`, second[1].Payload.Delta)
+		done := FinalizeChatCompletionsStreamToResponses(state)
+		output := done[len(done)-1].Payload.Response.Output
+		require.Len(t, output, 1)
+		assert.Equal(t, "call_wait", output[0].ID)
+		assert.Equal(t, `"{\"ms\":1}"`, string(output[0].Arguments))
+	})
+
+	t.Run("held tool takes the next output index when announced", func(t *testing.T) {
+		state := NewChatToResponsesStreamState("resp_1", "gpt-test")
+		state.Tools = execCustomToolState()
+		waitIndex := 1
+		var events []ChatToResponsesStreamEvent
+		events = append(events, mustResponsesEventsFromChatChunk(t, state, chunk(dto.ToolCallResponse{Index: &toolIndex, ID: "call_exec"}))...)
+		events = append(events, mustResponsesEventsFromChatChunk(t, state, chunk(dto.ToolCallResponse{Index: &waitIndex, ID: "call_wait", Function: dto.FunctionResponse{Name: "wait", Arguments: `{}`}}))...)
+		events = append(events, mustResponsesEventsFromChatChunk(t, state, &dto.ChatCompletionsStreamResponse{
+			Choices: []dto.ChatCompletionsStreamResponseChoice{{Index: 0, Delta: dto.ChatCompletionsStreamResponseChoiceDelta{Content: lo.ToPtr("done")}}},
+		})...)
+		events = append(events, mustResponsesEventsFromChatChunk(t, state, chunk(dto.ToolCallResponse{Index: &toolIndex, Function: dto.FunctionResponse{Name: "exec", Arguments: `{"input":"ls"}`}}))...)
+		events = append(events, FinalizeChatCompletionsStreamToResponses(state)...)
+
+		var addedIndexes []int
+		var addedTypes []string
+		for _, event := range events {
+			if event.Type == responsesEventOutputItemAdded {
+				addedIndexes = append(addedIndexes, lo.FromPtr(event.Payload.OutputIndex))
+				addedTypes = append(addedTypes, event.Payload.Item.Type)
+			}
+		}
+		assert.Equal(t, []int{0, 1, 2}, addedIndexes)
+		assert.Equal(t, []string{responsesOutputTypeFunctionCall, responsesOutputTypeMessage, responsesOutputTypeCustomToolCall}, addedTypes)
+		output := events[len(events)-1].Payload.Response.Output
+		require.Len(t, output, 3)
+		assert.Equal(t, addedTypes, []string{output[0].Type, output[1].Type, output[2].Type})
+	})
+
+	t.Run("name never arrives", func(t *testing.T) {
+		for _, tools := range []*convmeta.ResponsesToolState{nil, execCustomToolState()} {
+			state := NewChatToResponsesStreamState("resp_1", "gpt-test")
+			state.EmitSequenceNumber = true
+			state.Tools = tools
+			missingIndex, validIndex, blankIndex := 0, 1, 2
+			var events []ChatToResponsesStreamEvent
+			events = append(events, mustResponsesEventsFromChatChunk(t, state, &dto.ChatCompletionsStreamResponse{
+				Choices: []dto.ChatCompletionsStreamResponseChoice{{Index: 0, Delta: dto.ChatCompletionsStreamResponseChoiceDelta{ToolCalls: []dto.ToolCallResponse{
+					{Index: &missingIndex, ID: "call_missing", Type: "function", Function: dto.FunctionResponse{Arguments: `{"ok":true}`}},
+					{Index: &validIndex, ID: "call_valid", Type: "function", Function: dto.FunctionResponse{Name: "lookup", Arguments: `{"q":"x"}`}},
+					{Index: &blankIndex, ID: "call_blank", Function: dto.FunctionResponse{Name: " \t\n", Arguments: `{}`}},
+				}}}},
+			})...)
+			events = append(events, FinalizeChatCompletionsStreamToResponses(state)...)
+
+			for i, event := range events {
+				require.NotNil(t, event.Payload.SequenceNumber)
+				assert.Equal(t, i, *event.Payload.SequenceNumber)
+				if event.Payload.OutputIndex != nil {
+					assert.Equal(t, 0, *event.Payload.OutputIndex)
+				}
+				if event.Payload.Item != nil {
+					assert.Equal(t, "call_valid", event.Payload.Item.CallId)
+				}
+			}
+			output := events[len(events)-1].Payload.Response.Output
+			require.Len(t, output, 1)
+			assert.Equal(t, "call_valid", output[0].CallId)
+			assert.Equal(t, "lookup", output[0].Name)
+		}
+	})
+}
+
+func mustResponsesEventsFromChatChunk(t *testing.T, state *ChatToResponsesStreamState, chunk *dto.ChatCompletionsStreamResponse) []ChatToResponsesStreamEvent {
+	t.Helper()
+	events, err := ChatCompletionsStreamChunkToResponsesEvents(chunk, state)
+	require.NoError(t, err)
+	return events
 }

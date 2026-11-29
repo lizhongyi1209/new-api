@@ -151,7 +151,7 @@ func SanitizeTaskAuditResponse(body []byte) json.RawMessage {
 // 实际扣费已由 BillingSession（PreConsumeBilling + SettleBilling）完成。
 func LogTaskConsumption(c *gin.Context, info *relaycommon.RelayInfo, taskID string, tasks ...*model.Task) int {
 	tokenName := c.GetString("token_name")
-	logContent := fmt.Sprintf("操作 %s", info.Action)
+	logContent := []*common.Message{common.NewMessage("Action {{action}}", map[string]any{"action": info.Action})}
 	var task *model.Task
 	if len(tasks) > 0 {
 		task = tasks[0]
@@ -159,19 +159,18 @@ func LogTaskConsumption(c *gin.Context, info *relaycommon.RelayInfo, taskID stri
 	// 支持任务仅按次计费
 	perCallBilling := common.StringsContains(constant.TaskPricePatches, info.OriginModelName) || info.PriceData.UsePrice
 	if perCallBilling {
-		logContent = fmt.Sprintf("%s，按次计费", logContent)
+		logContent = append(logContent, common.NewMessage("Billed per request"))
 	} else {
+		var contents []string
 		if len(info.PriceData.OtherRatios()) > 0 {
 			keys := make([]string, 0, len(info.PriceData.OtherRatios()))
 			for key := range info.PriceData.OtherRatios() {
 				keys = append(keys, key)
 			}
 			sort.Strings(keys)
-			contents := make([]string, 0, len(keys))
 			for _, key := range keys {
 				contents = append(contents, fmt.Sprintf("%s: %.2f", key, info.PriceData.OtherRatios()[key]))
 			}
-			logContent = fmt.Sprintf("%s, 计算参数：%s", logContent, strings.Join(contents, ", "))
 		}
 		if snapshot := info.TieredBillingSnapshot; snapshot != nil && len(snapshot.UsageFacts) > 0 {
 			keys := make([]string, 0, len(snapshot.UsageFacts))
@@ -179,15 +178,12 @@ func LogTaskConsumption(c *gin.Context, info *relaycommon.RelayInfo, taskID stri
 				keys = append(keys, key)
 			}
 			sort.Strings(keys)
-			facts := make([]string, 0, len(keys))
 			for _, key := range keys {
-				facts = append(facts, fmt.Sprintf("%s: %v", key, snapshot.UsageFacts[key]))
+				contents = append(contents, fmt.Sprintf("%s: %v", key, snapshot.UsageFacts[key]))
 			}
-			if strings.Contains(logContent, "计算参数：") {
-				logContent += ", " + strings.Join(facts, ", ")
-			} else {
-				logContent += ", 计算参数：" + strings.Join(facts, ", ")
-			}
+		}
+		if len(contents) > 0 {
+			logContent = append(logContent, common.NewMessage("Billing parameters: {{params}}", map[string]any{"params": strings.Join(contents, ", ")}))
 		}
 	}
 	requestSnapshot := BuildTaskRequestSnapshot(c, info)
@@ -614,7 +610,7 @@ func RefundTaskQuota(ctx context.Context, task *model.Task, reason string) bool 
 	model.RecordTaskBillingLog(model.RecordTaskBillingLogParams{
 		UserId:    task.UserId,
 		LogType:   model.LogTypeRefund,
-		Content:   "",
+		Content:   nil,
 		ChannelId: task.ChannelId,
 		ModelName: taskModelName(task),
 		Quota:     quota,

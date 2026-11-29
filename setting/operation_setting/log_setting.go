@@ -1,9 +1,9 @@
 package operation_setting
 
 import (
-	"fmt"
 	"strconv"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/setting/config"
 )
 
@@ -39,7 +39,7 @@ func (s *LogSetting) MaxRangeSeconds() int64 {
 func ValidateLogMaxRangeDays(value string) error {
 	days, err := strconv.Atoi(value)
 	if err != nil || days < 1 {
-		return fmt.Errorf("the longest log time range must be at least 1 day")
+		return common.NewMessage("The longest log time range must be at least 1 day")
 	}
 	return nil
 }

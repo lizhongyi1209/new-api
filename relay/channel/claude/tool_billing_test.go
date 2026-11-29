@@ -50,24 +50,23 @@ func TestHandleClaudeResponseDataCountsToolUse(t *testing.T) {
 }
 
 func TestCountClaudeStreamBillableToolsSetsWebSearchRequests(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	w := httptest.NewRecorder()
-	c, _ := gin.CreateTestContext(w)
 	info := &relaycommon.RelayInfo{OriginModelName: "claude-3-7-sonnet"}
 
-	countClaudeStreamBillableTools(c, info, &dto.ClaudeResponse{
+	countClaudeStreamBillableTools(info, &dto.ClaudeResponse{
 		Type: "message_delta",
 		Usage: &dto.ClaudeUsage{
 			ServerToolUse: &dto.ClaudeServerToolUse{WebSearchRequests: 3},
 		},
 	})
-	assert.Equal(t, 3, c.GetInt("claude_web_search_requests"))
+	require.Contains(t, info.ResponsesUsageInfo.BuiltInTools, "web_search")
+	assert.Equal(t, 3, info.ResponsesUsageInfo.BuiltInTools["web_search"].CallCount)
+	assert.Len(t, info.ResponsesUsageInfo.BuiltInTools, 1, "server tools reported as zero are not recorded")
 
 	operation_setting.SetToolPriceForTest("stream_fn", 2.0)
 	t.Cleanup(func() {
 		operation_setting.DeleteToolPriceForTest("stream_fn")
 	})
-	countClaudeStreamBillableTools(c, info, &dto.ClaudeResponse{
+	countClaudeStreamBillableTools(info, &dto.ClaudeResponse{
 		Type: "content_block_start",
 		ContentBlock: &dto.ClaudeMediaMessage{
 			Type: "tool_use",
@@ -111,8 +110,7 @@ func TestCountClaudeStreamBillableToolsServerToolKeys(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			info := &relaycommon.RelayInfo{OriginModelName: "claude-3-7-sonnet", WebSearchBillingKey: tt.billingKey, WebFetchBillingKey: tt.fetchKey}
-			c, _ := gin.CreateTestContext(httptest.NewRecorder())
-			countClaudeStreamBillableTools(c, info, &dto.ClaudeResponse{
+			countClaudeStreamBillableTools(info, &dto.ClaudeResponse{
 				Type:  "message_delta",
 				Usage: &dto.ClaudeUsage{ServerToolUse: &tt.usage},
 			})
@@ -152,14 +150,13 @@ func TestClaudeSearchResultBlocksBillVendorSearch(t *testing.T) {
 				var blocks []dto.ClaudeMediaMessage
 				require.NoError(t, common.UnmarshalJsonStr("["+tt.blocks+"]", &blocks))
 				if stream {
-					c, _ := gin.CreateTestContext(httptest.NewRecorder())
 					for i := range blocks {
-						countClaudeStreamBillableTools(c, info, &dto.ClaudeResponse{Type: "content_block_start", ContentBlock: &blocks[i]})
+						countClaudeStreamBillableTools(info, &dto.ClaudeResponse{Type: "content_block_start", ContentBlock: &blocks[i]})
 					}
 					if tt.usage != "" {
 						var usage dto.ClaudeUsage
 						require.NoError(t, common.UnmarshalJsonStr(tt.usage, &usage))
-						countClaudeStreamBillableTools(c, info, &dto.ClaudeResponse{Type: "message_delta", Usage: &usage})
+						countClaudeStreamBillableTools(info, &dto.ClaudeResponse{Type: "message_delta", Usage: &usage})
 					}
 				} else {
 					usage := cmp.Or(tt.usage, `{"input_tokens":1,"output_tokens":1}`)

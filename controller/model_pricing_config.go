@@ -99,3 +99,11 @@ func UpdateTaskPluginPricingConfig(c *gin.Context) {
 	})
 	common.ApiSuccess(c, gin.H{"plugin_key": change.PluginKey, "model_name": change.ModelName})
 }
+
+// GetModelPricingIssues serves the console's pricing issue list. This
+// deployment prices task plugins through TaskPluginPricing and native video
+// expressions, which upstream's plugin-variant check does not understand, so
+// it reports no issues until the plugin platform migration brings that check.
+func GetModelPricingIssues(c *gin.Context) {
+	common.ApiSuccess(c, []any{})
+}

@@ -694,7 +694,7 @@ func RecordAsyncImageSubmitLog(c *gin.Context, task *model.Task, imageReq *dto.A
 		ModelName:         imageReq.Model,
 		TokenName:         tokenName,
 		Quota:             quota,
-		Content:           strings.Join(logContent, ", "),
+		Content:           []*common.Message{common.NewMessage(strings.Join(logContent, ", "))},
 		TokenId:           task.Properties.TokenId,
 		UseTimeSeconds:    0,
 		IsStream:          false,
@@ -757,7 +757,7 @@ func RecordAsyncGeminiSubmitLog(c *gin.Context, task *model.Task, modelName stri
 		ModelName:         modelName,
 		TokenName:         tokenName,
 		Quota:             quota,
-		Content:           logContent,
+		Content:           []*common.Message{common.NewMessage(logContent)},
 		TokenId:           task.Properties.TokenId,
 		UseTimeSeconds:    0,
 		IsStream:          false,
@@ -2028,7 +2028,7 @@ func ProcessAsyncGeminiTask(ctx context.Context, task *model.Task, requestData .
 		return
 	}
 
-	logger.LogDebug(ctx, fmt.Sprintf("async_gemini: request body after normalization: %s", string(jsonData)))
+	logger.LogDebug(ctx, "async_gemini: request body after normalization: %s", string(jsonData))
 
 	channel, err := model.CacheGetChannel(task.ChannelId)
 	if err != nil {

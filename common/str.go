@@ -4,7 +4,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -138,24 +137,4 @@ func MaskEmail(email string) string {
 // package error formatting depends on it; host callers keep this name.
 func MaskSensitiveInfo(str string, upstreamURLs ...string) string {
 	return kitutil.MaskSensitiveInfo(str, upstreamURLs...)
-}
-
-func SanitizeURLForLog(rawURL string) string {
-	u, err := url.Parse(rawURL)
-	if err != nil {
-		return "***"
-	}
-	if u.RawQuery == "" {
-		return rawURL
-	}
-	values, err := url.ParseQuery(u.RawQuery)
-	if err != nil {
-		u.RawQuery = "***"
-		return u.String()
-	}
-	for key := range values {
-		values.Set(key, "***")
-	}
-	u.RawQuery = values.Encode()
-	return u.String()
 }

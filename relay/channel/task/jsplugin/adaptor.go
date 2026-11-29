@@ -1017,8 +1017,8 @@ func (a *TaskAdaptor) ListArtifacts(task *model.Task) ([]channel.TaskArtifact, e
 	return validateTaskArtifacts(value)
 }
 
-func (a *TaskAdaptor) BuildContentRequest(task *model.Task, artifactKey string, clientRequest channel.TaskArtifactClientRequest) (*channel.TaskContentRequest, error) {
-	if !a.hasHook(context.Background(), "buildContentRequest") {
+func (a *TaskAdaptor) BuildContentRequest(requestCtx context.Context, task *model.Task, artifactKey string, clientRequest channel.TaskArtifactClientRequest) (*channel.TaskContentRequest, error) {
+	if !a.hasHook(requestCtx, "buildContentRequest") {
 		return nil, nil
 	}
 	if a.info == nil {
@@ -1797,8 +1797,8 @@ func (a *TaskAdaptor) logRejectedUsage(hook string, _ error) {
 }
 
 func (a *TaskAdaptor) hasHook(ctx context.Context, hook string) bool {
-	has, err := a.plugin.Engine.HasExport(ctx, hook)
-	return err == nil && has
+	_ = ctx
+	return a.plugin.Engine.HasExport(hook)
 }
 func convert(value any, target any) error {
 	data, err := common.Marshal(value)

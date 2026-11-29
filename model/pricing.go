@@ -443,7 +443,7 @@ func updatePricing() {
 			if hasOverride || (len(providers) >= 2 && pricing.BillingMode == billing_setting.BillingModeTieredExpr) {
 				for _, plugin := range providers {
 					schema, examples := plugin.Meta.UsageForModel(model)
-					pluginExpr, hasPluginExpr := billing_setting.ResolveTaskBillingExpr(plugin.Meta.Key, model, "")
+					pluginExpr, _, hasPluginExpr := billing_setting.ResolveTaskBillingExpr(plugin.Meta.Key, model, "")
 					variant := PricingPluginVariant{
 						PluginKey:            plugin.Meta.Key,
 						PluginName:           plugin.Meta.Name,

@@ -139,7 +139,7 @@ func TestGoogleThroughNewAPIGateway(t *testing.T) {
 			artifacts, err := adaptor.ListArtifacts(task)
 			require.NoError(t, err)
 			assert.Equal(t, []channel.TaskArtifact{{Key: "video", Type: "video"}}, artifacts)
-			descriptor, err := adaptor.BuildContentRequest(task, "video", channel.TaskArtifactClientRequest{Method: http.MethodGet})
+			descriptor, err := adaptor.BuildContentRequest(t.Context(), task, "video", channel.TaskArtifactClientRequest{Method: http.MethodGet})
 			require.NoError(t, err)
 			assert.Equal(t, &channel.TaskContentRequest{
 				URL:     "https://gateway.example/v1/tasks/task_pub/artifacts/video/content",

@@ -528,7 +528,7 @@ func UpdateVideoTasks(ctx context.Context, platform constant.TaskPlatform, taskC
 }
 
 func updateVideoTasks(ctx context.Context, platform constant.TaskPlatform, channelId int, taskIds []string, taskM map[string]*model.Task) error {
-	logger.LogDebug(ctx, fmt.Sprintf("Channel #%d pending video tasks: %d", channelId, len(taskIds)))
+	logger.LogDebug(ctx, "Channel #%d pending video tasks: %d", channelId, len(taskIds))
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}

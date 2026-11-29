@@ -1,11 +1,11 @@
 package controller
 
 import (
-	"fmt"
 	"net/http"
 	"strconv"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
@@ -49,7 +49,7 @@ func limitLogTimeRange(startTimestamp int64, endTimestamp int64) (int64, error) 
 		return end - maxRange, nil
 	}
 	if end-startTimestamp > maxRange {
-		return 0, fmt.Errorf("The time range cannot exceed %d days", maxRange/(24*60*60))
+		return 0, common.NewMessage("The time range cannot exceed {{days}} days", map[string]any{"days": maxRange / (24 * 60 * 60)})
 	}
 	return startTimestamp, nil
 }
@@ -102,7 +102,7 @@ func ExportAllLogs(c *gin.Context) {
 // ExportUserLogs streams the caller's own logs matching the search.
 func ExportUserLogs(c *gin.Context) {
 	if c.GetInt("role") < common.RoleAdminUser && !operation_setting.GetLogSetting().UserExportEnabled {
-		common.ApiErrorMsg(c, "Log export is disabled")
+		common.ApiErrorT(c, "Log export is disabled")
 		return
 	}
 	exportLogs(c, false)
@@ -124,12 +124,12 @@ func exportLogs(c *gin.Context, all bool) {
 	userId := c.GetInt("id")
 	release, ok, err := service.AcquireLogExportLock(userId)
 	if err != nil {
-		common.SysError(fmt.Sprintf("failed to lock log export: %s", err.Error()))
-		common.ApiErrorMsg(c, "Failed to export logs")
+		common.SysError(common.LogText("failed to lock log export: %s", err.Error()))
+		common.ApiErrorT(c, "Failed to export logs")
 		return
 	}
 	if !ok {
-		common.ApiErrorMsg(c, "Another log export is running. Try again after it finishes.")
+		common.ApiErrorT(c, "Another log export is running. Try again after it finishes.")
 		return
 	}
 	defer release()
@@ -162,8 +162,8 @@ func exportLogs(c *gin.Context, all bool) {
 	}
 	// The status is already sent, so the result object becomes the last line.
 	if err != nil {
-		common.SysError(fmt.Sprintf("failed to export logs: %s", err.Error()))
-		common.ApiErrorMsg(c, "Failed to export logs")
+		common.SysError(common.LogText("failed to export logs: %s", err.Error()))
+		common.ApiErrorT(c, "Failed to export logs")
 		return
 	}
 	common.ApiSuccess(c, gin.H{"count": count})
@@ -171,27 +171,18 @@ func exportLogs(c *gin.Context, all bool) {
 
 // Deprecated: SearchAllLogs 已废弃，前端未使用该接口。
 func SearchAllLogs(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{
-		"success": false,
-		"message": "该接口已废弃",
-	})
+	common.ApiErrorT(c, "This API is deprecated")
 }
 
 // Deprecated: SearchUserLogs 已废弃，前端未使用该接口。
 func SearchUserLogs(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{
-		"success": false,
-		"message": "该接口已废弃",
-	})
+	common.ApiErrorT(c, "This API is deprecated")
 }
 
 func GetLogByKey(c *gin.Context) {
 	tokenId := c.GetInt("token_id")
 	if tokenId == 0 {
-		c.JSON(200, gin.H{
-			"success": false,
-			"message": "无效的令牌",
-		})
+		common.ApiErrorI18n(c, i18n.MsgTokenInvalid)
 		return
 	}
 	logs, err := model.GetLogByTokenId(tokenId)
@@ -252,8 +243,7 @@ func GetLogsSelfStat(c *gin.Context) {
 	endTimestamp, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
 	if c.GetInt("role") < common.RoleAdminUser {
 		var err error
-		startTimestamp, err = limitLogTimeRange(startTimestamp, endTimestamp)
-		if err != nil {
+		if startTimestamp, err = limitLogTimeRange(startTimestamp, endTimestamp); err != nil {
 			common.ApiError(c, err)
 			return
 		}

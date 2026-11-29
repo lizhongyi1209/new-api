@@ -18,14 +18,15 @@ import (
 // The caller MUST invoke closer.Close() once the upstream call has finished
 // (typically via defer) to release the disk file / memory accounting.
 //
-// The returned reader is wrapped with common.ReaderOnly to prevent the HTTP
-// transport from prematurely closing the underlying BodyStorage. The returned
-// size and getBody are meant to be propagated to http.Request because the
-// type-erased io.Reader prevents net/http from deriving either automatically.
-func NewOutboundJSONBody(data []byte) (body common.ReplayableBody, size int64, getBody func() (io.ReadCloser, error), closer io.Closer, err error) {
+// The returned body reads through its own cursor and exposes its size and
+// replay capability. Request construction uses that metadata to populate
+// ContentLength and GetBody. Closing the body, as the transport does, releases
+// only its cursor; the caller retains ownership of the underlying storage
+// through the separately returned closer.
+func NewOutboundJSONBody(data []byte) (body common.ReplayableBody, closer io.Closer, err error) {
 	storage, err := common.CreateBodyStorage(data)
 	if err != nil {
-		return nil, 0, nil, nil, err
+		return nil, nil, err
 	}
-	return common.NewReplayableBodyReader(storage), storage.Size(), storage.NewReader, storage, nil
+	return common.NewReplayableBodyReader(storage), storage, nil
 }

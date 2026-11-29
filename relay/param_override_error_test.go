@@ -11,6 +11,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// A param override failure is a request error when the request's own value
+// broke a valid condition, and a channel error when the rule itself is
+// invalid and would fail every request on the channel.
 func TestParamOverrideFailureClassification(t *testing.T) {
 	condition := func(mode string, value any) map[string]any {
 		return map[string]any{"operations": []any{map[string]any{
@@ -36,6 +39,7 @@ func TestParamOverrideFailureClassification(t *testing.T) {
 			require.Error(t, err)
 
 			apiErr := newAPIErrorFromParamOverride(err)
+
 			assert.Equal(t, tc.code, apiErr.GetErrorCode())
 			assert.Equal(t, tc.status, apiErr.StatusCode)
 			assert.Equal(t, tc.source, service.RelayErrorSource(apiErr))

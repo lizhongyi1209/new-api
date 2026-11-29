@@ -1,6 +1,7 @@
 package service
 
 import (
+	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
@@ -43,8 +44,9 @@ func TestTieredAudioZeroUsageHonorsRequestUnitsAndLegacyRefund(t *testing.T) {
 			info.TieredBillingSnapshot.EstimatedBillingUnit = tc.unit
 			info.PriceData.GroupRatioInfo = types.GroupRatioInfo{GroupRatio: 1}
 			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/audio/speech", nil)
 			require.Nil(t, PreConsumeBilling(c, info.TieredBillingSnapshot.EstimatedQuotaAfterGroup, info))
-			PostAudioConsumeQuota(c, info, &dto.Usage{}, "")
+			PostAudioConsumeQuota(c, info, &dto.Usage{}, nil)
 			assert.Equal(t, remaining-tc.quota, getUserQuota(t, id))
 			assert.Equal(t, remaining-tc.quota, getTokenRemainQuota(t, id))
 			assert.Equal(t, tc.quota, getTokenUsedQuota(t, id))

@@ -95,32 +95,30 @@ func (s *RequestPolicyState) BeginAttempt(channel *model.Channel, group string) 
 	s.AddEvent(PolicyEvent{ChannelID: channel.Id, Decision: PolicyDecision{Action: "attempt", Reason: "channel_selected", Source: "routing"}})
 }
 
-// RelayErrorSource identifies which side produced an error. Local validation
-// and conversion failures must never disable an upstream channel merely
-// because their message contains an automatic-disable keyword.
+// RelayErrorSource tells where a failed attempt went wrong: "channel" for the
+// channel's own key or config (channel:* codes), "transport" when the
+// upstream could not be reached, "local" for an error new-api raised itself
+// before or without an upstream answer, and "upstream" for an upstream error
+// response. Adaptors also report what the upstream answered with new-api
+// error values, so the response codes count as upstream, and a local error
+// that wraps another relay error takes that error's source.
 func RelayErrorSource(err *types.NewAPIError) string {
 	switch {
 	case types.IsChannelError(err):
 		return "channel"
-	case err != nil && err.GetErrorCode() == types.ErrorCodeDoRequestFailed:
+	case err.GetErrorCode() == types.ErrorCodeDoRequestFailed:
 		return "transport"
-	case err != nil && err.GetErrorType() != types.ErrorTypeNewAPIError:
+	case err.GetErrorType() != types.ErrorTypeNewAPIError:
 		return "upstream"
 	}
-	if err != nil {
-		switch err.GetErrorCode() {
-		case types.ErrorCodeReadResponseBodyFailed,
-			types.ErrorCodeBadResponseStatusCode,
-			types.ErrorCodeBadResponse,
-			types.ErrorCodeBadResponseBody,
-			types.ErrorCodeEmptyResponse,
-			types.ErrorCodeAwsInvokeError:
-			return "upstream"
-		}
-		var inner *types.NewAPIError
-		if errors.As(err.Unwrap(), &inner) && inner != err {
-			return RelayErrorSource(inner)
-		}
+	switch err.GetErrorCode() {
+	case types.ErrorCodeReadResponseBodyFailed, types.ErrorCodeBadResponseStatusCode, types.ErrorCodeBadResponse,
+		types.ErrorCodeBadResponseBody, types.ErrorCodeEmptyResponse, types.ErrorCodeAwsInvokeError:
+		return "upstream"
+	}
+	var inner *types.NewAPIError
+	if errors.As(err.Unwrap(), &inner) && inner != err {
+		return RelayErrorSource(inner)
 	}
 	return "local"
 }

@@ -15,6 +15,9 @@ import (
 	"gorm.io/gorm"
 )
 
+// Sharded Redis hashes only the text inside the first brace pair, so fence
+// and version keys tagged with the untagged cache key share its slot.
+// Miniredis does not enforce slots, so check the tags explicitly.
 func TestAuthCacheKeysShareClusterHashTag(t *testing.T) {
 	for _, tc := range []struct {
 		cacheKey string

@@ -5,9 +5,8 @@ import (
 	"reflect"
 	"slices"
 
+	"github.com/MoeForge/moego/ojson"
 	kitutil "github.com/QuantumNous/new-api/relaykit/relayconvert/kitutil"
-	"github.com/tidwall/gjson"
-	"github.com/tidwall/sjson"
 )
 
 // topLevelUnionKeys are the schema combinators Claude rejects at the top level
@@ -48,12 +47,12 @@ func FunctionParametersToInputSchema(parameters json.RawMessage) (schema json.Ra
 		fields.Properties = json.RawMessage(`{}`)
 	}
 	if len(fields.Type) == 0 || kitutil.GetJsonType(fields.Type) == "null" {
-		if schema, err = sjson.SetRawBytes(schema, "type", []byte(`"object"`)); err != nil {
+		if schema, err = ojson.SetRawBytes(schema, "type", []byte(`"object"`)); err != nil {
 			return empty, nil, false
 		}
 	}
 	if len(fields.Properties) == 0 || kitutil.GetJsonType(fields.Properties) == "null" {
-		if schema, err = sjson.SetRawBytes(schema, "properties", []byte(`{}`)); err != nil {
+		if schema, err = ojson.SetRawBytes(schema, "properties", []byte(`{}`)); err != nil {
 			return empty, nil, false
 		}
 	}
@@ -75,7 +74,7 @@ func FunctionParametersToInputSchema(parameters json.RawMessage) (schema json.Ra
 // The schema is returned unchanged, with flattened nil, when no union keyword
 // is present at the top level.
 func flattenTopLevelUnion(schema json.RawMessage) (json.RawMessage, []string, error) {
-	root := gjson.ParseBytes(schema)
+	root := ojson.ParseBytes(schema)
 	var flattened []string
 	for _, key := range topLevelUnionKeys {
 		if root.Get(key).Exists() {
@@ -88,8 +87,8 @@ func flattenTopLevelUnion(schema json.RawMessage) (json.RawMessage, []string, er
 
 	var names []string
 	variants := map[string][]json.RawMessage{}
-	addProperties := func(object gjson.Result) {
-		object.Get("properties").ForEach(func(name, value gjson.Result) bool {
+	addProperties := func(object ojson.Result) {
+		object.Get("properties").ForEach(func(name, value ojson.Result) bool {
 			key := name.String()
 			raw := json.RawMessage(value.Raw)
 			existing, seen := variants[key]
@@ -138,7 +137,7 @@ func flattenTopLevelUnion(schema json.RawMessage) (json.RawMessage, []string, er
 		if i > 0 {
 			properties = append(properties, ',')
 		}
-		properties = gjson.AppendJSONString(properties, name)
+		properties = ojson.AppendJSONString(properties, name)
 		properties = append(properties, ':')
 		if schemas := variants[name]; len(schemas) == 1 {
 			properties = append(properties, schemas[0]...)
@@ -155,22 +154,22 @@ func flattenTopLevelUnion(schema json.RawMessage) (json.RawMessage, []string, er
 	out := slices.Clone(schema)
 	var err error
 	for _, key := range flattened {
-		if out, err = sjson.DeleteBytes(out, key); err != nil {
+		if out, err = ojson.DeleteBytes(out, key); err != nil {
 			return nil, nil, err
 		}
 	}
-	if out, err = sjson.SetRawBytes(out, "type", []byte(`"object"`)); err != nil {
+	if out, err = ojson.SetRawBytes(out, "type", []byte(`"object"`)); err != nil {
 		return nil, nil, err
 	}
-	if out, err = sjson.SetRawBytes(out, "properties", properties); err != nil {
+	if out, err = ojson.SetRawBytes(out, "properties", properties); err != nil {
 		return nil, nil, err
 	}
 	if len(required) == 0 {
-		out, err = sjson.DeleteBytes(out, "required")
+		out, err = ojson.DeleteBytes(out, "required")
 	} else {
 		var requiredJSON []byte
 		if requiredJSON, err = kitutil.Marshal(required); err == nil {
-			out, err = sjson.SetRawBytes(out, "required", requiredJSON)
+			out, err = ojson.SetRawBytes(out, "required", requiredJSON)
 		}
 	}
 	if err != nil {
@@ -179,10 +178,10 @@ func flattenTopLevelUnion(schema json.RawMessage) (json.RawMessage, []string, er
 	return out, flattened, nil
 }
 
-func stringArray(value gjson.Result) []string {
+func stringArray(value ojson.Result) []string {
 	var values []string
 	for _, item := range value.Array() {
-		if item.Type == gjson.String {
+		if item.Type == ojson.String {
 			values = appendMissing(values, item.String())
 		}
 	}

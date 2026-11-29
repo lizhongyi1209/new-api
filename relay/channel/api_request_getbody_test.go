@@ -28,20 +28,13 @@ func TestApplyUpstreamBodyMetadataSetsReplayableMetadata(t *testing.T) {
 
 	payload := []byte(`{"model":"test-model","messages":[{"role":"user","content":"hi"}]}`)
 
-	body, _, _, closer, err := relaycommon.NewOutboundJSONBody(payload)
+	body, _, _, closer, err := relaycommon.NewOutboundJSONBodySized(payload)
 	require.NoError(t, err)
 	defer closer.Close()
 
-	// NewRequest hides the body's dynamic type behind req.Body, so metadata
-	// extraction must use the original body passed to NewRequest.
+	// NewRequest cannot infer ContentLength or GetBody for this body type.
 	req, err := http.NewRequest(http.MethodPost, "https://example.com/v1/chat/completions", body)
 	require.NoError(t, err)
-	assert.Nil(t, req.GetBody)
-	assert.Zero(t, req.ContentLength)
-	_, requestBodyIsReplayable := req.Body.(common.ReplayableBody)
-	assert.False(t, requestBodyIsReplayable)
-
-	ApplyUpstreamBodyMetadata(req, req.Body)
 	assert.Nil(t, req.GetBody)
 	assert.Zero(t, req.ContentLength)
 
@@ -135,7 +128,7 @@ func TestApplyUpstreamBodyMetadataKeepsExistingGetBody(t *testing.T) {
 	t.Parallel()
 
 	payload := []byte(`{"model":"test-model"}`)
-	body, _, _, closer, err := relaycommon.NewOutboundJSONBody(payload)
+	body, _, _, closer, err := relaycommon.NewOutboundJSONBodySized(payload)
 	require.NoError(t, err)
 	defer closer.Close()
 
@@ -471,7 +464,7 @@ func TestUpstreamGetBody_HTTP2RetryAfterUpstreamStreamReset(t *testing.T) {
 
 	// Build the upstream request exactly the way DoApiRequest does: pass the
 	// original replayable body to the metadata helper after NewRequest.
-	body, _, _, closer, err := relaycommon.NewOutboundJSONBody(payload)
+	body, _, _, closer, err := relaycommon.NewOutboundJSONBodySized(payload)
 	require.NoError(t, err)
 	defer closer.Close()
 
@@ -570,7 +563,7 @@ func TestUpstreamGetBody_HTTP2CannotRetryWithoutGetBody(t *testing.T) {
 	client, transport := newH2PriorKnowledgeClient(ln)
 	defer transport.CloseIdleConnections()
 
-	body, _, _, closer, err := relaycommon.NewOutboundJSONBody(payload)
+	body, _, _, closer, err := relaycommon.NewOutboundJSONBodySized(payload)
 	require.NoError(t, err)
 	defer closer.Close()
 

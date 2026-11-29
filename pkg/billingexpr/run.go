@@ -8,9 +8,9 @@ import (
 
 	"github.com/QuantumNous/new-api/dto"
 
+	"github.com/MoeForge/moego/ojson"
 	"github.com/expr-lang/expr"
 	"github.com/expr-lang/expr/vm"
-	"github.com/tidwall/gjson"
 )
 
 // RunExpr compiles (with cache) and executes an expression string.
@@ -60,6 +60,8 @@ func runProgram(prog *vm.Program, requestRules []RequestRuleTrace, params TokenP
 	if evaluatedAt.IsZero() {
 		evaluatedAt = time.Now()
 	}
+	// Only a request that names its image quantity becomes quantity-aware;
+	// token-only snapshots never acquire an implicit image multiplier.
 	imageCount := 1
 	if request.ImageCount != nil {
 		imageCount = *request.ImageCount
@@ -122,7 +124,7 @@ func runProgram(prog *vm.Program, requestRules []RequestRuleTrace, params TokenP
 			if path == "" || len(request.Body) == 0 {
 				return nil
 			}
-			result := gjson.GetBytes(request.Body, path)
+			result := ojson.GetBytes(request.Body, path)
 			if !result.Exists() {
 				return nil
 			}

@@ -356,33 +356,25 @@ func (c *ClaudeRequest) GetTokenCountMeta() *types.TokenCountMeta {
 					texts = append(texts, string(b))
 				}
 			case "tool_result":
-				if media.Content == nil {
-					continue
-				}
+				// Count tool output as the text the model reads; JSON-encoding it
+				// would escape newlines and quotes and count image base64 as text.
 				if media.IsStringContent() {
 					texts = append(texts, media.GetStringContent())
-					continue
+					break
 				}
-				// Tool results (screenshots, file reads) can nest base64 images
-				// and documents. Count those as media like top-level blocks;
-				// tokenizing their base64 inflates the estimate about tenfold.
-				nested := media.ParseMediaContent()
-				if len(nested) == 0 {
-					b, _ := kitutil.Marshal(media.Content)
-					texts = append(texts, string(b))
-					continue
-				}
-				for _, block := range nested {
-					source := block.ToFileSource()
-					switch {
-					case block.Type == "text":
-						texts = append(texts, block.GetText())
-					case block.Type == "image" && source != nil:
-						fileMeta = append(fileMeta, &types.FileMeta{FileType: types.FileTypeImage, Source: source})
-					case block.Type == "document" && source != nil && block.Source.Type != "text":
-						fileMeta = append(fileMeta, &types.FileMeta{FileType: types.FileTypeFile, Source: source})
-					default:
-						b, _ := kitutil.Marshal(block)
+				for _, part := range media.ParseMediaContent() {
+					// A plain-text document is read as text, not as a file.
+					textDocument := part.Type == "document" && part.Source != nil && part.Source.Type == "text"
+					if source := part.ToFileSource(); source != nil && !textDocument {
+						fileType := types.FileTypeFile
+						if part.Type == "image" {
+							fileType = types.FileTypeImage
+						}
+						fileMeta = append(fileMeta, &types.FileMeta{FileType: fileType, Source: source})
+					} else if part.Type == "text" {
+						texts = append(texts, part.GetText())
+					} else {
+						b, _ := kitutil.Marshal(part)
 						texts = append(texts, string(b))
 					}
 				}
@@ -513,6 +505,18 @@ func ProcessTools(tools []any) ([]*Tool, []*ClaudeWebSearchTool) {
 			normalTools = append(normalTools, &t)
 		case ClaudeWebSearchTool:
 			webSearchTools = append(webSearchTools, &t)
+		case map[string]any:
+			// Tools decoded from client JSON arrive as maps.
+			toolType, _ := t["type"].(string)
+			if strings.HasPrefix(toolType, "web_search") {
+				if webSearchTool, err := kitutil.Any2Type[ClaudeWebSearchTool](t); err == nil {
+					webSearchTools = append(webSearchTools, &webSearchTool)
+				}
+				continue
+			}
+			if normalTool, err := kitutil.Any2Type[Tool](t); err == nil {
+				normalTools = append(normalTools, &normalTool)
+			}
 		default:
 			// 未知类型，跳过
 			continue

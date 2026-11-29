@@ -22,6 +22,13 @@ import (
 	"github.com/tidwall/sjson"
 )
 
+// outboundImageCounter is an image adaptor whose upstream body carries the
+// image count in a member other than n. OutboundImageCount reads the count
+// from that body, nil when the member is absent.
+type outboundImageCounter interface {
+	OutboundImageCount(body []byte) (*uint, error)
+}
+
 func ImageHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *types.NewAPIError) {
 	relaycommon.ClearUpstreamAuditSnapshots(c)
 	info.InitChannelMeta(c)
@@ -123,7 +130,12 @@ func ImageHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *type
 			N          *uint                       `json:"n"`
 			Parameters *dto.ImageBillingParameters `json:"parameters"`
 		}
-		if err := common.Unmarshal(jsonData, &outbound); err != nil {
+		err := common.Unmarshal(jsonData, &outbound)
+		if counter, ok := adaptor.(outboundImageCounter); ok && err == nil {
+			// The adaptor sends the count in its own member, which only it can read.
+			outbound.N, err = counter.OutboundImageCount(jsonData)
+		}
+		if err != nil {
 			return types.NewErrorWithStatusCode(fmt.Errorf("invalid image billing parameters: %w", err), types.ErrorCodeInvalidRequest, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
 		}
 		quantityRequest := dto.ImageRequest{N: outbound.N, BillingParameters: outbound.Parameters}
@@ -150,7 +162,7 @@ func ImageHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *type
 		relaycommon.SetUpstreamRequestSnapshot(c, snapshot)
 
 		logger.LogDebug(c, "image request body: %s", jsonData)
-		body, size, getBody, closer, err := relaycommon.NewOutboundJSONBody(jsonData)
+		body, size, getBody, closer, err := relaycommon.NewOutboundJSONBodySized(jsonData)
 		if err != nil {
 			return types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
 		}

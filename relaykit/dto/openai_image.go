@@ -72,6 +72,7 @@ type ImageRequest struct {
 	// SafetyIdentifier lets an application correlate abuse reports. Filtered
 	// by the channel's allow_safety_identifier setting, like the text path.
 	SafetyIdentifier json.RawMessage `json:"safety_identifier,omitempty"`
+	Svg              json.RawMessage `json:"svg,omitempty"`
 	// zhipu 4v
 	WatermarkEnabled json.RawMessage `json:"watermark_enabled,omitempty"`
 	UserId           json.RawMessage `json:"user_id,omitempty"`

@@ -106,8 +106,8 @@ func (a *Adaptor) ConvertOpenAIRequest(c *gin.Context, info *relaycommon.RelayIn
 	if request == nil {
 		return nil, errors.New("request is nil")
 	}
-	// DeepSeek's chat endpoint accepts system instructions but not the OpenAI
-	// developer role. Preserve the instruction while using the vendor role.
+	// DeepSeek Chat rejects the developer role; it carries the same
+	// instructions as a system message.
 	for i := range request.Messages {
 		if request.Messages[i].Role == "developer" {
 			request.Messages[i].Role = "system"

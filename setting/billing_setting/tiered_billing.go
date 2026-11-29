@@ -8,10 +8,10 @@ import (
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
-	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/setting/config"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/samber/lo"
@@ -106,6 +106,37 @@ func GetPluginBillingExpr(pluginKey, model string) (string, bool) {
 	return expression, ok
 }
 
+// ResolveTaskBillingExpr selects the executing plugin's override before the
+// model expression, retaining the model alias fallback and explicit modes.
+// overridden reports that the expression is the plugin's own price.
+func ResolveTaskBillingExpr(pluginKey, model, mappedModel string) (expression string, overridden, ok bool) {
+	if pluginKey != "" {
+		// GetTaskPluginBillingExpr also reads the TaskPluginPricing option
+		// this deployment stores uploaded plugins' prices in.
+		if expr, found := GetTaskPluginBillingExpr(pluginKey, model); found {
+			return expr, true, true
+		}
+		if mappedModel != "" && mappedModel != model {
+			if expr, found := GetTaskPluginBillingExpr(pluginKey, mappedModel); found {
+				return expr, true, true
+			}
+		}
+	}
+	if GetBillingMode(model) == BillingModeTieredExpr {
+		expression, ok = GetBillingExpr(model)
+		return expression, false, ok
+	}
+	if mappedModel != "" && mappedModel != model && GetBillingMode(mappedModel) == BillingModeTieredExpr {
+		expression, ok = GetBillingExpr(mappedModel)
+		return expression, false, ok && strings.TrimSpace(expression) != ""
+	}
+	return "", false, false
+}
+
+// TaskExprCompatible checks the schema contract even for usage references in
+// branches that the current request would not evaluate. Chat request
+// quantities never price a task: tasks have none, so token counts would read 0
+// and image_count 1.
 func TaskExprCompatible(expression string, schema map[string]jsplugin.UsageFieldSchema) bool {
 	if strings.TrimSpace(expression) == "" {
 		return false
@@ -118,7 +149,18 @@ func TaskExprCompatible(expression string, schema map[string]jsplugin.UsageField
 			return false
 		}
 	}
-	return !billingexpr.UsesFixedPricing(expression)
+	return !billingexpr.UsesFixedPricing(expression) && !billingexpr.UsesChatQuantities(expression)
+}
+
+// TaskPriceExpr reports whether expression can be a plugin's task price. An
+// expression reading chat request quantities cannot. A plugin's own price
+// always is one; a model-level expression without u() is the chat price of a
+// model the plugin also relays, so that plugin's tasks need their own price.
+func TaskPriceExpr(expression string, overridden, relaysModel bool) bool {
+	if billingexpr.UsesChatQuantities(expression) {
+		return false
+	}
+	return overridden || !relaysModel || billingexpr.UsedVars(expression)["u"]
 }
 
 func GetBillingModeCopy() map[string]string {
@@ -168,7 +210,12 @@ func smokeTestExpr(exprStr string) error {
 		return err
 	}
 	if billingexpr.UsesUsagePricing(exprStr) {
-		return fmt.Errorf("usage-derived billing requires a configured usage schema")
+		keys := make([]string, 0)
+		for key := range billingexpr.UsedUsageKeys(exprStr) {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		return fmt.Errorf("expression references usage keys %v but the model has no task plugin usage schema; usage-derived billing requires a configured usage schema", keys)
 	}
 	vectors := []billingexpr.TokenParams{
 		{P: 0, C: 0, Len: 0},
@@ -213,6 +260,9 @@ func billingExprSmokeRequests() []billingexpr.RequestInput {
 func SmokeTestTaskExpr(exprStr string, schema map[string]jsplugin.UsageFieldSchema) error {
 	if _, err := billingexpr.CompileFromCache(exprStr); err != nil {
 		return err
+	}
+	if billingexpr.UsesChatQuantities(exprStr) {
+		return fmt.Errorf("task usage expressions cannot read chat request quantities such as token counts or image_count")
 	}
 	if len(schema) == 0 || !billingexpr.UsesUsagePricing(exprStr) {
 		return fmt.Errorf("task plugin billing requires a declared usage schema and u() expression")

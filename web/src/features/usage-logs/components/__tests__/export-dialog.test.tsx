@@ -226,6 +226,8 @@ it('reports a server refusal and keeps the dialog open without a download', asyn
     {
       success: false,
       message: 'Another log export is running. Try again after it finishes.',
+      message_key:
+        'Another log export is running. Try again after it finishes.',
     },
   ])
   const error = vi.spyOn(toast, 'error')

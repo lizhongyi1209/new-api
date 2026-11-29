@@ -1,9 +1,11 @@
 package model
 
 import (
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"slices"
 	"sort"
 	"time"
 
@@ -11,6 +13,7 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+	"gorm.io/gorm/schema"
 )
 
 type TaskPluginChannelRef struct {
@@ -42,6 +45,47 @@ func GetTaskPluginUsage(key string) ([]TaskPluginChannelRef, int64, error) {
 	return refs, inFlight, err
 }
 
+// UnbindTaskPlugin removes one plugin from a channel's bindings and reports
+// whether the channel changed. A New API gateway channel keeps serving its other
+// plugins and its ordinary traffic.
+func UnbindTaskPlugin(channelID int, key string) (bool, error) {
+	channel, err := GetChannelById(channelID, false)
+	if err != nil {
+		return false, err
+	}
+	setting := channel.GetSetting()
+	if !setting.BindsTaskPlugin(key) {
+		return false, nil
+	}
+	if setting.TaskPluginKey == key {
+		setting.TaskPluginKey = ""
+	}
+	setting.TaskExtendPluginKeys = slices.DeleteFunc(setting.TaskExtendPluginKeys, func(bound string) bool { return bound == key })
+	channel.SetSetting(setting)
+	if err = DB.Model(&Channel{}).Where("id = ?", channelID).Update("setting", channel.Setting).Error; err != nil {
+		return true, err
+	}
+	BumpSyncTopic(SyncTopicChannels)
+	return true, nil
+}
+
+// LongText is a string column sized for plugin payloads on every supported
+// database: longtext on MySQL, text on PostgreSQL and SQLite. A bare
+// `type:text` tag stops at 64 KiB on MySQL. A `size:` tag above that becomes
+// varchar(N) on PostgreSQL, which rejects sizes past 10485760, and a NOT NULL
+// column declared that way is re-altered by AutoMigrate on every MySQL start
+// because the reported column length never equals N. Neither type chosen here
+// carries a length, so an up-to-date column is left alone, and MySQL widens a
+// shipped text column once, without data loss.
+type LongText string
+
+func (LongText) GormDBDataType(db *gorm.DB, _ *schema.Field) string {
+	if db.Dialector.Name() == string(common.DatabaseTypeMySQL) {
+		return "longtext"
+	}
+	return "text"
+}
+
 type TaskPlugin struct {
 	Id         int64  `json:"id"`
 	Key        string `json:"key" gorm:"size:128;not null;uniqueIndex:uk_task_plugin_key_version,priority:1"`
@@ -69,7 +113,7 @@ func (plugin TaskPlugin) HasIcon() bool {
 }
 
 func SaveTaskPlugin(plugin *TaskPlugin) error {
-	return DB.Transaction(func(tx *gorm.DB) error {
+	err := DB.Transaction(func(tx *gorm.DB) error {
 		var existing TaskPlugin
 		err := tx.Where(&TaskPlugin{Key: plugin.Key, Version: plugin.Version}).First(&existing).Error
 		if err == nil {
@@ -100,6 +144,10 @@ func SaveTaskPlugin(plugin *TaskPlugin) error {
 		plugin.Active = count == 0
 		return tx.Create(plugin).Error
 	})
+	if err == nil {
+		BumpSyncTopic(SyncTopicPlugins)
+	}
+	return err
 }
 
 func ListTaskPluginVersions(key string) ([]TaskPlugin, error) {
@@ -194,7 +242,7 @@ func GetTaskPluginSyncSnapshot() (TaskPluginSyncSnapshot, error) {
 }
 
 func ActivateTaskPlugin(key, version string) error {
-	return DB.Transaction(func(tx *gorm.DB) error {
+	err := DB.Transaction(func(tx *gorm.DB) error {
 		var target TaskPlugin
 		if err := tx.Where(&TaskPlugin{Key: key, Version: version}).First(&target).Error; err != nil {
 			return err
@@ -204,6 +252,10 @@ func ActivateTaskPlugin(key, version string) error {
 		}
 		return tx.Model(&target).Updates(map[string]any{"active": true, "enabled": true}).Error
 	})
+	if err == nil {
+		BumpSyncTopic(SyncTopicPlugins)
+	}
+	return err
 }
 
 func SetTaskPluginEnabled(key string, enabled bool) error {
@@ -214,6 +266,7 @@ func SetTaskPluginEnabled(key string, enabled bool) error {
 	if result.RowsAffected == 0 {
 		return gorm.ErrRecordNotFound
 	}
+	BumpSyncTopic(SyncTopicPlugins)
 	return nil
 }
 
@@ -255,5 +308,38 @@ func DeleteTaskPluginVersion(key, version string) (TaskPluginDeleteResult, error
 		result.Promoted = &promoted
 		return nil
 	})
+	if err == nil {
+		BumpSyncTopic(SyncTopicPlugins)
+	}
 	return result, err
+}
+
+// TaskPluginGatewayIDKey names the option row holding the random gateway id
+// sent with community plugin install counts.
+const TaskPluginGatewayIDKey = "TaskPluginGatewayID"
+
+// GetTaskPluginGatewayID returns the gateway id, creating it on first use. The
+// first node to insert the row wins, so every node reads the same value.
+func GetTaskPluginGatewayID() (string, error) {
+	var option Option
+	err := DB.Where(&Option{Key: TaskPluginGatewayIDKey}).First(&option).Error
+	if err == nil {
+		return option.Value, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return "", err
+	}
+	random := make([]byte, 32)
+	if _, err = rand.Read(random); err != nil {
+		return "", err
+	}
+	candidate := Option{Key: TaskPluginGatewayIDKey, Value: hex.EncodeToString(random)}
+	if err = DB.Clauses(clause.OnConflict{DoNothing: true}).Create(&candidate).Error; err != nil {
+		return "", err
+	}
+	option = Option{}
+	if err = DB.Where(&Option{Key: TaskPluginGatewayIDKey}).First(&option).Error; err != nil {
+		return "", err
+	}
+	return option.Value, nil
 }

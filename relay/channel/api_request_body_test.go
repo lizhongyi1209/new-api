@@ -23,7 +23,7 @@ import (
 
 func TestApplyUpstreamBodyMetadataAddsReplayableBody(t *testing.T) {
 	payload := []byte(`{"model":"test-model","messages":[{"role":"user","content":"hi"}]}`)
-	body, _, _, closer, err := relaycommon.NewOutboundJSONBody(payload)
+	body, _, _, closer, err := relaycommon.NewOutboundJSONBodySized(payload)
 	require.NoError(t, err)
 	defer closer.Close()
 
@@ -77,7 +77,7 @@ func TestApplyUpstreamBodyMetadataKeepsNativeReplay(t *testing.T) {
 }
 
 func TestUpstreamBodyMetadataResetsBetweenChannelAttempts(t *testing.T) {
-	_, size, getBody, closer, err := relaycommon.NewOutboundJSONBody([]byte(`{"attempt":1}`))
+	_, size, getBody, closer, err := relaycommon.NewOutboundJSONBodySized([]byte(`{"attempt":1}`))
 	require.NoError(t, err)
 	info := &relaycommon.RelayInfo{
 		UpstreamRequestBodySize: size,
@@ -235,7 +235,7 @@ func TestUpstreamBodyHTTP2RetryAfterRefusedStream(t *testing.T) {
 	client, transport := newH2ReplayClient(listener)
 	defer transport.CloseIdleConnections()
 
-	body, _, _, closer, err := relaycommon.NewOutboundJSONBody(payload)
+	body, _, _, closer, err := relaycommon.NewOutboundJSONBodySized(payload)
 	require.NoError(t, err)
 	defer closer.Close()
 	req, err := http.NewRequest(http.MethodPost, "http://upstream.test/v1/chat/completions", body)
@@ -264,7 +264,7 @@ func TestUpstreamBodyHTTP2CannotRetryWithoutGetBody(t *testing.T) {
 	client, transport := newH2ReplayClient(listener)
 	defer transport.CloseIdleConnections()
 
-	body, size, _, closer, err := relaycommon.NewOutboundJSONBody(payload)
+	body, size, _, closer, err := relaycommon.NewOutboundJSONBodySized(payload)
 	require.NoError(t, err)
 	defer closer.Close()
 	req, err := http.NewRequest(http.MethodPost, "http://upstream.test/v1/chat/completions", body)

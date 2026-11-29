@@ -27,8 +27,9 @@ type FundingSource interface {
 // WalletFunding — 钱包资金来源实现
 // ---------------------------------------------------------------------------
 
-// ErrInsufficientWalletQuota indicates that an atomic wallet reservation did
-// not change the balance because the available quota was insufficient.
+// ErrInsufficientWalletQuota 钱包原子预扣失败（余额不足），未发生任何扣减。
+// BillingSession 据此映射为 ErrorCodeInsufficientUserQuota，
+// 使 wallet_first 等计费偏好可以回退到订阅。
 var ErrInsufficientWalletQuota = errors.New("wallet quota insufficient")
 
 type WalletFunding struct {
@@ -49,8 +50,7 @@ func (w *WalletFunding) PreConsume(amount int) error {
 	if !reserved {
 		return ErrInsufficientWalletQuota
 	}
-	// A request can reserve additional quota before a retry or after a channel
-	// override. Track the full held amount so a later refund returns everything.
+	// 发送前补扣会再次预扣，累加后退款才能退回全部预扣。
 	w.consumed += amount
 	return nil
 }

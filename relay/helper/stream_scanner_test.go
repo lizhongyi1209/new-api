@@ -66,7 +66,13 @@ func TestStreamScannerHandler_RequestKeepAliveHandoff(t *testing.T) {
 				}
 			}
 
-			resp := &http.Response{Body: io.NopCloser(strings.NewReader("data: chunk\n\ndata: [DONE]\n\n"))}
+			resp := &http.Response{
+				Header: http.Header{
+					"X-Reasoning-Included": {"true"},
+					"X-Codex-Turn-State":   {"turn-state"},
+				},
+				Body: io.NopCloser(strings.NewReader("data: chunk\n\ndata: [DONE]\n\n")),
+			}
 			info := &relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{}}
 			var received []string
 			StreamScannerHandler(c, resp, info, func(data string, _ *StreamResult) {
@@ -83,6 +89,8 @@ func TestStreamScannerHandler_RequestKeepAliveHandoff(t *testing.T) {
 				assert.True(t, strings.HasPrefix(writer.Body.String(), ": PING\n\n"))
 			} else {
 				assert.Equal(t, "data: chunk\n\n", writer.Body.String())
+				assert.Equal(t, "true", writer.Result().Header.Get("X-Reasoning-Included"))
+				assert.Equal(t, "turn-state", writer.Result().Header.Get("X-Codex-Turn-State"))
 			}
 		})
 	}

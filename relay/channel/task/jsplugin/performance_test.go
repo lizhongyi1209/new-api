@@ -60,9 +60,9 @@ func BenchmarkTaskPluginRuntime(b *testing.B) {
 					var err error
 					switch name {
 					case "HasExport":
-						_, err = plugin.Engine.HasExport(ctx, "extractUsage")
+						_ = plugin.Engine.HasExport("extractUsage")
 					case "MissingExport":
-						_, err = plugin.Engine.HasExport(ctx, "absentHook")
+						_ = plugin.Engine.HasExport("absentHook")
 					default:
 						_, err = plugin.Engine.Call(ctx, "extractUsage", input)
 					}

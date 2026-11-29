@@ -15,17 +15,22 @@ ARG TARGETARCH
 ARG GIT_COMMIT=unknown
 ARG BUILD_TIME=unknown
 ENV GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-amd64}
+ENV GOEXPERIMENT=greenteagc
 
 WORKDIR /build
 
 ADD go.mod go.sum ./
-COPY relaykit/go.mod relaykit/go.sum ./relaykit/
+# relaykit, tokenkit and pluginkit are local submodules referenced via replace;
+# their go.mod files must be present for go mod download to resolve the main
+# module graph.
+ADD relaykit/go.mod ./relaykit/go.mod
+ADD tokenkit/go.mod ./tokenkit/go.mod
+ADD pluginkit/go.mod ./pluginkit/go.mod
 RUN go mod download
 
 COPY . .
 COPY --from=builder /build/web/dist ./web/dist
-RUN go mod tidy
-RUN go build -ldflags "-s -w -X 'github.com/QuantumNous/new-api/common.Version=$(cat VERSION)' -X 'github.com/QuantumNous/new-api/common.GitCommit=${GIT_COMMIT}' -X 'github.com/QuantumNous/new-api/common.BuildTime=${BUILD_TIME}'" -o new-api
+RUN go build -pgo="$(go list -m -f '{{.Dir}}' github.com/MoeForge/moejs)/default.pgo" -ldflags "-s -w -X 'github.com/QuantumNous/new-api/common.Version=$(cat VERSION)' -X 'github.com/QuantumNous/new-api/common.GitCommit=${GIT_COMMIT}' -X 'github.com/QuantumNous/new-api/common.BuildTime=${BUILD_TIME}'" -o new-api
 
 FROM debian:bookworm-slim@sha256:f06537653ac770703bc45b4b113475bd402f451e85223f0f2837acbf89ab020a
 

@@ -167,7 +167,8 @@ func TestLogExportRules(t *testing.T) {
 		rejected := callLogHandler(t, ExportAllLogs, 3, common.RoleAdminUser, tooLong)
 		require.Len(t, rejected, 1)
 		assert.Equal(t, false, rejected[0]["success"])
-		assert.Equal(t, "The time range cannot exceed 365 days", rejected[0]["message"])
+		assert.Equal(t, "The time range cannot exceed {{days}} days", rejected[0]["message_key"])
+		assert.Equal(t, map[string]any{"days": float64(365)}, rejected[0]["message_params"])
 
 		assert.Equal(t, false, callLogHandler(t, GetUserLogs, 1, common.RoleCommonUser, tooLong)[0]["success"])
 		assert.Equal(t, false, callLogHandler(t, GetLogsSelfStat, 1, common.RoleCommonUser, tooLong)[0]["success"])
@@ -176,7 +177,7 @@ func TestLogExportRules(t *testing.T) {
 		// The dashboard follows the same range instead of its old one-month limit.
 		fortyDays := fmt.Sprintf("start_timestamp=%d&end_timestamp=%d", now-40*24*3600, now)
 		for _, handler := range []gin.HandlerFunc{GetUserQuotaDates, GetUserFlowQuotaDates} {
-			assert.Equal(t, "The time range cannot exceed 365 days", callLogHandler(t, handler, 1, common.RoleCommonUser, tooLong)[0]["message"])
+			assert.Equal(t, "The time range cannot exceed {{days}} days", callLogHandler(t, handler, 1, common.RoleCommonUser, tooLong)[0]["message_key"])
 			assert.Equal(t, true, callLogHandler(t, handler, 1, common.RoleCommonUser, fortyDays)[0]["success"])
 		}
 
@@ -195,7 +196,7 @@ func TestLogExportRules(t *testing.T) {
 		t.Cleanup(func() { logSetting.UserExportEnabled = previousSetting.UserExportEnabled })
 		disabled := callLogHandler(t, ExportUserLogs, 1, common.RoleCommonUser, recent)
 		require.Len(t, disabled, 1)
-		assert.Equal(t, "Log export is disabled", disabled[0]["message"])
+		assert.Equal(t, "Log export is disabled", disabled[0]["message_key"])
 		assert.Equal(t, true, callLogHandler(t, ExportUserLogs, 3, common.RoleAdminUser, recent)[0]["success"], "administrators export their own logs even when users cannot")
 	})
 
@@ -205,7 +206,7 @@ func TestLogExportRules(t *testing.T) {
 		require.True(t, ok)
 		busy := callLogHandler(t, ExportUserLogs, 1, common.RoleCommonUser, recent)
 		require.Len(t, busy, 1)
-		assert.Equal(t, "Another log export is running. Try again after it finishes.", busy[0]["message"])
+		assert.Equal(t, "Another log export is running. Try again after it finishes.", busy[0]["message_key"])
 		other := callLogHandler(t, ExportUserLogs, 2, common.RoleCommonUser, recent)
 		assert.Equal(t, true, other[len(other)-1]["success"], "other users are not blocked")
 		release()

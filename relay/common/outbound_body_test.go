@@ -45,7 +45,7 @@ func assertIndependentReplayReaders(t *testing.T, payload []byte, body io.Reader
 
 func TestNewOutboundJSONBodyReplayReadersAreIndependent(t *testing.T) {
 	payload := []byte(`{"model":"test-model","input":"abcdefghijklmnopqrstuvwxyz"}`)
-	body, size, getBody, closer, err := NewOutboundJSONBody(payload)
+	body, size, getBody, closer, err := NewOutboundJSONBodySized(payload)
 	require.NoError(t, err)
 	assert.EqualValues(t, len(payload), size)
 	assertIndependentReplayReaders(t, payload, body, getBody)
@@ -63,7 +63,7 @@ func TestNewOutboundJSONBodyDiskReplayReadersAreIndependent(t *testing.T) {
 	t.Cleanup(func() { projectcommon.SetDiskCacheConfig(previous) })
 
 	payload := []byte(`{"model":"test-model","input":"abcdefghijklmnopqrstuvwxyz"}`)
-	body, _, getBody, closer, err := NewOutboundJSONBody(payload)
+	body, _, getBody, closer, err := NewOutboundJSONBodySized(payload)
 	require.NoError(t, err)
 	storage, ok := closer.(projectcommon.BodyStorage)
 	require.True(t, ok)

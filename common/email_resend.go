@@ -3,7 +3,6 @@ package common
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"io"
 	"net/http"
 	"net/mail"
@@ -74,7 +73,7 @@ func sendResendEmail(apiKey, from, subject, receiver, content string) error {
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := resendEmailClient.Do(req)
 	if err != nil {
-		SysError(fmt.Sprintf("Resend request failed: error=%q", err))
+		SysError(LogText("Resend request failed: error=%q", err))
 		return NewMessage("Resend request failed")
 	}
 	defer resp.Body.Close()
@@ -82,10 +81,11 @@ func sendResendEmail(apiKey, from, subject, receiver, content string) error {
 		// The reason (unverified domain, invalid key, quota) goes to the server
 		// log only, because the error may reach whoever asked for the email.
 		var failure struct {
-			Name string `json:"name"`
+			Name    string `json:"name"`
+			Message string `json:"message"`
 		}
 		_ = DecodeJson(io.LimitReader(resp.Body, 4096), &failure)
-		SysError(fmt.Sprintf("Resend rejected the email: status=%d name=%q", resp.StatusCode, failure.Name))
+		SysError(LogText("Resend rejected the email: status=%d name=%q message=%q", resp.StatusCode, failure.Name, failure.Message))
 		return NewMessage("Resend email delivery failed (HTTP {{status}})", map[string]any{"status": resp.StatusCode})
 	}
 	var result struct {

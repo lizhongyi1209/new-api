@@ -357,7 +357,7 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 			pluginKey = pinned.Plugin.Meta.Key
 		}
 	}
-	expression, configured := billing_setting.ResolveTaskBillingExpr(pluginKey, modelName, info.UpstreamModelName)
+	expression, _, configured := billing_setting.ResolveTaskBillingExpr(pluginKey, modelName, info.UpstreamModelName)
 	legacyBillingPrepared := false
 	if configured || billing_setting.GetBillingMode(modelName) == billing_setting.BillingModeTieredExpr {
 		generation := pluginruntime.DefaultRegistry.Generation()

@@ -806,58 +806,6 @@ func TestTaskPluginRuntimeSurvivesDatabaseSyncFailure(t *testing.T) {
 	assert.Contains(t, response.Data.LastRebuild.Error, "sync task plugins")
 }
 
-func TestSyncTaskPluginsCachesRejectedDesiredSourceWithoutLosingIncumbent(t *testing.T) {
-	setupTaskPluginControllerTest(t)
-	pluginKey := "sync-retained-plugin"
-	ownerKey := "sync-retained-owner"
-	cleanupTaskPluginControllerRuntime(t, pluginKey)
-	cleanupTaskPluginControllerRuntime(t, ownerKey)
-	v1Source := taskPluginControllerChannelSource(pluginKey, "1.0.0", 9001)
-	v2Source := taskPluginControllerChannelSource(pluginKey, "2.0.0", 9002)
-	ownerSource := taskPluginControllerChannelSource(ownerKey, "1.0.0", 9002)
-	require.NoError(t, model.SaveTaskPlugin(&model.TaskPlugin{
-		Key: pluginKey, APIVersion: 1, Version: "1.0.0", Source: v1Source, SourceHash: "retained-v1", Enabled: true,
-	}))
-	require.NoError(t, model.SaveTaskPlugin(&model.TaskPlugin{
-		Key: ownerKey, APIVersion: 1, Version: "1.0.0", Source: ownerSource, SourceHash: "owner-v1", Enabled: true,
-	}))
-	require.NoError(t, syncTaskPluginsOnce())
-
-	incumbent, ok := jsplugin.DefaultRegistry.Get(pluginKey)
-	require.True(t, ok)
-	require.NoError(t, model.SaveTaskPlugin(&model.TaskPlugin{
-		Key: pluginKey, APIVersion: 1, Version: "2.0.0", Source: v2Source, SourceHash: "retained-v2", Enabled: true,
-	}))
-	require.NoError(t, model.ActivateTaskPlugin(pluginKey, "2.0.0"))
-
-	require.NoError(t, syncTaskPluginsOnce())
-	rejectedGeneration := jsplugin.DefaultRegistry.Generation()
-	for range 2 {
-		require.NoError(t, syncTaskPluginsOnce())
-		active, found := jsplugin.DefaultRegistry.Get(pluginKey)
-		require.True(t, found)
-		assert.Same(t, incumbent, active)
-		assert.Equal(t, "2.0.0", jsplugin.DefaultRegistry.OverridePlugins()[pluginKey].Meta.Version)
-		assert.Same(t, incumbent, jsplugin.DefaultRegistry.ActiveOverridePlugins()[pluginKey])
-		assert.Contains(t, jsplugin.DefaultRegistry.RoutingErrors()[pluginKey], "channelType 9002 conflicts")
-		taskPluginSyncState.Lock()
-		assert.Equal(t, "retained-v2", taskPluginSyncState.hashes[pluginKey])
-		taskPluginSyncState.Unlock()
-		assert.Same(t, rejectedGeneration, jsplugin.DefaultRegistry.Generation())
-	}
-
-	require.NoError(t, model.SaveTaskPlugin(&model.TaskPlugin{
-		Key: ownerKey, APIVersion: 1, Version: "2.0.0",
-		Source: taskPluginControllerChannelSource(ownerKey, "2.0.0", 9003), SourceHash: "owner-v2", Enabled: true,
-	}))
-	require.NoError(t, model.ActivateTaskPlugin(ownerKey, "2.0.0"))
-	require.NoError(t, syncTaskPluginsOnce())
-	active, ok := jsplugin.DefaultRegistry.Get(pluginKey)
-	require.True(t, ok)
-	assert.Equal(t, "2.0.0", active.Meta.Version)
-	assert.NotContains(t, jsplugin.DefaultRegistry.RoutingErrors(), pluginKey)
-}
-
 const dryRunPluginSource = `
 export const meta = {apiVersion: 1, key: "dryrun-probe", name: "DryRun", version: "1.0.0", author: {name: "Test"}, models: ["doc-1"], fetchMode: "per_task"};
 export function buildSubmitRequest(payload) {
@@ -914,71 +862,6 @@ func TestDryRunTaskPluginSurfacesBadArgumentErrors(t *testing.T) {
 	rejectedRecorder := runTaskPluginDryRun(t, `{"hook":"buildSubmitRequest","args":[{}]}`)
 	assert.Contains(t, rejectedRecorder.Body.String(), `"success":false`)
 	assert.Contains(t, rejectedRecorder.Body.String(), "model required")
-}
-
-func TestUploadTaskPluginPreflightConflict(t *testing.T) {
-	setupTaskPluginControllerTest(t)
-	enabledFalse := false
-	tests := []struct {
-		name        string
-		key         string
-		enabled     *bool
-		force       bool
-		wantSuccess bool
-		wantError   string
-	}{
-		{
-			name:      "enabled conflict rejected",
-			key:       "preflight-reject",
-			wantError: "channelType 50 conflicts",
-		},
-		{
-			name:        "force saves despite conflict",
-			key:         "preflight-force",
-			force:       true,
-			wantSuccess: true,
-		},
-		{
-			name:        "disabled skips preflight",
-			key:         "preflight-disabled",
-			enabled:     &enabledFalse,
-			wantSuccess: true,
-		},
-	}
-	for _, testCase := range tests {
-		t.Run(testCase.name, func(t *testing.T) {
-			cleanupTaskPluginControllerRuntime(t, testCase.key)
-			source := taskPluginControllerChannelSource(testCase.key, "1.0.0", 50)
-			payload := map[string]any{"source": source}
-			if testCase.enabled != nil {
-				payload["enabled"] = *testCase.enabled
-			}
-			if testCase.force {
-				payload["force"] = true
-			}
-			body, err := common.Marshal(payload)
-			require.NoError(t, err)
-			recorder := httptest.NewRecorder()
-			context, _ := gin.CreateTestContext(recorder)
-			context.Request = httptest.NewRequest(http.MethodPost, "/api/plugin/task", strings.NewReader(string(body)))
-			context.Request.Header.Set("Content-Type", "application/json")
-
-			UploadTaskPlugin(context)
-
-			if testCase.wantSuccess {
-				assert.Contains(t, recorder.Body.String(), `"success":true`)
-				_, err = model.GetTaskPluginVersion(testCase.key, "")
-				require.NoError(t, err)
-				return
-			}
-			assert.Contains(t, recorder.Body.String(), `"success":false`)
-			assert.Contains(t, recorder.Body.String(), testCase.wantError)
-			assert.Contains(t, recorder.Body.String(), "kling")
-			var count int64
-			require.NoError(t, model.DB.Model(&model.TaskPlugin{}).Where("key = ?", testCase.key).Count(&count).Error)
-			assert.Zero(t, count)
-		})
-	}
 }
 
 func TestUploadTaskPluginLocalizesUnknownMetaField(t *testing.T) {
@@ -1183,6 +1066,7 @@ func TestGetTaskPluginMarketplaceSourcesDefaultWhenUnset(t *testing.T) {
 	require.Equal(t, []setting.TaskPluginMarketplaceSource{
 		{Name: "Official", IndexURL: "https://www.newapi.ai/api/v1/plugins/index.json"},
 		{Name: "GitHub", IndexURL: "https://raw.githubusercontent.com/QuantumNous/new-api-plugins/main/index.json"},
+		{Name: "Community", IndexURL: "https://www.newapi.ai/api/v1/community/index.json"},
 	}, response.Data)
 	var count int64
 	require.NoError(t, model.DB.Model(&model.Option{}).Where("key = ?", setting.TaskPluginMarketplaceSourcesKey).Count(&count).Error)

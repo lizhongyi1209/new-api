@@ -33,7 +33,7 @@ func TestValidateConsoleSettingsCountsBrowserCharacters(t *testing.T) {
 
 			err = ValidateConsoleSettings(string(payload), "ApiInfo")
 			if testCase.wantError {
-				assert.ErrorContains(t, err, "说明长度不能超过200字符")
+				assert.ErrorContains(t, err, "description cannot exceed 200 characters")
 				return
 			}
 			assert.NoError(t, err)
@@ -60,7 +60,7 @@ func TestValidateConsoleSettingsAnnouncementExtraLimit(t *testing.T) {
 
 			err = ValidateConsoleSettings(string(payload), "Announcements")
 			if testCase.wantError {
-				assert.ErrorContains(t, err, "说明长度不能超过100字符")
+				assert.ErrorContains(t, err, "note cannot exceed 100 characters")
 				return
 			}
 			assert.NoError(t, err)

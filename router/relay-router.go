@@ -151,7 +151,7 @@ func SetRelayRouter(router *gin.Engine) {
 
 		// alpha search route
 		httpRouter.POST("/alpha/search", func(c *gin.Context) {
-			controller.Relay(c, types.RelayFormatAlphaSearch)
+			controller.Relay(c, types.RelayFormatOpenAIAlphaSearch)
 		})
 
 		// DeepSeek Search and Fetch API routes

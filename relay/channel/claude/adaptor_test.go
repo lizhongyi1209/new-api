@@ -179,11 +179,10 @@ func TestConvertClaudeRequestForwardsThinkingBlockBinding(t *testing.T) {
 			wantThinking: `{"type":"adaptive","display":"summarized","block_binding":{"prefix_mismatch_behavior":"drop_block"}}`,
 		},
 		{
-			// This branch renders the none suffix as disabled thinking.
-			name:         "none suffix rendering does not carry block_binding",
+			name:         "suffix rendering between_tools does not carry block_binding",
 			model:        "claude-sonnet-5-5-none",
 			thinking:     `{"type":"adaptive","block_binding":{"prefix_mismatch_behavior":"drop_block"}}`,
-			wantThinking: `{"type":"disabled"}`,
+			wantThinking: `{"type":"between_tools"}`,
 		},
 		{
 			name:         "request without block_binding gets none",
