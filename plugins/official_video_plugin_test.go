@@ -57,8 +57,15 @@ func TestOfficialVideoPluginsExposePricesAndNormalizeProviderUsage(t *testing.T)
 	tests := []struct{ name, model, state, body, want string }{
 		{"zero releases credit reservation", "kling-v3", "{}", `{"data":{"final_unit_deduction":"0"}}`, `{"units":0,"units_source":"reported"}`},
 		{"missing credits retain reservation", "kling-v3", "{}", `{"data":{}}`, "null"},
-		{"mixed charge types", "kling-3.0", "{}", `{"data":[{"id":"t","billing":[{"charge_type":"unit","amount":"1.5"},{"charge_type":"cash","amount":"2.1"},{"charge_type":"voucher","amount":"7"}]}]}`, `{"units":3.6,"units_source":"reported"}`},
-		{"official input and output durations", "kling-4.0", `{"video_input":"video"}`, `{"data":[{"id":"t","usage":{"input_duration":3,"output_duration":5},"outputs":[{"type":"video","duration":"5.041"}]}]}`, `{"video_input":"video","billed_seconds":10}`},
+		// Cash lines count their CNY list price, so the customer charge never
+		// depends on Kling's discounted amount or the merchant's wallet.
+		{"unit and CNY cash list price", "kling-3.0", "{}", `{"data":[{"id":"t","billing":[{"charge_type":"unit","amount":"1.5"},{"charge_type":"cash","amount":"1.8","list_price":"2.1","currency":"CNY"}]}]}`, `{"units":3.6,"units_source":"reported"}`},
+		// A charge line the plugin cannot price falls back to the retail estimate,
+		// which keeps the reservation when the task has none.
+		{"unknown charge type retains reservation", "kling-3.0", "{}", `{"data":[{"id":"t","billing":[{"charge_type":"unit","amount":"1.5"},{"charge_type":"voucher","amount":"7"}]}]}`, "null"},
+		{"cash without list price retains reservation", "kling-3.0", "{}", `{"data":[{"id":"t","billing":[{"charge_type":"cash","amount":"2.1"}]}]}`, "null"},
+		{"official input and output durations", "kling-4.0", `{"video_input":"video"}`, `{"data":[{"id":"t","usage":{"input_duration":3,"output_duration":5},"outputs":[{"type":"video","duration":"5.041"}]}]}`, `{"video_input":"video","billed_seconds":10,"hdr_seconds":0}`},
+		{"HDR output seconds", "kling-4.0", `{"hdr_seconds":5}`, `{"data":[{"id":"t","usage":{"output_duration":5}}]}`, `{"video_input":"none","billed_seconds":5,"hdr_seconds":5}`},
 		{"unknown reference duration retains price", "kling-4.0-flash", `{"video_input":"video"}`, `{"data":[{"id":"t","usage":{"output_duration":5}}]}`, "null"},
 		{"missing wan reference duration", "wan3.0-video", `{"reference":true}`, `{"usage":{"output_video_duration":5,"SR":720}}`, "null"},
 		{"wan prime actual resolution and duration", "wan3.0-video-prime", `{"reference":true}`, `{"usage":{"output_video_duration":5,"input_video_duration":3,"SR":1080}}`, `{"billed_seconds":8,"resolution":"1080P"}`},

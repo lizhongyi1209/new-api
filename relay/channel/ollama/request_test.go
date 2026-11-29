@@ -49,7 +49,7 @@ func TestToOllamaResponseFormatUsesNestedSchema(t *testing.T) {
 		JsonSchema: []byte(`{"name":"answer","schema":{"type":"object","required":["value"]}}`),
 	})
 	require.NoError(t, err)
-	assert.Equal(t, map[string]any{
-		"type": "object", "required": []any{"value"},
-	}, format)
+	encoded, err := common.Marshal(format)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"type":"object","required":["value"]}`, string(encoded))
 }
