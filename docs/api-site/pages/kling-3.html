@@ -1,35 +1,207 @@
 <doc-page slug="kling-3" nav="Kling 3.0" title="Kling VIDEO 3.0" kind="async">
-<doc-summary>可灵 3.0 Omni 视频生成（多图、多视频参考）和动作模仿。提交后返回 <code>task_id</code>，用对应查询接口取结果。客户端使用任务 ID 轮询状态，提交时请省略 <code>callback_url</code>。</doc-summary>
+<doc-summary>可灵 3.0 文生视频、图生视频、3.0 Omni（多素材参考、视频编辑）和动作模仿。路径与可灵官方一致，提交后返回 <code>data.id</code>，用 <code>GET /tasks</code> 查询。客户端使用任务 ID 轮询状态，提交时请省略 <code>callback_url</code>。</doc-summary>
 <doc-flow>
-<step title="提交任务">POST <code>/kling/omni-video/kling-3.0-omni</code> 等，返回 <code>task_id</code></step>
-<step title="轮询状态">GET <code>…/{task_id}</code></step>
-<step title="获取视频"><code>SUCCESS</code> 后读取 <code>video_url</code></step>
+<step title="提交任务">POST <code>/&lt;类型&gt;/kling-3.0</code> 或 <code>/omni-video/kling-3.0-omni</code>，返回 <code>data.id</code></step>
+<step title="轮询状态">GET <code>/tasks?task_ids=…</code></step>
+<step title="获取视频"><code>succeeded</code> 后读取 <code>outputs[].url</code></step>
 </doc-flow>
 <doc-simple>
-<section class="what"><h3>这个接口做什么？</h3><p>用可灵 3.0 生成视频：Omni 接口可以组合提示词、首尾帧、参考图和参考视频；动作模仿接口让图片中的角色按一段视频的动作动起来。接口先返回<b>任务编号</b>，之后用编号查询。</p></section>
+<section class="what"><h3>这个接口做什么？</h3><p>用可灵 3.0 生成视频：文生视频只用提示词；图生视频用首帧（可加尾帧和主体）；Omni 可以组合提示词、首尾帧、参考图和参考视频，也能编辑视频；动作模仿让图片中的角色按一段视频的动作动起来。用法和可灵官方完全一样，只需把 Base URL 换成本站、使用本站 API Key。</p></section>
 <section class="needs"><h3>你需要提供的信息</h3><dl class="fields">
-<div><dt>做什么</dt><dd>Omni 生成用 <code>/kling/omni-video/kling-3.0-omni</code>，动作模仿用 <code>/kling/motion-control/kling-3.0</code>。</dd></div>
-<div><dt>提示词和素材</dt><dd><code>contents</code> 数组：<code>prompt</code> 项写描述，图片、视频项填 <code>url</code>。</dd></div>
-<div><dt>画面比例</dt><dd><code>settings.aspect_ratio</code>：没有首帧或参考视频时必填。</dd></div>
+<div><dt>做什么</dt><dd>文生视频 <code>/text-to-video/kling-3.0</code>，图生视频 <code>/image-to-video/kling-3.0</code>，Omni <code>/omni-video/kling-3.0-omni</code>，动作模仿 <code>/motion-control/kling-3.0</code>。</dd></div>
+<div><dt>提示词和素材</dt><dd>文生视频用 <code>prompt</code>；其他接口用 <code>contents</code> 数组：<code>prompt</code> 项写描述，图片、视频项填 <code>url</code>。</dd></div>
+<div><dt>输出设置</dt><dd><code>settings</code>：时长、分辨率、音频；文生视频和 Omni 还可以设画面比例。</dd></div>
 </dl></section>
 <section class="needs"><h3>怎么拿到结果</h3><dl class="fields">
-<div><dt>状态</dt><dd><code>SUBMITTED</code>、<code>IN_PROGRESS</code> 继续等待；<code>SUCCESS</code> 成功；<code>FAILURE</code> 失败。</dd></div>
-<div><dt>视频地址</dt><dd><code>video_url</code>，实际时长见 <code>duration</code>。</dd></div>
+<div><dt>状态</dt><dd><code>submitted</code>、<code>processing</code> 继续等待；<code>succeeded</code> 成功；<code>failed</code> 失败。</dd></div>
+<div><dt>视频地址</dt><dd><code>data[].outputs[].url</code>。计费时长见 <code>usage.output_duration</code>。</dd></div>
 </dl></section>
 </doc-simple>
 <doc-agent>
 <ol>
-<li>Omni 生成 POST <code>/kling/omni-video/kling-3.0-omni</code>；动作模仿 POST <code>/kling/motion-control/kling-3.0</code>。记录返回的 <code>task_id</code>。</li>
-<li>定期 GET 同一路径加 <code>/{task_id}</code>，<code>SUBMITTED</code> 或 <code>IN_PROGRESS</code> 时继续查询。</li>
-<li><code>SUCCESS</code>：把 <code>video_url</code> 返回给用户。</li>
-<li><code>FAILURE</code>：把错误信息告诉用户，不要自动重试。</li>
+<li>按需求选路径：POST <code>/text-to-video/kling-3.0</code>、<code>/image-to-video/kling-3.0</code>、<code>/omni-video/kling-3.0-omni</code> 或 <code>/motion-control/kling-3.0</code>。请求体不传 <code>model</code>。记录 <code>data.id</code>。</li>
+<li>定期 GET <code>/tasks?task_ids={id}</code>，<code>submitted</code> 或 <code>processing</code> 时继续查询。</li>
+<li><code>succeeded</code>：把 <code>data[0].outputs[0].url</code> 返回给用户。</li>
+<li><code>failed</code>：把 <code>data[0].message</code> 告诉用户，不要自动重试。</li>
 </ol>
 </doc-agent>
 
-<doc-endpoint id="/kling/omni-video/kling-3.0-omni" title="Kling 3.0 Omni 视频生成" returns="任务 ID（异步）">
-<doc-route method="POST" path="/kling/omni-video/kling-3.0-omni"></doc-route>
+<doc-endpoint id="kling-3-overview" title="路径与查询" returns="">
 <doc-main>
-<p>使用官方 <code>contents</code>、<code>settings</code>、<code>options</code> 结构。无需传 <code>model</code>。</p>
+        <h3 id="h-kling3-paths" class="sub">创建与单任务查询</h3>
+        <table>
+          <tr><th>类型</th><th>提交</th><th>按任务 ID 查询</th></tr>
+          <tr><td>文生视频</td><td><code>POST /text-to-video/kling-3.0</code></td><td><code>GET /text-to-video/kling-3.0/{task_id}</code></td></tr>
+          <tr><td>图生视频</td><td><code>POST /image-to-video/kling-3.0</code></td><td><code>GET /image-to-video/kling-3.0/{task_id}</code></td></tr>
+          <tr><td>Omni</td><td><code>POST /omni-video/kling-3.0-omni</code></td><td><code>GET /omni-video/kling-3.0-omni/{task_id}</code></td></tr>
+          <tr><td>动作模仿</td><td><code>POST /motion-control/kling-3.0</code></td><td><code>GET /motion-control/kling-3.0/{task_id}</code></td></tr>
+        </table>
+        <ul>
+          <li>请求头：<code>Authorization: Bearer &lt;API Key&gt;</code>，<code>Content-Type: application/json</code>。</li>
+          <li>路径与可灵官方完全一致，Base URL 换成本站即可。模型由路径决定，请求体不要传 <code>model</code>。</li>
+          <li>创建和查询的响应与可灵官方一致：<code>{code, message, request_id, data}</code>。<code>data.id</code> 是任务 ID。状态：<code>submitted</code>、<code>processing</code>、<code>succeeded</code>、<code>failed</code>。</li>
+          <li>批量查询 <code>GET /tasks?task_ids=</code>、按自定义 ID 查询 <code>GET /tasks?external_task_ids=</code> 和游标查询 <code>POST /tasks</code> 的参数与 4.0 相同，见 <a href="#/tasks">查询任务</a>。</li>
+          <li>不支持 <code>options.callback_url</code>，请用任务 ID 轮询。</li>
+        </ul>
+        <p>可灵说明：<a href="https://kling.ai/document-api/api/video/3-0-omni/text-to-video">文生视频</a>、<a href="https://kling.ai/document-api/api/video/3-0-omni/image-to-video">图生视频</a>、<a href="https://kling.ai/document-api/api/video/3-0-omni/video-omni">Omni</a>、<a href="https://kling.ai/document-api/api/video/motion-control">动作模仿</a>。</p>
+        <h3 id="h-kling3-price" class="sub">价格</h3>
+        <p>打开<a href="/pricing">模型定价</a>，选择模型和分组即可查看当前售价。实际扣费以你所在分组的倍率为准。</p>
+</doc-main>
+<doc-examples>
+<h3>查询任务</h3>
+        <pre><code>curl "https://api.o1key.com/tasks?task_ids=task_xxxxxxxxxx" \
+  -H "Authorization: Bearer $API_KEY"</code></pre>
+        <h3>成功响应</h3>
+        <pre data-sim="done"><code>{
+  "code": 0,
+  "message": "SUCCEED",
+  "request_id": "req_xxxxxxxxxx",
+  "data": [
+    {
+      "id": "task_xxxxxxxxxx",
+      "status": "succeeded",
+      "message": "",
+      "create_time": 1781080778802,
+      "update_time": 1781080794151,
+      "external_id": "",
+      "outputs": [
+        {
+          "type": "video",
+          "id": "video_xxxxxxxxxx",
+          "url": "https://cdn.example.com/result.mp4",
+          "watermark_url": "",
+          "duration": "5.04"
+        }
+      ],
+      "usage": {"output_duration": "5"}
+    }
+  ]
+}</code></pre>
+        <p class="compact-note">ID、链接仅为示例。处理中时 <code>status</code> 为 <code>processing</code>，没有 <code>outputs</code>；失败时 <code>status</code> 为 <code>failed</code>，原因在 <code>message</code>。</p>
+</doc-examples>
+</doc-endpoint>
+
+<doc-endpoint id="/text-to-video/kling-3.0" title="文生视频" returns="任务 ID（异步）">
+<doc-route method="POST" path="/text-to-video/kling-3.0"></doc-route>
+<doc-main>
+<p>只用提示词生成视频。要用图片或视频做参考，请用 <a href="#/omni-video/kling-3.0-omni">Omni</a>。</p>
+        <h3 id="h-kling3-text" class="sub">请求参数</h3>
+        <table>
+          <tr><th>字段</th><th>类型</th><th>必填</th><th>说明</th></tr>
+          <tr><td><code>prompt</code></td><td>string</td><td>是</td><td>描述画面、动作和镜头，最多 3072 字符。</td></tr>
+          <tr><td><code>settings.duration</code></td><td>integer</td><td>否</td><td>3–15 秒的整数。</td></tr>
+          <tr><td><code>settings.resolution</code></td><td>string</td><td>否</td><td><code>720p</code>、<code>1080p</code>、<code>4k</code>。</td></tr>
+          <tr><td><code>settings.aspect_ratio</code></td><td>string</td><td>否</td><td><code>16:9</code>、<code>9:16</code>、<code>1:1</code>。</td></tr>
+          <tr><td><code>settings.audio</code></td><td>string</td><td>否</td><td><code>native</code> 按画面生成音频；<code>off</code> 无音频。</td></tr>
+          <tr><td><code>settings.multi_shot</code></td><td>boolean</td><td>否</td><td>是否生成多镜头。多镜头提示词写法为“镜头序号, 秒数, 描述;”。</td></tr>
+          <tr><td><code>options.external_task_id</code></td><td>string</td><td>否</td><td>自定义任务 ID，账号内唯一。用 <code>GET /tasks?external_task_ids=</code> 查询。</td></tr>
+          <tr><td><code>options.watermark_info.enabled</code></td><td>boolean</td><td>否</td><td>是否同时生成带水印结果，默认 <code>false</code>。</td></tr>
+        </table>
+        <p>只接受上表字段，其他字段会返回 400。</p>
+</doc-main>
+<doc-examples>
+<h3>请求示例</h3>
+        <pre><code>curl https://api.o1key.com/text-to-video/kling-3.0 \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "prompt": "A cinematic sunrise over a quiet harbor, gentle waves and seagulls.",
+    "settings": {"duration": 5, "resolution": "1080p", "aspect_ratio": "16:9", "audio": "native"}
+  }'</code></pre>
+        <h3>响应示例</h3>
+        <div class="example-switcher" data-example-switcher>
+          <div class="example-tabs" role="tablist" aria-label="创建响应">
+            <button type="button" class="example-tab" id="kling3-text-create-ok-tab" role="tab" aria-selected="true" aria-controls="kling3-text-create-ok">成功 · 200</button>
+            <button type="button" class="example-tab" id="kling3-text-create-error-tab" role="tab" aria-selected="false" aria-controls="kling3-text-create-error">失败 · 400</button>
+          </div>
+          <div class="example-panels">
+            <div class="example-tab-panel is-active" id="kling3-text-create-ok" role="tabpanel" aria-labelledby="kling3-text-create-ok-tab" aria-hidden="false"><pre data-sim="submit"><code>{
+  "code": 0,
+  "message": "",
+  "request_id": "req_xxxxxxxxxx",
+  "data": {
+    "id": "task_xxxxxxxxxx",
+    "status": "submitted",
+    "create_time": 1781080778802,
+    "update_time": 1781080778802,
+    "external_id": ""
+  }
+}</code></pre></div>
+            <div class="example-tab-panel" id="kling3-text-create-error" role="tabpanel" aria-labelledby="kling3-text-create-error-tab" aria-hidden="true"><pre><code>{
+  "code": 1201,
+  "message": "prompt is required",
+  "request_id": "req_xxxxxxxxxx"
+}</code></pre></div>
+          </div>
+        </div>
+
+</doc-examples>
+</doc-endpoint>
+
+<doc-endpoint id="/image-to-video/kling-3.0" title="图生视频" returns="任务 ID（异步）">
+<doc-route method="POST" path="/image-to-video/kling-3.0"></doc-route>
+<doc-main>
+<p>用首帧生成视频，可加尾帧和最多 3 个主体。</p>
+        <h3 id="h-kling3-image" class="sub">请求参数</h3>
+        <table>
+          <tr><th>字段</th><th>类型</th><th>必填</th><th>说明</th></tr>
+          <tr><td><code>contents</code></td><td>array</td><td>是</td><td>首帧、尾帧、提示词和主体。</td></tr>
+          <tr><td><code>contents[].type</code></td><td>string</td><td>是</td><td><code>first_frame</code>（必须且只能 1 个）、<code>last_frame</code>（最多 1 个）、<code>prompt</code>、<code>element</code>（最多 3 个）。</td></tr>
+          <tr><td><code>contents[].url</code></td><td>string</td><td>条件</td><td>首帧、尾帧必填。公开 URL 或 Base64。</td></tr>
+          <tr><td><code>contents[].text</code></td><td>string</td><td>条件</td><td><code>type=prompt</code> 时必填，最多 3072 字符。</td></tr>
+          <tr><td><code>contents[].element_id</code></td><td>string</td><td>条件</td><td><code>type=element</code> 时必填，来自 <a href="#/v1/general/advanced-custom-elements">主体管理</a>。</td></tr>
+          <tr><td><code>contents[].id</code></td><td>string</td><td>否</td><td>任务内唯一，可在提示词中用 <code>@id</code> 引用。</td></tr>
+          <tr><td><code>settings</code></td><td>object</td><td>否</td><td>同文生视频的 <code>duration</code>、<code>resolution</code>、<code>audio</code>、<code>multi_shot</code>。不能传 <code>aspect_ratio</code>，比例跟随首帧。</td></tr>
+          <tr><td><code>options</code></td><td>object</td><td>否</td><td>同文生视频。</td></tr>
+        </table>
+</doc-main>
+<doc-examples>
+<h3>请求示例</h3>
+        <pre><code>curl https://api.o1key.com/image-to-video/kling-3.0 \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "contents": [
+      {"type": "prompt", "text": "The girl turns around and smiles, the camera slowly pushes in."},
+      {"type": "first_frame", "url": "https://cdn.example.com/start.png"},
+      {"type": "last_frame", "url": "https://cdn.example.com/end.png"}
+    ],
+    "settings": {"duration": 5, "resolution": "1080p", "audio": "off"}
+  }'</code></pre>
+        <h3>响应示例</h3>
+        <div class="example-switcher" data-example-switcher>
+          <div class="example-tabs" role="tablist" aria-label="创建响应">
+            <button type="button" class="example-tab" id="kling3-image-create-ok-tab" role="tab" aria-selected="true" aria-controls="kling3-image-create-ok">成功 · 200</button>
+            <button type="button" class="example-tab" id="kling3-image-create-error-tab" role="tab" aria-selected="false" aria-controls="kling3-image-create-error">失败 · 400</button>
+          </div>
+          <div class="example-panels">
+            <div class="example-tab-panel is-active" id="kling3-image-create-ok" role="tabpanel" aria-labelledby="kling3-image-create-ok-tab" aria-hidden="false"><pre><code>{
+  "code": 0,
+  "message": "",
+  "request_id": "req_xxxxxxxxxx",
+  "data": {
+    "id": "task_xxxxxxxxxx",
+    "status": "submitted",
+    "create_time": 1781080778802,
+    "update_time": 1781080778802,
+    "external_id": ""
+  }
+}</code></pre></div>
+            <div class="example-tab-panel" id="kling3-image-create-error" role="tabpanel" aria-labelledby="kling3-image-create-error-tab" aria-hidden="true"><pre><code>{
+  "code": 1201,
+  "message": "image-to-video requires one first_frame and at most one last_frame",
+  "request_id": "req_xxxxxxxxxx"
+}</code></pre></div>
+          </div>
+        </div>
+
+</doc-examples>
+</doc-endpoint>
+
+<doc-endpoint id="/omni-video/kling-3.0-omni" title="Kling 3.0 Omni 视频生成" returns="任务 ID（异步）">
+<doc-route method="POST" path="/omni-video/kling-3.0-omni"></doc-route>
+<doc-main>
+<p>使用官方 <code>contents</code>、<code>settings</code>、<code>options</code> 结构，模型由路径决定，不要传 <code>model</code>。返回 <code>data.id</code>，用 <a href="#/tasks">GET /tasks</a> 查询。</p>
 
         <h3 id="h-39" class="sub">请求参数</h3>
         <table>
@@ -75,7 +247,7 @@
           </div>
           <div class="example-panels">
             <div class="example-tab-panel is-active" id="omni-prompt" role="tabpanel" aria-labelledby="omni-prompt-tab" aria-hidden="false">
-              <pre><code>curl https://api.o1key.com/kling/omni-video/kling-3.0-omni \
+              <pre><code>curl https://api.o1key.com/omni-video/kling-3.0-omni \
   -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -92,7 +264,7 @@
   }'</code></pre>
             </div>
             <div class="example-tab-panel" id="omni-images" role="tabpanel" aria-labelledby="omni-images-tab" aria-hidden="true">
-              <pre><code>curl https://api.o1key.com/kling/omni-video/kling-3.0-omni \
+              <pre><code>curl https://api.o1key.com/omni-video/kling-3.0-omni \
   -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -105,7 +277,7 @@
   }'</code></pre>
             </div>
             <div class="example-tab-panel" id="omni-frames" role="tabpanel" aria-labelledby="omni-frames-tab" aria-hidden="true">
-              <pre><code>curl https://api.o1key.com/kling/omni-video/kling-3.0-omni \
+              <pre><code>curl https://api.o1key.com/omni-video/kling-3.0-omni \
   -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -118,7 +290,7 @@
   }'</code></pre>
             </div>
             <div class="example-tab-panel" id="omni-base64" role="tabpanel" aria-labelledby="omni-base64-tab" aria-hidden="true">
-              <pre><code>curl https://api.o1key.com/kling/omni-video/kling-3.0-omni \
+              <pre><code>curl https://api.o1key.com/omni-video/kling-3.0-omni \
   -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -130,7 +302,7 @@
   }'</code></pre>
             </div>
             <div class="example-tab-panel" id="omni-multimodal" role="tabpanel" aria-labelledby="omni-multimodal-tab" aria-hidden="true">
-              <pre><code>curl https://api.o1key.com/kling/omni-video/kling-3.0-omni \
+              <pre><code>curl https://api.o1key.com/omni-video/kling-3.0-omni \
   -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -162,7 +334,7 @@
   }'</code></pre>
             </div>
             <div class="example-tab-panel" id="omni-multishot" role="tabpanel" aria-labelledby="omni-multishot-tab" aria-hidden="true">
-              <pre><code>curl https://api.o1key.com/kling/omni-video/kling-3.0-omni \
+              <pre><code>curl https://api.o1key.com/omni-video/kling-3.0-omni \
   -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -186,7 +358,7 @@
   }'</code></pre>
             </div>
             <div class="example-tab-panel" id="omni-feature" role="tabpanel" aria-labelledby="omni-feature-tab" aria-hidden="true">
-              <pre><code>curl https://api.o1key.com/kling/omni-video/kling-3.0-omni \
+              <pre><code>curl https://api.o1key.com/omni-video/kling-3.0-omni \
   -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -198,7 +370,7 @@
   }'</code></pre>
             </div>
             <div class="example-tab-panel" id="omni-base" role="tabpanel" aria-labelledby="omni-base-tab" aria-hidden="true">
-              <pre><code>curl https://api.o1key.com/kling/omni-video/kling-3.0-omni \
+              <pre><code>curl https://api.o1key.com/omni-video/kling-3.0-omni \
   -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -214,83 +386,26 @@
 
         <h3>响应示例</h3>
         <div class="example-switcher" data-example-switcher>
-          <div class="example-tabs" role="tablist" aria-label="Kling Omni 创建响应">
+          <div class="example-tabs" role="tablist" aria-label="创建响应">
             <button type="button" class="example-tab" id="omni-create-ok-tab" role="tab" aria-selected="true" aria-controls="omni-create-ok">成功 · 200</button>
             <button type="button" class="example-tab" id="omni-create-error-tab" role="tab" aria-selected="false" aria-controls="omni-create-error">失败 · 400</button>
           </div>
           <div class="example-panels">
-            <div class="example-tab-panel is-active" id="omni-create-ok" role="tabpanel" aria-labelledby="omni-create-ok-tab" aria-hidden="false"><pre data-sim="submit"><code>{
-  "id": "task_omni_xxxxxxxxxx",
-  "task_id": "task_omni_xxxxxxxxxx",
-  "object": "video",
-  "model": "kling-3.0-omni",
-  "status": "queued",
-  "progress": 0,
-  "created_at": 1786350000
-}</code></pre></div>
-            <div class="example-tab-panel" id="omni-create-error" role="tabpanel" aria-labelledby="omni-create-error-tab" aria-hidden="true"><pre><code>{
-  "error": {
-    "message": "settings.aspect_ratio is required when no first frame or reference video is provided",
-    "type": "invalid_request_error",
-    "code": "invalid_request"
+            <div class="example-tab-panel is-active" id="omni-create-ok" role="tabpanel" aria-labelledby="omni-create-ok-tab" aria-hidden="false"><pre><code>{
+  "code": 0,
+  "message": "",
+  "request_id": "req_xxxxxxxxxx",
+  "data": {
+    "id": "task_xxxxxxxxxx",
+    "status": "submitted",
+    "create_time": 1781080778802,
+    "update_time": 1781080778802,
+    "external_id": ""
   }
 }</code></pre></div>
-          </div>
-        </div>
-
-</doc-examples>
-</doc-endpoint>
-
-<doc-endpoint id="/kling/omni-video/kling-3.0-omni/{task_id}" title="查询 Kling 3.0 Omni 任务" returns="任务状态与结果">
-<doc-route method="GET" path="/kling/omni-video/kling-3.0-omni/{task_id}"></doc-route>
-<doc-main>
-<p>使用创建接口返回的 <code>task_id</code> 查询。常见状态为 <code>SUBMITTED</code>、<code>IN_PROGRESS</code>、<code>SUCCESS</code>、<code>FAILURE</code>。</p>
-        <table>
-          <tr><th>响应字段</th><th>说明</th></tr>
-          <tr><td><code>video_url</code></td><td>成功后的视频地址。</td></tr>
-          <tr><td><code>duration</code></td><td>上游返回的实际视频时长（秒）。</td></tr>
-          <tr><td><code>cost</code></td><td>本平台任务结算后的收费金额，不是 Kling 原始账单字段。</td></tr>
-          <tr><td><code>request_id</code></td><td>用于问题追踪的上游请求 ID。</td></tr>
-        </table>
-
-</doc-main>
-<doc-examples>
-<h3>请求示例</h3>
-        <pre><code>curl https://api.o1key.com/kling/omni-video/kling-3.0-omni/&lt;task_id&gt; \
-  -H "Authorization: Bearer $API_KEY"</code></pre>
-        <h3>响应示例</h3>
-        <div class="example-switcher" data-example-switcher>
-          <div class="example-tabs" role="tablist" aria-label="Kling Omni 查询响应">
-            <button type="button" class="example-tab" id="omni-query-ok-tab" role="tab" aria-selected="true" aria-controls="omni-query-ok">成功</button>
-            <button type="button" class="example-tab" id="omni-query-running-tab" role="tab" aria-selected="false" aria-controls="omni-query-running">处理中</button>
-            <button type="button" class="example-tab" id="omni-query-failed-tab" role="tab" aria-selected="false" aria-controls="omni-query-failed">失败</button>
-          </div>
-          <div class="example-panels">
-            <div class="example-tab-panel is-active" id="omni-query-ok" role="tabpanel" aria-labelledby="omni-query-ok-tab" aria-hidden="false"><pre data-sim="done"><code>{
-  "task_id": "task_omni_xxxxxxxxxx",
-  "status": "SUCCESS",
-  "video_url": "https://cdn.example.com/result.mp4",
-  "duration": 5.041,
-  "model": "kling-3.0-omni",
-  "cost": "3.825",
-  "request_id": "req_xxxxxxxxxx"
-}</code></pre></div>
-            <div class="example-tab-panel" id="omni-query-running" role="tabpanel" aria-labelledby="omni-query-running-tab" aria-hidden="true"><pre><code>{
-  "task_id": "task_omni_xxxxxxxxxx",
-  "status": "IN_PROGRESS",
-  "video_url": "",
-  "duration": 0,
-  "model": "kling-3.0-omni",
-  "cost": "0",
-  "request_id": ""
-}</code></pre></div>
-            <div class="example-tab-panel" id="omni-query-failed" role="tabpanel" aria-labelledby="omni-query-failed-tab" aria-hidden="true"><pre><code>{
-  "task_id": "task_omni_xxxxxxxxxx",
-  "status": "FAILURE",
-  "video_url": "",
-  "duration": 0,
-  "model": "kling-3.0-omni",
-  "cost": "0",
+            <div class="example-tab-panel" id="omni-create-error" role="tabpanel" aria-labelledby="omni-create-error-tab" aria-hidden="true"><pre><code>{
+  "code": 1201,
+  "message": "settings.aspect_ratio is required when no first frame or reference video is provided",
   "request_id": "req_xxxxxxxxxx"
 }</code></pre></div>
           </div>
@@ -299,10 +414,10 @@
 </doc-examples>
 </doc-endpoint>
 
-<doc-endpoint id="/kling/motion-control/kling-3.0" title="Kling 3.0 动作模仿" returns="任务 ID（异步）">
-<doc-route method="POST" path="/kling/motion-control/kling-3.0"></doc-route>
+<doc-endpoint id="/motion-control/kling-3.0" title="Kling 3.0 动作模仿" returns="任务 ID（异步）">
+<doc-route method="POST" path="/motion-control/kling-3.0"></doc-route>
 <doc-main>
-<p>请求体沿用 Kling 3.0 Motion Control 官方结构。每个任务提供 1 张角色外观参考图和 1 个动作参考视频；模型已由路径确定。</p>
+<p>请求体沿用 Kling 3.0 Motion Control 官方结构。每个任务提供 1 张角色外观参考图和 1 个动作参考视频；模型由路径决定。返回 <code>data.id</code>，用 <a href="#/tasks">GET /tasks</a> 查询。</p>
 
         <h3 id="h-41" class="sub">请求参数</h3>
         <table>
@@ -338,7 +453,7 @@
           </div>
           <div class="example-panels">
             <div class="example-tab-panel is-active" id="motion-video" role="tabpanel" aria-labelledby="motion-video-tab" aria-hidden="false">
-              <pre><code>curl https://api.o1key.com/kling/motion-control/kling-3.0 \
+              <pre><code>curl https://api.o1key.com/motion-control/kling-3.0 \
   -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -359,7 +474,7 @@
   }'</code></pre>
             </div>
             <div class="example-tab-panel" id="motion-image" role="tabpanel" aria-labelledby="motion-image-tab" aria-hidden="true">
-              <pre><code>curl https://api.o1key.com/kling/motion-control/kling-3.0 \
+              <pre><code>curl https://api.o1key.com/motion-control/kling-3.0 \
   -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -376,7 +491,7 @@
   }'</code></pre>
             </div>
             <div class="example-tab-panel" id="motion-base64" role="tabpanel" aria-labelledby="motion-base64-tab" aria-hidden="true">
-              <pre><code>curl https://api.o1key.com/kling/motion-control/kling-3.0 \
+              <pre><code>curl https://api.o1key.com/motion-control/kling-3.0 \
   -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -396,76 +511,26 @@
 
         <h3>响应示例</h3>
         <div class="example-switcher" data-example-switcher>
-          <div class="example-tabs" role="tablist" aria-label="Kling 动作模仿创建响应">
+          <div class="example-tabs" role="tablist" aria-label="创建响应">
             <button type="button" class="example-tab" id="motion-create-ok-tab" role="tab" aria-selected="true" aria-controls="motion-create-ok">成功 · 200</button>
             <button type="button" class="example-tab" id="motion-create-error-tab" role="tab" aria-selected="false" aria-controls="motion-create-error">失败 · 400</button>
           </div>
           <div class="example-panels">
             <div class="example-tab-panel is-active" id="motion-create-ok" role="tabpanel" aria-labelledby="motion-create-ok-tab" aria-hidden="false"><pre><code>{
-  "id": "task_motion_xxxxxxxxxx",
-  "task_id": "task_motion_xxxxxxxxxx",
-  "object": "video",
-  "model": "kling-3.0",
-  "status": "queued",
-  "progress": 0,
-  "created_at": 1786350000
-}</code></pre></div>
-            <div class="example-tab-panel" id="motion-create-error" role="tabpanel" aria-labelledby="motion-create-error-tab" aria-hidden="true"><pre><code>{
-  "error": {
-    "message": "motion control requires exactly one image and one video",
-    "type": "invalid_request_error",
-    "code": "invalid_request"
+  "code": 0,
+  "message": "",
+  "request_id": "req_xxxxxxxxxx",
+  "data": {
+    "id": "task_xxxxxxxxxx",
+    "status": "submitted",
+    "create_time": 1781080778802,
+    "update_time": 1781080778802,
+    "external_id": ""
   }
 }</code></pre></div>
-          </div>
-        </div>
-
-</doc-examples>
-</doc-endpoint>
-
-<doc-endpoint id="/kling/motion-control/kling-3.0/{task_id}" title="查询 Kling 3.0 动作模仿任务" returns="任务状态与结果">
-<doc-route method="GET" path="/kling/motion-control/kling-3.0/{task_id}"></doc-route>
-<doc-main>
-<p>使用动作模仿创建接口返回的 <code>task_id</code> 查询。响应字段与 Kling 3.0 Omni 查询接口一致，<code>model</code> 固定为 <code>kling-3.0</code>。</p>
-
-</doc-main>
-<doc-examples>
-<h3>请求示例</h3>
-        <pre><code>curl https://api.o1key.com/kling/motion-control/kling-3.0/&lt;task_id&gt; \
-  -H "Authorization: Bearer $API_KEY"</code></pre>
-        <h3>响应示例</h3>
-        <div class="example-switcher" data-example-switcher>
-          <div class="example-tabs" role="tablist" aria-label="Kling 动作模仿查询响应">
-            <button type="button" class="example-tab" id="motion-query-ok-tab" role="tab" aria-selected="true" aria-controls="motion-query-ok">成功</button>
-            <button type="button" class="example-tab" id="motion-query-running-tab" role="tab" aria-selected="false" aria-controls="motion-query-running">处理中</button>
-            <button type="button" class="example-tab" id="motion-query-failed-tab" role="tab" aria-selected="false" aria-controls="motion-query-failed">失败</button>
-          </div>
-          <div class="example-panels">
-            <div class="example-tab-panel is-active" id="motion-query-ok" role="tabpanel" aria-labelledby="motion-query-ok-tab" aria-hidden="false"><pre><code>{
-  "task_id": "task_motion_xxxxxxxxxx",
-  "status": "SUCCESS",
-  "video_url": "https://cdn.example.com/motion-result.mp4",
-  "duration": 9.966,
-  "model": "kling-3.0",
-  "cost": "4.5",
-  "request_id": "req_xxxxxxxxxx"
-}</code></pre></div>
-            <div class="example-tab-panel" id="motion-query-running" role="tabpanel" aria-labelledby="motion-query-running-tab" aria-hidden="true"><pre><code>{
-  "task_id": "task_motion_xxxxxxxxxx",
-  "status": "IN_PROGRESS",
-  "video_url": "",
-  "duration": 0,
-  "model": "kling-3.0",
-  "cost": "0",
-  "request_id": ""
-}</code></pre></div>
-            <div class="example-tab-panel" id="motion-query-failed" role="tabpanel" aria-labelledby="motion-query-failed-tab" aria-hidden="true"><pre><code>{
-  "task_id": "task_motion_xxxxxxxxxx",
-  "status": "FAILURE",
-  "video_url": "",
-  "duration": 0,
-  "model": "kling-3.0",
-  "cost": "0",
+            <div class="example-tab-panel" id="motion-create-error" role="tabpanel" aria-labelledby="motion-create-error-tab" aria-hidden="true"><pre><code>{
+  "code": 1201,
+  "message": "motion control requires exactly one image and one video",
   "request_id": "req_xxxxxxxxxx"
 }</code></pre></div>
           </div>

@@ -40,7 +40,6 @@
         <ul>
           <li>请求头：<code>Authorization: Bearer &lt;API Key&gt;</code>，<code>Content-Type: application/json</code>。</li>
           <li>路径末尾写 <code>kling-4.0</code>（可灵官方写法）或 <code>kling-image-4.0</code> 都可以，指的都是图片模型 <code>kling-image-4.0</code>，和视频的 <code>kling-4.0</code> 是两个产品。你的 API Key 所在分组需要开通 <code>kling-image-4.0</code>。</li>
-          <li>路径前也可以加 <code>/kling</code>，例如 <code>/kling/image-generation/kling-4.0</code>，效果相同。</li>
           <li>响应与可灵官方一致：<code>{code, message, request_id, data}</code>，出错时 <code>code</code> 为可灵业务码（例如参数错误 <code>1201</code>、Key 无效 <code>1000</code>）。</li>
         </ul>
         <h3 id="h-image-kling-common" class="sub">通用字段</h3>
