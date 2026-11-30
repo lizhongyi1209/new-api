@@ -51,6 +51,122 @@ func setupChannelCreateTest(t *testing.T) int {
 	return root.Id
 }
 
+func TestAddChannelReturnsCreatedIDs(t *testing.T) {
+	rootID := setupChannelCreateTest(t)
+	const firstKey, secondKey = "sk-create-id-first", "sk-create-id-second"
+	const vertexArray = `["", {"project_id":"one"}, " \n ", " {\"project_id\":\"two\"} ", {"project_id":"one"}, null, 42]`
+	vertexKeys := []string{`{"project_id":"one"}`, `{"project_id":"two"}`, `{"project_id":"one"}`, "null", "42"}
+	const vertexSingle = `{
+  "project_id": "single",
+  "type": "service_account"
+}`
+	batchKeys := make([]string, 51)
+	batchIndices := make([]int, len(batchKeys))
+	for i := range batchKeys {
+		batchKeys[i] = fmt.Sprintf("sk-create-id-%02d", i)
+		batchIndices[i] = i + 1
+	}
+	for _, tc := range []struct {
+		name             string
+		mode             string
+		key              string
+		channelType      int
+		settings         string
+		wantKeys         []string
+		wantInputIndices []int
+	}{
+		{name: "single", mode: "single", key: firstKey, wantKeys: []string{firstKey}, wantInputIndices: []int{0}},
+		{name: "batch duplicate keys", mode: "batch", key: "\n" + firstKey + "\n\n" + firstKey + "\n" + secondKey, wantKeys: []string{firstKey, firstKey, secondKey}, wantInputIndices: []int{1, 3, 4}},
+		{name: "batch one channel", mode: "batch", key: firstKey + "\n", wantKeys: []string{firstKey}, wantInputIndices: []int{0}},
+		{name: "batch preserves whitespace", mode: "batch", key: "\n \n" + firstKey, wantKeys: []string{" ", firstKey}, wantInputIndices: []int{1, 2}},
+		{name: "multi to single", mode: "multi_to_single", key: "\n " + firstKey + " \n\n" + secondKey + "\n", wantKeys: []string{firstKey + "\n" + secondKey}, wantInputIndices: []int{1, 3}},
+		{name: "multi preserves trimmed blank", mode: "multi_to_single", key: firstKey + "\n \n" + secondKey, wantKeys: []string{firstKey + "\n\n" + secondKey}, wantInputIndices: []int{0, 1, 2}},
+		{name: "multi whitespace only", mode: "multi_to_single", key: " ", wantKeys: []string{}, wantInputIndices: []int{}},
+		{name: "multiple chunks", mode: "batch", key: "\n" + strings.Join(batchKeys, "\n"), wantKeys: batchKeys, wantInputIndices: batchIndices},
+		{name: "empty batch", mode: "batch", key: "\n", wantKeys: []string{}, wantInputIndices: []int{}},
+		{name: "vertex array", mode: "batch", key: vertexArray, channelType: constant.ChannelTypeVertexAi, wantKeys: vertexKeys, wantInputIndices: []int{1, 3, 4, 5, 6}},
+		{name: "vertex multi", mode: "multi_to_single", key: vertexArray, channelType: constant.ChannelTypeVertexAi, wantKeys: []string{strings.Join(vertexKeys, "\n")}, wantInputIndices: []int{1, 3, 4, 5, 6}},
+		{name: "single multiline json", mode: "single", key: vertexSingle, channelType: constant.ChannelTypeVertexAi, wantKeys: []string{vertexSingle}, wantInputIndices: []int{0}},
+		{name: "vertex api key batch", mode: "batch", key: "\n" + firstKey + "\n\n" + secondKey, channelType: constant.ChannelTypeVertexAi, settings: `{"vertex_key_type":"api_key"}`, wantKeys: []string{firstKey, secondKey}, wantInputIndices: []int{1, 3}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			name := "created-id-" + tc.name
+			existing := &model.Channel{Name: name, Type: 1, Key: firstKey, Models: "test-model", Group: "default"}
+			require.NoError(t, existing.Insert())
+			t.Cleanup(func() {
+				var ids []int
+				require.NoError(t, model.DB.Model(&model.Channel{}).Where("name = ?", name).Pluck("id", &ids).Error)
+				_, err := model.BatchDeleteChannels(ids)
+				require.NoError(t, err)
+			})
+			channel := &model.Channel{Name: name, Type: tc.channelType, Key: tc.key, Models: "test-model", Group: "default", OtherSettings: tc.settings}
+			if channel.Type == 0 {
+				channel.Type = constant.ChannelTypeOpenAI
+			}
+			if channel.Type == constant.ChannelTypeVertexAi {
+				channel.Other = `{"default":"us-central1"}`
+			}
+			request, err := common.Marshal(AddChannelRequest{Mode: tc.mode, Channel: channel})
+			require.NoError(t, err)
+			response := postAddChannel(t, rootID, common.RoleRootUser, string(request))
+			require.Equal(t, http.StatusOK, response.Code)
+			var result struct {
+				Success bool   `json:"success"`
+				Message string `json:"message"`
+				Data    struct {
+					ID      *int  `json:"id"`
+					IDs     []int `json:"ids"`
+					Results []struct {
+						InputIndex int `json:"input_index"`
+						ChannelID  int `json:"channel_id"`
+					} `json:"results"`
+				} `json:"data"`
+			}
+			require.NoError(t, common.Unmarshal(response.Body.Bytes(), &result))
+			require.True(t, result.Success, response.Body.String())
+			assert.Empty(t, result.Message)
+			require.NotNil(t, result.Data.IDs, "empty creations must return an array, not null")
+			require.Len(t, result.Data.IDs, len(tc.wantKeys))
+			assert.NotContains(t, result.Data.IDs, existing.Id)
+			var created []model.Channel
+			require.NoError(t, model.DB.Where("name = ? AND id <> ?", name, existing.Id).Order("id").Find(&created).Error)
+			require.Len(t, created, len(tc.wantKeys))
+			for i, channel := range created {
+				assert.Positive(t, result.Data.IDs[i])
+				assert.Equal(t, channel.Id, result.Data.IDs[i])
+				assert.Equal(t, tc.wantKeys[i], channel.Key)
+				assert.Equal(t, tc.mode == "multi_to_single", channel.ChannelInfo.IsMultiKey)
+			}
+			require.NotNil(t, result.Data.Results, "empty creations must return an empty results array")
+			require.Len(t, result.Data.Results, len(tc.wantInputIndices))
+			results := make([]map[string]int, 0, len(tc.wantInputIndices))
+			for i, inputIndex := range tc.wantInputIndices {
+				channelIndex := i
+				if tc.mode == "multi_to_single" {
+					channelIndex = 0
+				}
+				assert.Equal(t, inputIndex, result.Data.Results[i].InputIndex)
+				assert.Equal(t, created[channelIndex].Id, result.Data.Results[i].ChannelID)
+				results = append(results, map[string]int{"input_index": inputIndex, "channel_id": created[channelIndex].Id})
+			}
+			if tc.mode == "multi_to_single" && len(created) == 1 {
+				assert.Equal(t, len(tc.wantInputIndices), created[0].ChannelInfo.MultiKeySize)
+			}
+			data := map[string]any{"ids": result.Data.IDs, "results": results}
+			if len(created) == 1 {
+				require.NotNil(t, result.Data.ID)
+				assert.Equal(t, created[0].Id, *result.Data.ID)
+				data["id"] = created[0].Id
+			} else {
+				assert.Nil(t, result.Data.ID)
+			}
+			expected, err := common.Marshal(map[string]any{"success": true, "message": "", "data": data})
+			require.NoError(t, err)
+			assert.JSONEq(t, string(expected), response.Body.String(), "the response must contain only IDs, not channel credentials")
+		})
+	}
+}
+
 func TestAddChannelInvalidVertexBatchDoesNotReturnResults(t *testing.T) {
 	rootID := setupChannelCreateTest(t)
 	for _, mode := range []string{"batch", "multi_to_single"} {
