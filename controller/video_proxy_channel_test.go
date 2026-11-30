@@ -43,6 +43,76 @@ func setupPrivateChannelMediaTest(t *testing.T) *model.Task {
 	return task
 }
 
+func TestPrivateChannelMediaDownloadEndpoints(t *testing.T) {
+	for _, endpoint := range []string{"video", "artifact"} {
+		for _, method := range []string{http.MethodGet, http.MethodHead} {
+			t.Run(endpoint+"/"+method, func(t *testing.T) {
+				task := setupPrivateChannelMediaTest(t)
+				var requests atomic.Int32
+				upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					requests.Add(1)
+					assert.Equal(t, method, r.Method)
+					assert.Equal(t, "provider-key", r.Header.Get("x-goog-api-key"))
+					assert.Equal(t, "bytes=0-3", r.Header.Get("Range"))
+					assert.Equal(t, `"video-etag"`, r.Header.Get("If-Range"))
+					assert.Empty(t, r.Header.Get("Authorization"), "the caller's token must stay at the gateway")
+					if r.URL.Path == "/start" {
+						http.Redirect(w, r, "/video", http.StatusTemporaryRedirect)
+						return
+					}
+					w.Header().Set("Content-Type", "video/mp4")
+					w.Header().Set("Content-Length", "4")
+					w.Header().Set("Content-Range", "bytes 0-3/10")
+					w.WriteHeader(http.StatusPartialContent)
+					if r.Method != http.MethodHead {
+						_, _ = w.Write([]byte("data"))
+					}
+				}))
+				defer upstream.Close()
+				require.NoError(t, model.DB.Model(&model.Channel{}).Where("id = ?", task.ChannelId).Updates(map[string]any{
+					"type": constant.ChannelTypeGemini, "base_url": upstream.URL, "key": "provider-key",
+				}).Error)
+				task.SetData(map[string]any{"response": map[string]any{
+					"generateVideoResponse": map[string]any{
+						"generatedSamples": []any{map[string]any{"video": map[string]any{"uri": upstream.URL + "/start"}}},
+					},
+				}})
+				require.NoError(t, model.DB.Save(task).Error)
+				recorder := httptest.NewRecorder()
+				c, _ := gin.CreateTestContext(recorder)
+				c.Set("id", task.UserId)
+				c.Set("token_id", 1)
+				path := "/v1/videos/" + task.TaskID + "/content"
+				handler := VideoProxy
+				c.Params = gin.Params{{Key: "task_id", Value: task.TaskID}}
+				if endpoint == "artifact" {
+					path = "/v1/tasks/" + task.TaskID + "/artifacts/video/content"
+					handler = TaskArtifactContent
+					c.Params = gin.Params{{Key: "key", Value: task.TaskID}, {Key: "artifact_key", Value: "video"}}
+				}
+				c.Request = httptest.NewRequest(method, path, nil)
+				c.Request.Header.Set("Authorization", "Bearer caller-token")
+				c.Request.Header.Set("Range", "bytes=0-3")
+				c.Request.Header.Set("If-Range", `"video-etag"`)
+				handler(c)
+
+				assert.Equal(t, http.StatusPartialContent, recorder.Code, recorder.Body.String())
+				assert.Equal(t, int32(2), requests.Load(), "same-origin redirects must work without relaxing global SSRF settings")
+				assert.Equal(t, "video/mp4", recorder.Header().Get("Content-Type"))
+				assert.Equal(t, "4", recorder.Header().Get("Content-Length"))
+				assert.Equal(t, "bytes 0-3/10", recorder.Header().Get("Content-Range"))
+				assert.Equal(t, "private, no-store", recorder.Header().Get("Cache-Control"))
+				if method == http.MethodHead {
+					assert.Empty(t, recorder.Body.String())
+				} else {
+					assert.Equal(t, "data", recorder.Body.String())
+				}
+				assert.False(t, system_setting.GetFetchSetting().AllowPrivateIp)
+			})
+		}
+	}
+}
+
 func TestPrivateChannelMediaDoesNotTrustOtherURLs(t *testing.T) {
 	for _, name := range []string{"credentialless", "legacy", "other-channel", "other-scheme", "userinfo", "fragment"} {
 		t.Run(name, func(t *testing.T) {

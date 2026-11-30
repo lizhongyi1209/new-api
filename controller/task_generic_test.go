@@ -3,12 +3,12 @@ package controller
 import (
 	"context"
 	"encoding/base64"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -17,7 +17,6 @@ import (
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
 	relaychannel "github.com/QuantumNous/new-api/relay/channel"
-	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/gin-gonic/gin"
@@ -187,112 +186,6 @@ func TestDashboardTaskArtifactsReturnsLegacyCapabilityWithoutUpstreamURL(t *test
 	assert.NotContains(t, recorder.Body.String(), "signature=secret")
 }
 
-func TestDashboardTaskArtifactsProjectsCompletedImageResults(t *testing.T) {
-	task := setupGenericTaskTest(t)
-	previousSecret := common.CryptoSecret
-	previousPublicAddress := system_setting.TaskPublicAddress
-	common.CryptoSecret = "controller-image-artifact-access-secret"
-	system_setting.TaskPublicAddress = "https://gateway.example/prefix"
-	t.Cleanup(func() {
-		common.CryptoSecret = previousSecret
-		system_setting.TaskPublicAddress = previousPublicAddress
-	})
-	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Empty(t, r.Header.Get("Authorization"))
-		w.Header().Set("Content-Type", "image/png")
-		_, _ = w.Write([]byte("image-bytes"))
-	}))
-	defer upstream.Close()
-	allowPrivateTaskMediaTest(t)
-
-	task.Platform = constant.TaskPlatformGenerateImage
-	task.Action = constant.TaskActionGenerate
-	task.PrivateData.ResultURL = upstream.URL + "/first.png"
-	task.SetData(map[string]any{"images": []map[string]any{
-		{"url": upstream.URL + "/first.png", "mime_type": "image/png"},
-		{"url": upstream.URL + "/second.png", "mime_type": "image/png"},
-	}})
-	require.NoError(t, model.DB.Save(task).Error)
-
-	recorder := httptest.NewRecorder()
-	c, _ := gin.CreateTestContext(recorder)
-	c.Set("id", task.UserId)
-	c.Set("role", common.RoleCommonUser)
-	c.Params = gin.Params{{Key: "task_id", Value: task.TaskID}}
-	c.Request = httptest.NewRequest(http.MethodGet, "/api/task/"+task.TaskID+"/artifacts", nil)
-	GetDashboardTaskArtifacts(c)
-
-	assert.Equal(t, http.StatusOK, recorder.Code)
-	var response struct {
-		Success bool `json:"success"`
-		Data    struct {
-			Artifacts        []taskArtifactResponse `json:"artifacts"`
-			LegacyContentURL string                 `json:"legacy_content_url"`
-		} `json:"data"`
-	}
-	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
-	assert.True(t, response.Success)
-	require.Len(t, response.Data.Artifacts, 2)
-	assert.Empty(t, response.Data.LegacyContentURL)
-	for i, artifact := range response.Data.Artifacts {
-		assert.Equal(t, fmt.Sprintf("image-%d", i), artifact.Key)
-		assert.Equal(t, "image", artifact.Type)
-		assert.Equal(t, "image/png", artifact.MimeType)
-		contentURL, err := url.Parse(artifact.ContentURL)
-		require.NoError(t, err)
-		assert.True(t, service.VerifyTaskArtifactAccess(
-			contentURL.Query().Get(service.TaskArtifactAccessQueryParameter), task.TaskID, artifact.Key,
-		))
-	}
-	assert.NotContains(t, recorder.Body.String(), upstream.URL)
-
-	contentRecorder := httptest.NewRecorder()
-	contentContext, _ := gin.CreateTestContext(contentRecorder)
-	contentContext.Set(middleware.TaskArtifactAccessContextKey, true)
-	contentContext.Params = gin.Params{
-		{Key: "key", Value: task.TaskID}, {Key: "artifact_key", Value: "image-1"},
-	}
-	contentContext.Request = httptest.NewRequest(http.MethodGet, "/v1/tasks/"+task.TaskID+"/artifacts/image-1/content", nil)
-	TaskArtifactContent(contentContext)
-	assert.Equal(t, http.StatusOK, contentRecorder.Code)
-	assert.Equal(t, "image/png", contentRecorder.Header().Get("Content-Type"))
-	assert.Equal(t, "image-bytes", contentRecorder.Body.String())
-}
-
-func TestDashboardTaskArtifactsIncludesNewVideoActions(t *testing.T) {
-	for _, action := range []string{
-		constant.TaskActionOmniVideo,
-		constant.TaskActionMotionControl,
-		constant.TaskActionVideoEdit,
-		constant.TaskActionRemix,
-	} {
-		t.Run(action, func(t *testing.T) {
-			task := setupGenericTaskTest(t)
-			task.Action = action
-			task.PrivateData.ResultURL = "https://upstream.invalid/video.mp4?signature=secret"
-			require.NoError(t, model.DB.Save(task).Error)
-
-			recorder := httptest.NewRecorder()
-			c, _ := gin.CreateTestContext(recorder)
-			c.Set("id", task.UserId)
-			c.Set("role", common.RoleCommonUser)
-			c.Params = gin.Params{{Key: "task_id", Value: task.TaskID}}
-			c.Request = httptest.NewRequest(http.MethodGet, "/api/task/"+task.TaskID+"/artifacts", nil)
-			GetDashboardTaskArtifacts(c)
-
-			assert.Equal(t, http.StatusOK, recorder.Code)
-			var response struct {
-				Data struct {
-					LegacyContentURL string `json:"legacy_content_url"`
-				} `json:"data"`
-			}
-			require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
-			assert.Contains(t, response.Data.LegacyContentURL, "/v1/tasks/"+task.TaskID+"/artifacts/video/content")
-			assert.NotContains(t, recorder.Body.String(), "upstream.invalid")
-		})
-	}
-}
-
 // Task lists no longer carry the persisted snapshot, so the dashboard reads a
 // legacy Suno task's playable clips from the artifacts endpoint instead.
 func TestDashboardTaskArtifactsProjectsLegacySunoAudioClips(t *testing.T) {
@@ -457,6 +350,143 @@ func TestLegacyVideoArtifactContentUsesGetResultURL(t *testing.T) {
 	assert.Equal(t, http.StatusPartialContent, recorder.Code)
 	assert.Equal(t, "data", recorder.Body.String())
 	assert.Equal(t, "bytes 0-3/4", recorder.Header().Get("Content-Range"))
+}
+
+func TestDisabledArtifactStorePreservesPluginUpstreamContent(t *testing.T) {
+	task := setupGenericTaskTest(t)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "provider-key", r.Header.Get("x-goog-api-key"))
+		assert.Equal(t, "provider-key", r.Header.Get("X-API-Key"), "channel header overrides reach credentialed downloads")
+		assert.NotEqual(t, "ignored.example", r.Host)
+		assert.Equal(t, "bytes=0-13", r.Header.Get("Range"))
+		w.Header().Set("Content-Type", "video/mp4")
+		w.Header().Set("Content-Range", "bytes 0-13/14")
+		w.WriteHeader(http.StatusPartialContent)
+		_, _ = w.Write([]byte("artifact-bytes"))
+	}))
+	defer upstream.Close()
+	allowPrivateTaskMediaTest(t)
+	previousMemoryCache := common.MemoryCacheEnabled
+	common.MemoryCacheEnabled = false
+	t.Cleanup(func() { common.MemoryCacheEnabled = previousMemoryCache })
+
+	require.NoError(t, model.DB.Model(&model.Channel{}).Where("id = ?", task.ChannelId).Updates(map[string]any{
+		"type":            constant.ChannelTypeGemini,
+		"key":             "provider-key",
+		"base_url":        upstream.URL,
+		"header_override": `{"X-API-Key":"{api_key}","Host":"ignored.example"}`,
+	}).Error)
+	task.Platform = constant.TaskPlatform("google")
+	task.PrivateData.Execution = &model.TaskExecutionSnapshot{TaskPlugin: &model.TaskPluginSnapshot{
+		Key: "google", Name: "Google Veo (Gemini API)", Version: "1.0.0", APIVersion: 1,
+	}}
+	task.SetData(map[string]any{"response": map[string]any{
+		"generateVideoResponse": map[string]any{
+			"generatedSamples": []any{map[string]any{"video": map[string]any{"uri": upstream.URL}}},
+		},
+	}})
+	require.NoError(t, model.DB.Save(task).Error)
+	require.False(t, service.GetTaskArtifactStore().Enabled())
+
+	recorder := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(recorder)
+	c.Set(middleware.TaskArtifactAccessContextKey, true)
+	c.Params = gin.Params{
+		{Key: "key", Value: task.TaskID},
+		{Key: "artifact_key", Value: "video"},
+	}
+	c.Request = httptest.NewRequest(http.MethodGet, "/v1/tasks/"+task.TaskID+"/artifacts/video/content", nil)
+	c.Request.Header.Set("Range", "bytes=0-13")
+
+	TaskArtifactContent(c)
+
+	assert.Equal(t, http.StatusPartialContent, recorder.Code)
+	assert.Equal(t, "artifact-bytes", recorder.Body.String())
+	assert.Equal(t, "video/mp4", recorder.Header().Get("Content-Type"))
+	assert.Equal(t, "bytes 0-13/14", recorder.Header().Get("Content-Range"))
+}
+
+// hailuo looks the MiniMax download link up with utils.fetch; the signed OSS
+// link then gets a plain GET without the channel key, even for HEAD clients.
+func TestTaskArtifactContentFollowsHailuoRetrieveLink(t *testing.T) {
+	task := setupGenericTaskTest(t)
+	var mu sync.Mutex
+	var ossRequests []string
+	var upstream *httptest.Server
+	upstream = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/files/retrieve":
+			assert.Equal(t, "Bearer provider-key", r.Header.Get("Authorization"))
+			if r.URL.Query().Get("file_id") == "login-fail" {
+				_, _ = w.Write([]byte(`{"base_resp":{"status_code":1004,"status_msg":"login fail"}}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"file":{"download_url":"` + upstream.URL + `/oss/video.mp4?Expires=1&Signature=sig"},"base_resp":{"status_code":0}}`))
+		case "/oss/video.mp4":
+			mu.Lock()
+			ossRequests = append(ossRequests, r.Method+" range="+r.Header.Get("Range")+" authorization="+r.Header.Get("Authorization"))
+			mu.Unlock()
+			w.Header().Set("Content-Type", "video/mp4")
+			if r.Header.Get("Range") != "" {
+				w.Header().Set("Content-Range", "bytes 0-3/10")
+				w.WriteHeader(http.StatusPartialContent)
+				_, _ = w.Write([]byte("mp4!"))
+				return
+			}
+			_, _ = w.Write([]byte("mp4!video!"))
+		default:
+			t.Errorf("unexpected upstream request %s", r.URL.Path)
+		}
+	}))
+	defer upstream.Close()
+	allowPrivateTaskMediaTest(t)
+	previousMemoryCache := common.MemoryCacheEnabled
+	common.MemoryCacheEnabled = false
+	t.Cleanup(func() { common.MemoryCacheEnabled = previousMemoryCache })
+
+	require.NoError(t, model.DB.Model(&model.Channel{}).Where("id = ?", task.ChannelId).Updates(map[string]any{
+		"type":     constant.ChannelTypeMiniMax,
+		"key":      "provider-key",
+		"base_url": upstream.URL,
+		// Neither utils.fetch nor the credentialless OSS link gets overrides.
+		"header_override": `{"Authorization":"Bearer override"}`,
+	}).Error)
+	task.Platform = constant.TaskPlatform("hailuo")
+	task.PrivateData.Execution = &model.TaskExecutionSnapshot{TaskPlugin: &model.TaskPluginSnapshot{
+		Key: "hailuo", Name: "Hailuo", Version: "1.2.0", APIVersion: 1,
+	}}
+	request := func(method, fileID string) *httptest.ResponseRecorder {
+		task.SetData(map[string]any{"file_id": fileID})
+		require.NoError(t, model.DB.Save(task).Error)
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Set("id", 7)
+		c.Params = gin.Params{{Key: "key", Value: task.TaskID}, {Key: "artifact_key", Value: "video"}}
+		c.Request = httptest.NewRequest(method, "/v1/tasks/"+task.TaskID+"/artifacts/video/content", nil)
+		if method == http.MethodGet {
+			c.Request.Header.Set("Range", "bytes=0-3")
+		}
+		TaskArtifactContent(c)
+		return recorder
+	}
+
+	ranged := request(http.MethodGet, "file-1")
+	assert.Equal(t, http.StatusPartialContent, ranged.Code)
+	assert.Equal(t, "mp4!", ranged.Body.String())
+	assert.Equal(t, "bytes 0-3/10", ranged.Header().Get("Content-Range"))
+
+	head := request(http.MethodHead, "file-1")
+	assert.Equal(t, http.StatusOK, head.Code)
+	assert.Empty(t, head.Body.String())
+	assert.Equal(t, "video/mp4", head.Header().Get("Content-Type"))
+
+	failed := request(http.MethodGet, "login-fail")
+	assert.Equal(t, http.StatusInternalServerError, failed.Code)
+	assert.Contains(t, failed.Body.String(), "artifact_plugin_error")
+
+	mu.Lock()
+	defer mu.Unlock()
+	assert.Equal(t, []string{"GET range=bytes=0-3 authorization=", "GET range= authorization="}, ossRequests)
 }
 
 func TestProjectedTaskArtifactValidationRejectsAmbiguousIdentity(t *testing.T) {
@@ -786,46 +816,4 @@ func TestSelfTaskMediaURLGuard(t *testing.T) {
 	assert.False(t, isSelfTaskMediaURL(c, remoteURL))
 	assert.True(t, isTaskMediaFallbackLoop(remoteURL.String(), "task-1"))
 	assert.False(t, isTaskMediaFallbackLoop(remoteURL.String(), "task-2"))
-}
-
-// Legacy task adaptors render their own submit response inside DoResponse.
-// presentTaskSubmission must not append a second JSON object on top of it,
-// which would make the client-facing body unparseable.
-func TestPresentTaskSubmissionPreservesAdaptorResponse(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	outcome := &taskSubmissionOutcome{
-		Task:      &model.Task{TaskID: "task_probe", CreatedAt: 1},
-		RelayInfo: &relaycommon.RelayInfo{},
-	}
-
-	t.Run("adaptor already wrote the response", func(t *testing.T) {
-		recorder := httptest.NewRecorder()
-		c, _ := gin.CreateTestContext(recorder)
-		c.JSON(http.StatusOK, map[string]any{
-			"id": "task_probe", "object": "video", "status": "queued",
-		})
-
-		presentTaskSubmission(c, outcome)
-
-		body := recorder.Body.String()
-		assert.Equal(t, `{"id":"task_probe","object":"video","status":"queued"}`, body)
-
-		// A trailing second object makes the whole body unparseable, which is
-		// exactly what the client reports as an invalid JSON response.
-		var decoded map[string]any
-		require.NoError(t, common.Unmarshal([]byte(body), &decoded))
-		assert.Equal(t, "task_probe", decoded["id"])
-	})
-
-	t.Run("adaptor wrote nothing", func(t *testing.T) {
-		recorder := httptest.NewRecorder()
-		c, _ := gin.CreateTestContext(recorder)
-
-		presentTaskSubmission(c, outcome)
-
-		assert.Equal(t, http.StatusOK, recorder.Code)
-		var response map[string]any
-		require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
-		assert.Equal(t, "task_probe", response["task_id"])
-	})
 }

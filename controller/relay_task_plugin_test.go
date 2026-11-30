@@ -19,7 +19,6 @@ import (
 	pluginruntime "github.com/QuantumNous/new-api/pkg/jsplugin"
 	"github.com/QuantumNous/new-api/relay"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
-	kitdto "github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/types"
 	"github.com/gin-gonic/gin"
@@ -91,6 +90,36 @@ export function buildSubmitRequest(){return {}} export function parseSubmitRespo
 		"upstream":{"task_id":"upstream_private"}
 	}`, recorder.Body.String())
 	assert.JSONEq(t, `{"seconds":5}`, recorder.Header().Get("X-New-Api-Other-Ratios"))
+}
+
+// The submit presenter may answer with the vendor's status; a native route that
+// already relayed the vendor's event stream gets nothing more.
+func TestPresentTaskSubmissionHonorsReplyWrapperAndRelayedStreams(t *testing.T) {
+	plugin, err := pluginruntime.CompilePlugin(`
+export const meta = {apiVersion:1,key:"accepted-test",name:"Accepted",version:"1.0.0",author:{name:"Test"},models:["model"],fetchMode:"per_task",routes:[{method:"POST",path:"/vendor/jobs",type:"submit",decode:"decode",render:"created"}]};
+export const native = {decode:function(ctx){return {kind:"submit",model:"model",requestBody:ctx.body.value};},created:function(ctx,task){return {__status:202,__body:{id:task.task_id}};}};
+export function buildSubmitRequest(){return {}} export function parseSubmitResponse(){return {taskId:"upstream"}} export function buildQueryRequest(){return {}} export function parseTaskResult(){return {status:"SUCCESS"}}
+`, pluginruntime.Options{})
+	require.NoError(t, err)
+	present := func(recorder *httptest.ResponseRecorder, written bool) {
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest(http.MethodPost, "/vendor/jobs", strings.NewReader(`{"model":"model"}`))
+		c.Set(pluginruntime.ContextKeyPinnedRoute, pluginruntime.PinnedRoute{Plugin: plugin, Route: plugin.Meta.Routes[0]})
+		c.Set(pluginruntime.ContextKeyRouteRequest, pluginruntime.RouteRequestContext{Path: "/vendor/jobs", Method: http.MethodPost, Body: map[string]any{"kind": "json", "value": map[string]any{"model": "model"}}})
+		if written {
+			_, _ = c.Writer.WriteString("data: {}\n\n")
+		}
+		presentTaskSubmission(c, &taskSubmissionOutcome{Result: &relay.TaskSubmitResult{}, Task: &model.Task{TaskID: "task_public"}, RelayInfo: &relaycommon.RelayInfo{}})
+	}
+
+	accepted := httptest.NewRecorder()
+	present(accepted, false)
+	assert.Equal(t, http.StatusAccepted, accepted.Code)
+	assert.JSONEq(t, `{"id":"task_public"}`, accepted.Body.String())
+
+	streamed := httptest.NewRecorder()
+	present(streamed, true)
+	assert.Equal(t, "data: {}\n\n", streamed.Body.String())
 }
 
 func TestPresentTaskSubmissionFallbackUsesPersistedPublicID(t *testing.T) {
@@ -540,9 +569,8 @@ export function extractUsageOnComplete(ctx,result,body){return body.usage;}
 export function parseTaskResult(){throw new Error("completed submissions must not poll");}
 export function buildQueryRequest(){throw new Error("completed submissions must not poll");}
 `
-	plugin, err := pluginruntime.DefaultRegistry.Register(source, pluginruntime.Options{})
+	plugin, err := pluginruntime.CompilePlugin(source, pluginruntime.Options{})
 	require.NoError(t, err)
-	t.Cleanup(func() { _ = pluginruntime.DefaultRegistry.Unregister("generic-settlement") })
 	for index, tc := range []struct {
 		name, status string
 		actual       any
@@ -569,19 +597,16 @@ export function buildQueryRequest(){throw new Error("completed submissions must 
 			user := model.User{Username: fmt.Sprintf("task_user_%d", index), AffCode: fmt.Sprintf("task_aff_%d", index), Quota: initial}
 			require.NoError(t, db.Create(&user).Error)
 			ch := model.Channel{Name: "test provider", Type: constant.ChannelTypeTaskPlugin}
-			ch.SetSetting(kitdto.ChannelSettings{TaskPluginKey: plugin.Meta.Key})
 			require.NoError(t, db.Create(&ch).Error)
 			c := taskSubmissionTestContext()
 			c.Set("group", "default")
-			c.Set("expected_task_plugin_key", plugin.Meta.Key)
 			c.Set("username", user.Username)
 			c.Set("task_request", map[string]any{"model": "document-model"})
-			c.Set(pluginruntime.ContextKeyPinnedPlugin, pluginruntime.PinnedPlugin{Generation: pluginruntime.DefaultRegistry.Generation(), Plugin: plugin})
+			c.Set(pluginruntime.ContextKeyPinnedPlugin, pluginruntime.PinnedPlugin{Plugin: plugin})
 			common.SetContextKey(c, constant.ContextKeyOriginalModel, "document-model")
 			common.SetContextKey(c, constant.ContextKeyChannelBaseUrl, server.URL)
 			common.SetContextKey(c, constant.ContextKeyChannelId, ch.Id)
 			common.SetContextKey(c, constant.ContextKeyChannelType, ch.Type)
-			common.SetContextKey(c, constant.ContextKeyChannelSetting, ch.GetSetting())
 			info := taskSubmissionRelayInfo(nil)
 			info.UserId = user.Id
 			info.OriginModelName = "document-model"
@@ -604,9 +629,9 @@ export function buildQueryRequest(){throw new Error("completed submissions must 
 			assert.Positive(t, stored.FinishTime)
 			assert.Equal(t, float64(4), info.TieredBillingSnapshot.EstimatedQuotaBeforeGroup/(0.01*common.QuotaPerUnit))
 			if tc.status == "SUCCESS" {
-				var snapshot billingexpr.BillingSnapshot
-				require.NoError(t, common.Unmarshal(stored.PrivateData.BillingContext.TieredSnapshot, &snapshot))
-				assert.Equal(t, tc.count, snapshot.UsageFacts["units"])
+				var storedSnapshot billingexpr.BillingSnapshot
+				require.NoError(t, common.Unmarshal(stored.PrivateData.BillingContext.TieredSnapshot, &storedSnapshot))
+				assert.Equal(t, tc.count, storedSnapshot.UsageFacts["units"])
 			}
 			var updated model.User
 			require.NoError(t, db.First(&updated, user.Id).Error)
