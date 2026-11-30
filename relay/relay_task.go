@@ -772,6 +772,16 @@ func videoFetchByIDRespBodyBuilder(c *gin.Context) (respBody []byte, taskResp *d
 	// Keep both video query routes on the same public OpenAI-style contract and
 	// never fall through to TaskDto, which exposes internal task, channel, and
 	// billing data plus the raw upstream response.
+	// Omni Flash answers with the built-in OpenAI video converter it replaced,
+	// over the latest provider response polling stored.
+	if originTask.Platform == constant.OmniFlashVideoPlugin {
+		converter := getLegacyTaskAdaptor(constant.TaskPlatform(strconv.Itoa(constant.ChannelTypeOpenAI))).(channel.OpenAIVideoConverter)
+		body, err := converter.ConvertToOpenAIVideo(originTask)
+		if err != nil {
+			return nil, service.TaskErrorWrapper(err, "convert_to_openai_video_failed", http.StatusInternalServerError)
+		}
+		return body, nil
+	}
 	if originTask.Platform == constant.WanOfficialVideoPlugin {
 		converter := getLegacyTaskAdaptor(constant.TaskPlatform(strconv.Itoa(constant.ChannelTypeAli))).(channel.OpenAIVideoConverter)
 		body, err := converter.ConvertToOpenAIVideo(originTask)

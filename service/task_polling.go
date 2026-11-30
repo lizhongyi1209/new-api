@@ -858,7 +858,7 @@ func ApplyVideoTaskPollingResult(ctx context.Context, adaptor TaskPollingAdaptor
 			taskResult.Progress, taskResult.Url = "", ""
 		}
 	}
-	if !pluginTask || constant.IsOfficialVideoPlugin(task.Platform) || builtInPluginTask(task) {
+	if !pluginTask || constant.PluginKeepsPollResponse(task.Platform) || builtInPluginTask(task) {
 		// Official query presenters read the provider response using their existing public contract.
 		task.Data = redactVideoResponseBody(responseBody)
 	}

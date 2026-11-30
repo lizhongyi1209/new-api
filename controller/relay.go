@@ -1059,6 +1059,18 @@ func presentTaskSubmission(c *gin.Context, outcome *taskSubmissionOutcome) {
 			}
 		}
 	}
+	// Omni Flash keeps the built-in adaptor's create response: the upstream
+	// video object with the public task ID in id and task_id.
+	if outcome.Task.Platform == constant.OmniFlashVideoPlugin {
+		var body map[string]any
+		if err := common.Unmarshal(outcome.Task.Data, &body); err == nil && body != nil {
+			body["id"] = outcome.Task.TaskID
+			body["task_id"] = outcome.Task.TaskID
+			diagnostics.present(outcome.Task, "omni_flash_create")
+			c.JSON(http.StatusOK, body)
+			return
+		}
+	}
 	if pinnedValue, exists := c.Get(pluginruntime.ContextKeyPinnedEndpoint); exists {
 		if pinned, ok := pinnedValue.(pluginruntime.PinnedEndpoint); ok && pinned.Protocol == "openai_video" && pinned.Operation.Name == "create" {
 			diagnostics.present(outcome.Task, "openai_video_create")

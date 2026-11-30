@@ -42,3 +42,13 @@ func IsKlingOfficialVideoPlugin(platform TaskPlatform) bool {
 func IsOfficialVideoPlugin(platform TaskPlatform) bool {
 	return IsKlingOfficialVideoPlugin(platform) || platform == WanOfficialVideoPlugin
 }
+
+// OmniFlashVideoPlugin serves the omni_flash models on OpenAI-type channels.
+const OmniFlashVideoPlugin = "omni-flash-video"
+
+// PluginKeepsPollResponse reports an uploaded plugin whose public query
+// renders the provider's latest poll response, as the built-in adaptor it
+// replaced did, so polling stores that response as the task data.
+func PluginKeepsPollResponse(platform TaskPlatform) bool {
+	return IsOfficialVideoPlugin(platform) || platform == OmniFlashVideoPlugin
+}
