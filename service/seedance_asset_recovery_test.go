@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/stretchr/testify/assert"
@@ -189,4 +191,46 @@ func TestSeedanceAssetRecoveryInterruptedWorkerDoesNotDuplicateGeneration(t *tes
 	assert.Zero(t, adaptor.calls)
 	assert.Equal(t, model.TaskStatusFailure, string(task.Status))
 	assert.Zero(t, task.Quota)
+}
+
+// pluginFailurePollingAdaptor polls like the tokenmart-seedance plugin: it
+// reports the provider failure and cannot recreate assets itself.
+type pluginFailurePollingAdaptor struct {
+	taskPollingFetchAdaptor
+	reason string
+}
+
+func (a *pluginFailurePollingAdaptor) FetchTask(string, string, map[string]any, string) (*http.Response, error) {
+	return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{}`))}, nil
+}
+
+func (a *pluginFailurePollingAdaptor) ParseTaskResult([]byte) (*relaycommon.TaskInfo, error) {
+	return &relaycommon.TaskInfo{Status: model.TaskStatusFailure, Reason: a.reason}, nil
+}
+
+func TestSeedanceAssetRecoveryServesThePluginTask(t *testing.T) {
+	task := seedSeedanceRecoveryTask(t)
+	task.Platform = constant.TokenMartSeedancePlugin
+	require.NoError(t, model.DB.Save(task).Error)
+	builtIn := &seedanceRecoveryPollingAdaptor{}
+	previous := GetTaskAdaptorFunc
+	GetTaskAdaptorFunc = func(platform constant.TaskPlatform) TaskPollingAdaptor {
+		if platform == constant.TaskPlatform(strconv.Itoa(constant.ChannelTypeServiceInferenceVideo)) {
+			return builtIn
+		}
+		return nil
+	}
+	t.Cleanup(func() { GetTaskAdaptorFunc = previous })
+
+	poller := &pluginFailurePollingAdaptor{reason: "asset-missing not found"}
+	require.NoError(t, updateVideoSingleTask(context.Background(), poller, &model.Channel{Id: 265}, task))
+	assert.Equal(t, 1, builtIn.calls)
+	assert.Equal(t, model.TaskStatusQueued, string(task.Status))
+	assert.Equal(t, "upstream-retry-1", task.GetUpstreamTaskID())
+	assert.Equal(t, 100, task.Quota)
+
+	poller.reason = "content policy rejected"
+	require.NoError(t, updateVideoSingleTask(context.Background(), poller, &model.Channel{Id: 265}, task))
+	assert.Equal(t, 1, builtIn.calls, "other failures are not recovered")
+	assert.Equal(t, model.TaskStatusFailure, string(task.Status))
 }

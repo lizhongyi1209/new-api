@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
@@ -19,6 +20,11 @@ type SeedanceAssetRecoveryAdaptor interface {
 func recoverMissingSeedanceAsset(ctx context.Context, adaptor TaskPollingAdaptor, channel *model.Channel, task *model.Task, result *relaycommon.TaskInfo) (bool, error) {
 	recovery := task.PrivateData.SeedanceAssetRecovery
 	worker, ok := adaptor.(SeedanceAssetRecoveryAdaptor)
+	if !ok && task.Platform == constant.TokenMartSeedancePlugin && GetTaskAdaptorFunc != nil {
+		// The plugin polls the task; the channel's built-in adaptor recreates
+		// the asset and resubmits the request it recorded at submission.
+		worker, ok = GetTaskAdaptorFunc(constant.TaskPlatform(strconv.Itoa(constant.ChannelTypeServiceInferenceVideo))).(SeedanceAssetRecoveryAdaptor)
+	}
 	if !ok || recovery == nil || result.Status != model.TaskStatusFailure || !worker.MissingSeedanceAsset(task, result.Reason) {
 		return false, nil
 	}
