@@ -71,5 +71,7 @@ func NormalizeTaskAction(action string) string {
 	}
 }
 
-// TaskPluginEnabled is opt-in so existing routes retain their behavior after an upgrade.
-var TaskPluginEnabled = false
+// TaskPluginEnabled is the master switch for the whole task-plugin system. It
+// defaults on as upstream does; the TaskPluginEnabled option overrides it, and
+// production stores it explicitly.
+var TaskPluginEnabled = true

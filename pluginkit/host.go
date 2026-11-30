@@ -37,13 +37,19 @@ const MaxPluginKeyLength = 30
 // with its own paths: api, the first segments of its routes and reserved route
 // namespaces, and the route prefixes its built-in plugins own. A root-module
 // test derives the set from new-api's routers and checks this list.
+// This deployment also serves its own first segments (async, generation,
+// grok, jimeng, kling, the Kling root task paths, referrals, tasks,
+// upload-management and v2).
 var newAPIReservedKeys = []string{
-	"401", "403", "404", "500", "503", "about", "ali", "api", "assets", "channels", "chat", "chat2link",
-	"console", "dashboard", "errors", "forbidden", "forgot-password", "keys", "login", "mj", "models",
-	"oauth", "otp", "pg", "playground", "pricing", "privacy-policy", "profile", "rankings",
-	"redemption-codes", "register", "request-processing", "reset", "security", "setup", "sign-in",
-	"sign-up", "subscriptions", "suno", "system-info", "system-settings", "task-plugins", "usage-logs",
-	"user", "user-agreement", "users", "v1", "v1beta", "wallet",
+	"401", "403", "404", "500", "503", "about", "ali", "api", "assets", "async", "channels", "chat",
+	"chat2link", "console", "dashboard", "errors", "forbidden", "forgot-password", "generation",
+	"grok", "image-generation", "image-to-video", "jimeng", "keys", "kling", "login",
+	"long-image-generation", "mj", "models", "motion-control", "oauth", "omni-video", "otp", "pg",
+	"playground", "pricing", "privacy-policy", "profile", "rankings", "redemption-codes", "referrals",
+	"register", "request-processing", "reset", "security", "setup", "sign-in", "sign-up",
+	"subscriptions", "suno", "system-info", "system-settings", "task-plugins", "tasks",
+	"text-to-video", "upload-management", "usage-logs", "user", "user-agreement", "users", "v1",
+	"v1beta", "v2", "wallet",
 }
 
 // NewAPIReservedKeys returns, sorted, the plugin keys new-api refuses because

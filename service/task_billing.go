@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -312,6 +313,19 @@ func LogTaskConsumption(c *gin.Context, info *relaycommon.RelayInfo, taskID stri
 		}
 	}
 	attachQuotaSaturation(c, info, other)
+	// What the request plugins did: the steps are admin-only, the record of
+	// changes is shown to the user too.
+	if len(info.RequestPluginSteps) > 0 {
+		admin, _ := other["admin_info"].(map[string]interface{})
+		if admin == nil {
+			admin = map[string]interface{}{}
+			other["admin_info"] = admin
+		}
+		admin["request_plugins"] = info.RequestPluginSteps
+	}
+	if len(info.RequestPluginRecord) > 0 {
+		other["request_plugins"] = relaycommon.CapRequestPluginRecord(slices.Clone(info.RequestPluginRecord))
+	}
 	AppendTaskPluginAuditFields(c, other)
 	logOther := model.NewLogOther()
 	logOther.MergePublic(other)

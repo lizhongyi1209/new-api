@@ -19,6 +19,7 @@ import (
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
+	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	perfmetrics "github.com/QuantumNous/new-api/pkg/perf_metrics"
 	"github.com/QuantumNous/new-api/pkg/videoexpr"
 	"github.com/QuantumNous/new-api/relay/channel/task/taskcommon"
@@ -857,7 +858,7 @@ func ApplyVideoTaskPollingResult(ctx context.Context, adaptor TaskPollingAdaptor
 			taskResult.Progress, taskResult.Url = "", ""
 		}
 	}
-	if !pluginTask || constant.IsOfficialVideoPlugin(task.Platform) {
+	if !pluginTask || constant.IsOfficialVideoPlugin(task.Platform) || builtInPluginTask(task) {
 		// Official query presenters read the provider response using their existing public contract.
 		task.Data = redactVideoResponseBody(responseBody)
 	}
@@ -1212,4 +1213,27 @@ func failTasksFromPoll(ctx context.Context, adaptor TaskPollingAdaptor, tasks []
 		}
 	}
 	return firstErr
+}
+
+// builtInPluginTask reports a task of a built-in plugin with no uploaded
+// override. Upstream's built-in plugins read the redacted provider poll
+// response from the task data; plugins uploaded to this deployment were
+// written for a host that keeps the submit result there, so they keep it.
+func builtInPluginTask(task *model.Task) bool {
+	if task.PrivateData.Execution == nil || task.PrivateData.Execution.TaskPlugin == nil {
+		return false
+	}
+	key := task.PrivateData.Execution.TaskPlugin.Key
+	snapshot := jsplugin.DefaultRegistry.Snapshot()
+	for _, meta := range snapshot.Override {
+		if meta.Key == key {
+			return false
+		}
+	}
+	for _, meta := range snapshot.Factory {
+		if meta.Key == key {
+			return true
+		}
+	}
+	return false
 }

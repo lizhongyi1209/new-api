@@ -549,9 +549,21 @@ func TestBuiltInPluginRoutesAreServedBesideHostRoutes(t *testing.T) {
 	require.NoError(t, registry.SetGenerationPreparer(builder.prepare))
 	outer.NoRoute((&pluginRouteDispatcher{registry: registry}).dispatch, controller.RelayNotFound)
 
-	require.Empty(t, registry.RoutingErrors())
-	require.Empty(t, registry.Generation().SkippedRoutes())
+	// This deployment serves /kling/..., /jimeng/..., the Doubao-compatible task
+	// facade and the Kling root task paths itself, so the built-in plugins'
+	// routes on those paths stay with the host.
+	errs := registry.RoutingErrors()
+	delete(errs, "kling")
+	delete(errs, "jimeng")
+	require.Empty(t, errs)
+	for _, skipped := range registry.Generation().SkippedRoutes() {
+		assert.Contains(t, skipped.Route.Path, "/api/v3/contents/generations/tasks", "only the host's Doubao task facade outranks a plugin route")
+	}
+	hostOwned := map[string]bool{"kling": true, "jimeng": true}
 	for _, plugin := range builtIns {
+		if hostOwned[plugin.Meta.Key] {
+			continue
+		}
 		_, active := registry.Get(plugin.Meta.Key)
 		assert.True(t, active, plugin.Meta.Key)
 	}
@@ -594,6 +606,9 @@ func TestBuiltInPluginRoutesAreServedBesideHostRoutes(t *testing.T) {
 		{http.MethodPost, "/suno/fetch", "sunoapi"},
 		{http.MethodGet, "/suno/fetch/task_sample", "sunoapi"},
 	} {
+		if hostOwned[request.plugin] || strings.HasPrefix(request.path, "/api/v3/contents/generations/tasks") {
+			continue
+		}
 		recorder := performPluginRequest(outer, request.method, request.path)
 		assert.Equal(t, request.plugin, recorder.Body.String(), request.method+" "+request.path)
 	}
