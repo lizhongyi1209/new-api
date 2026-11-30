@@ -1,14 +1,16 @@
 {
-  "tokenmart-minimax-h3": {
-    "MiniMax-H3": "u(\"resolution\") == \"768P\" ? tier(\"768P\", u(\"seconds\") * 0.5 + u(\"input_video_seconds\") * 0.5 + u(\"billed_images\") * 0.2) : tier(\"2K\", u(\"seconds\") * 0.8 + u(\"input_video_seconds\") * 0.8 + u(\"billed_images\") * 0.2)",
-    "MiniMax-H3-Highspeed": "u(\"resolution\") == \"480P\" ? tier(\"480P\", u(\"seconds\") * 0.26 + u(\"input_video_seconds\") * 0.26 + u(\"billed_images\") * 0.2) : tier(\"768P\", u(\"seconds\") * 0.4 + u(\"input_video_seconds\") * 0.4 + u(\"billed_images\") * 0.2)",
-    "MiniMax-H3-Lite": "u(\"resolution\") == \"480P\" ? tier(\"480P\", u(\"seconds\") * 0.16 + u(\"input_video_seconds\") * 0.16 + u(\"billed_images\") * 0.13) : tier(\"768P\", u(\"seconds\") * 0.26 + u(\"input_video_seconds\") * 0.26 + u(\"billed_images\") * 0.13)",
-    "MiniMax-H3-MAX": "u(\"resolution\") == \"480P\" ? tier(\"480P\", u(\"seconds\") * 0.33) : tier(\"768P\", u(\"seconds\") * 0.5)"
+  "task_plugin_pricing": {
+    "tokenmart-minimax-h3": {
+      "minimax-h3": "u(\"resolution\") == \"768P\" ? tier(\"768P\", u(\"seconds\") * 0.5 + u(\"input_video_seconds\") * 0.5 + u(\"billed_images\") * 0.2) : tier(\"2K\", u(\"seconds\") * 0.8 + u(\"input_video_seconds\") * 0.8 + u(\"billed_images\") * 0.2)",
+      "minimax-h3-highspeed": "u(\"resolution\") == \"480P\" ? tier(\"480P\", u(\"seconds\") * 0.26 + u(\"input_video_seconds\") * 0.26 + u(\"billed_images\") * 0.2) : tier(\"768P\", u(\"seconds\") * 0.4 + u(\"input_video_seconds\") * 0.4 + u(\"billed_images\") * 0.2)",
+      "minimax-h3-lite": "u(\"resolution\") == \"480P\" ? tier(\"480P\", u(\"seconds\") * 0.16 + u(\"input_video_seconds\") * 0.16 + u(\"billed_images\") * 0.13) : tier(\"768P\", u(\"seconds\") * 0.26 + u(\"input_video_seconds\") * 0.26 + u(\"billed_images\") * 0.13)",
+      "minimax-h3-max": "u(\"resolution\") == \"480P\" ? tier(\"480P\", u(\"seconds\") * 0.33) : tier(\"768P\", u(\"seconds\") * 0.5)"
+    },
+    "tokenmart-grok-video": {
+      "grok-imagine-video-1.5": "u(\"operation\") == \"edit\" ? tier(\"edit\", 0.08 + u(\"seconds\") * 0) : u(\"resolution\") == \"720p\" ? tier(\"720p\", u(\"seconds\") * 0.14 + u(\"input_images\") * 0.01) : u(\"resolution\") == \"1080p\" ? tier(\"1080p\", u(\"seconds\") * 0.25 + u(\"input_images\") * 0.01) : tier(\"480p\", u(\"seconds\") * 0.08 + u(\"input_images\") * 0.01)"
+    }
   },
-  "tokenmart-grok-video": {
-    "grok-imagine-video-1.5": "u(\"operation\") == \"edit\" ? tier(\"edit\", 0.08 + u(\"seconds\") * 0) : u(\"resolution\") == \"720p\" ? tier(\"720p\", u(\"seconds\") * 0.14 + u(\"input_images\") * 0.01) : u(\"resolution\") == \"1080p\" ? tier(\"1080p\", u(\"seconds\") * 0.25 + u(\"input_images\") * 0.01) : tier(\"480p\", u(\"seconds\") * 0.08 + u(\"input_images\") * 0.01)"
-  },
-  "tokenmart-seedance": {
+  "model_billing_expr": {
     "dreamina-seedance-2-0": "u(\"resolution\") == \"1080p\" && u(\"video_input\") == \"video\" ? tier(\"1080p·video\", u(\"tokens\") * 31 / 1000000) : u(\"resolution\") == \"1080p\" && u(\"video_input\") == \"none\" ? tier(\"1080p·none\", u(\"tokens\") * 51 / 1000000) : u(\"resolution\") == \"4k\" && u(\"video_input\") == \"video\" ? tier(\"4k·video\", u(\"tokens\") * 16 / 1000000) : u(\"resolution\") == \"4k\" && u(\"video_input\") == \"none\" ? tier(\"4k·none\", u(\"tokens\") * 26 / 1000000) : u(\"video_input\") == \"video\" ? tier(\"video\", u(\"tokens\") * 28 / 1000000) : tier(\"none\", u(\"tokens\") * 46 / 1000000)",
     "dreamina-seedance-2-0-fast": "u(\"video_input\") == \"video\" ? tier(\"video\", u(\"tokens\") * 22 / 1000000) : tier(\"none\", u(\"tokens\") * 37 / 1000000)",
     "dreamina-seedance-2-0-mini": "u(\"video_input\") == \"video\" ? tier(\"video\", u(\"tokens\") * 14 / 1000000) : tier(\"none\", u(\"tokens\") * 23 / 1000000)",

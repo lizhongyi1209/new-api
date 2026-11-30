@@ -318,11 +318,27 @@ func TestTokenMartSeedancePluginMatchesTheBuiltInAdaptor(t *testing.T) {
 	})
 }
 
-func useTokenMartPrices(t *testing.T) {
+// tokenMartPrices are the prices deployed with the plugins: plugin prices by
+// plugin model, and model expressions for Seedance models a ratio prices.
+type tokenMartPrices struct {
+	TaskPluginPricing map[string]map[string]string `json:"task_plugin_pricing"`
+	ModelBillingExpr  map[string]string            `json:"model_billing_expr"`
+}
+
+func loadTokenMartPrices(t *testing.T) tokenMartPrices {
 	t.Helper()
 	raw, err := os.ReadFile("../deploy/task-plugins/tokenmart-prices.json")
 	require.NoError(t, err)
-	require.NoError(t, billing_setting.SetTaskPluginPricingFromJsonString(string(raw)))
+	var prices tokenMartPrices
+	require.NoError(t, common.Unmarshal(raw, &prices))
+	return prices
+}
+
+func useTokenMartPrices(t *testing.T) {
+	t.Helper()
+	encoded, err := common.Marshal(loadTokenMartPrices(t).TaskPluginPricing)
+	require.NoError(t, err)
+	require.NoError(t, billing_setting.SetTaskPluginPricingFromJsonString(string(encoded)))
 	t.Cleanup(func() { require.NoError(t, billing_setting.SetTaskPluginPricingFromJsonString("{}")) })
 }
 
@@ -432,7 +448,6 @@ func TestTokenMartGrokPluginMatchesTheBuiltInAdaptor(t *testing.T) {
 func TestTokenMartSeedancePluginPricesMatchTheLegacyRatios(t *testing.T) {
 	harness := newTokenMartHarness(t)
 	registerDeployedPlugin(t, constant.TokenMartSeedancePlugin)
-	useTokenMartPrices(t)
 	useLegacyRatios(t, `{"dreamina-seedance-2-0":23,"dreamina-seedance-2-0-fast":18.5,"dreamina-seedance-2-0-mini":11.5,"dreamina-seedance-2-5":35}`, "")
 	for _, tc := range []struct{ model, upstream, resolution, video string }{
 		{"dreamina-seedance-2-0", "dreamina-seedance-2-0-260128-max", "720p", ""},
@@ -458,6 +473,8 @@ func TestTokenMartSeedancePluginPricesMatchTheLegacyRatios(t *testing.T) {
 				pollReply:   `{"task":{"id":"mvt-1","status":"succeeded","model":"` + tc.upstream + `","outputs":["https://cdn.example/v.mp4"],"metadata":{"resolution":"` + tc.resolution + `","usage":{"completion_tokens":250000,"total_tokens":250000}}}}`,
 			}
 			legacy := runTokenMart(t, harness, tokenMartChannel(harness, tc.model, mapping, ""), run)
+			// The plugin is priced by the model expression deployed with it.
+			setModelExpressions(t, map[string]string{tc.model: loadTokenMartPrices(t).ModelBillingExpr[tc.model]})
 			plugin := runTokenMart(t, harness, tokenMartChannel(harness, tc.model, mapping, constant.TokenMartSeedancePlugin), run)
 			require.Equal(t, constant.TaskPlatform(constant.TokenMartSeedancePlugin), plugin.task.Platform)
 			// The ratio reservation is a placeholder; the plugin reserves the
