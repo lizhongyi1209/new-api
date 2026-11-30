@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"sort"
 	"strconv"
@@ -1040,4 +1041,21 @@ func SettleAsyncImageTaskBilling(ctx context.Context, task *model.Task, promptTo
 		InjectTieredBillingInfo(other, &relaycommon.RelayInfo{TieredBillingSnapshot: &snap}, &tr)
 		model.UpdateConsumeLogQuotaAndOther(task.PrivateData.SubmitLogID, tr.ActualQuotaAfterGroup, other.Snapshot())
 	}
+}
+
+// EvaluateTaskCompletionUsage evaluates actual facts against the frozen task
+// expression, with the request parameters the snapshot froze at submission.
+// It neither mutates the snapshot nor moves funds.
+func EvaluateTaskCompletionUsage(snap *billingexpr.BillingSnapshot, facts map[string]any) (billingexpr.TieredResult, map[string]any, error) {
+	if snap == nil {
+		return billingexpr.TieredResult{}, nil, fmt.Errorf("task billing snapshot is missing")
+	}
+	usage := make(map[string]any, len(snap.UsageFacts)+len(facts))
+	maps.Copy(usage, snap.UsageFacts)
+	maps.Copy(usage, facts)
+	result, err := billingexpr.ComputeTieredQuotaWithRequest(snap, billingexpr.TokenParams{}, snap.TaskRequestInput(usage))
+	if err == nil && (result.ActualQuotaBeforeGroup < 0 || math.IsNaN(result.ActualQuotaBeforeGroup)) {
+		err = fmt.Errorf("task completion expression produced an invalid cost")
+	}
+	return result, usage, err
 }
