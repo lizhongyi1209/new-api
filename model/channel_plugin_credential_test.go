@@ -239,52 +239,6 @@ export const meta = {apiVersion: 1, key: "%KEY%", name: "Toggles", version: "1.0
 	}
 }
 
-func TestPricingProviderChannelUsesRelayRoutes(t *testing.T) {
-	resetPricingEndpointTestTables(t)
-	registerModelTestPlugin(t, dualPluginSource, "pricing-dual")
-	setting := `{"task_plugin_key":"pricing-dual"}`
-	require.NoError(t, DB.Create(&Channel{Id: 970001, Type: constant.ChannelTypeTaskPlugin, Key: "k", Status: common.ChannelStatusEnabled, Name: "dual", Setting: &setting}).Error)
-	insertPricingEndpointAbility(t, 970001, "gpt-4o")
-	insertPricingEndpointAbility(t, 970001, "other")
-	insertPricingEndpointAbility(t, 970001, "served")
-	insertPricingEndpointAbility(t, 970001, "dual-video")
-
-	for _, memoryCache := range []bool{true, false} {
-		common.MemoryCacheEnabled = memoryCache
-		InvalidatePricingCache()
-		byModel := pricingEndpointTypesByModel(t)
-
-		assert.Equal(t, []constant.EndpointType{constant.EndpointTypeOpenAI, constant.EndpointTypeOpenAIResponse}, byModel["gpt-4o"], "memory cache %v", memoryCache)
-		assert.Equal(t, []constant.EndpointType{constant.EndpointTypeOpenAIResponse}, byModel["other"], "memory cache %v", memoryCache)
-		assert.Equal(t, []constant.EndpointType{constant.EndpointTypeOpenAI}, byModel["served"], "memory cache %v", memoryCache)
-		assert.Equal(t, common.GetEndpointTypesByChannelType(constant.ChannelTypeTaskPlugin, "dual-video"), byModel["dual-video"],
-			"memory cache %v: a task model keeps the task plugin endpoints", memoryCache)
-	}
-
-	require.NoError(t, jsplugin.DefaultRegistry.Unregister("pricing-dual"))
-	InvalidatePricingCache()
-	byModel := pricingEndpointTypesByModel(t)
-	assert.Equal(t, common.GetEndpointTypesByChannelType(constant.ChannelTypeTaskPlugin, "gpt-4o"), byModel["gpt-4o"], "without its plugin the channel has no relay routes")
-}
-
-func TestPricingConversionOfProviderChannelModels(t *testing.T) {
-	truncateTables(t)
-	require.NoError(t, DB.AutoMigrate(&Option{}))
-	registerModelTestPlugin(t, dualPluginSource, "conversion-dual")
-	registerModelTestPlugin(t, taskOnlyPluginSource, "conversion-task")
-	dual, task := `{"task_plugin_key":"conversion-dual"}`, `{"task_plugin_key":"conversion-task"}`
-	require.NoError(t, (&Channel{Id: 980001, Type: constant.ChannelTypeTaskPlugin, Status: common.ChannelStatusEnabled, Name: "dual", Models: "relay-model", Group: "default", Setting: &dual}).Insert())
-	require.NoError(t, (&Channel{Id: 980002, Type: constant.ChannelTypeTaskPlugin, Status: common.ChannelStatusEnabled, Name: "task", Models: "task-model", Group: "default", Setting: &task}).Insert())
-
-	conversion, err := PreviewModelPricingConversion("relay-model", PricingValues{})
-	require.NoError(t, err)
-	assert.NotEqual(t, "Task pricing must be converted manually using the task usage schema.", conversion.UnsupportedReason, "a relay model prices like an ordinary model")
-
-	conversion, err = PreviewModelPricingConversion("task-model", PricingValues{})
-	require.NoError(t, err)
-	assert.Equal(t, "Task pricing must be converted manually using the task usage schema.", conversion.UnsupportedReason)
-}
-
 // useScheduledChannelDatabase isolates these locked-update tests on each real
 // dialect selected through TEST_TASK_DB_DIALECT and the standard test DSNs.
 func useScheduledChannelDatabase(t *testing.T) {

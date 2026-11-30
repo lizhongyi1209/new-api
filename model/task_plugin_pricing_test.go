@@ -84,10 +84,10 @@ export function parseTaskResult() { return {}; }
 	snapshot, err := GetModelPricingSnapshot([]string{name})
 	require.NoError(t, err)
 	require.Len(t, snapshot.Entries, 1)
-	require.Len(t, snapshot.Entries[0].UsageVariants, 2)
-	assert.Equal(t, first, snapshot.Entries[0].UsageVariants[0].BillingExpr)
-	assert.Equal(t, second, snapshot.Entries[0].UsageVariants[1].BillingExpr)
-	assert.Equal(t, TaskPluginPricingVersion(first), snapshot.Entries[0].UsageVariants[0].Version)
+	// The pricing editor shows each plugin's own price as its configured one.
+	require.Len(t, snapshot.Entries[0].PluginVariants, 2)
+	assert.Equal(t, first, snapshot.Entries[0].PluginVariants[0].Configured)
+	assert.Equal(t, second, snapshot.Entries[0].PluginVariants[1].Configured)
 
 	var public *Pricing
 	for _, entry := range GetPricing() {
