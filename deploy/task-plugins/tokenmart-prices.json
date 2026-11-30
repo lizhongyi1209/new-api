@@ -1,0 +1,8 @@
+{
+  "tokenmart-minimax-h3": {
+    "MiniMax-H3": "u(\"resolution\") == \"768P\" ? tier(\"768P\", u(\"seconds\") * 0.5 + u(\"input_video_seconds\") * 0.5 + u(\"billed_images\") * 0.2) : tier(\"2K\", u(\"seconds\") * 0.8 + u(\"input_video_seconds\") * 0.8 + u(\"billed_images\") * 0.2)",
+    "MiniMax-H3-Highspeed": "u(\"resolution\") == \"480P\" ? tier(\"480P\", u(\"seconds\") * 0.26 + u(\"input_video_seconds\") * 0.26 + u(\"billed_images\") * 0.2) : tier(\"768P\", u(\"seconds\") * 0.4 + u(\"input_video_seconds\") * 0.4 + u(\"billed_images\") * 0.2)",
+    "MiniMax-H3-Lite": "u(\"resolution\") == \"480P\" ? tier(\"480P\", u(\"seconds\") * 0.16 + u(\"input_video_seconds\") * 0.16 + u(\"billed_images\") * 0.13) : tier(\"768P\", u(\"seconds\") * 0.26 + u(\"input_video_seconds\") * 0.26 + u(\"billed_images\") * 0.13)",
+    "MiniMax-H3-MAX": "u(\"resolution\") == \"480P\" ? tier(\"480P\", u(\"seconds\") * 0.33) : tier(\"768P\", u(\"seconds\") * 0.5)"
+  }
+}

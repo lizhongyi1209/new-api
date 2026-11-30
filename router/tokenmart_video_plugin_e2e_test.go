@@ -11,10 +11,14 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	"github.com/QuantumNous/new-api/relay"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting/billing_setting"
 	"github.com/QuantumNous/new-api/setting/config"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -40,6 +44,10 @@ type tokenMartCase struct {
 
 func newTokenMartHarness(t *testing.T) *relayHarness {
 	harness := newRelayHarnessWith(t, SetVideoRouter)
+	// Production keeps the factory video plugins off; the factory hailuo
+	// plugin spells the MiniMax models differently.
+	jsplugin.DefaultRegistry.SetDisabledFactoryKeys([]string{"alibaba", "doubao", "google", "hailuo", "jimeng", "kling", "sora", "sunoapi", "vertex-ai", "vidu", "xai"})
+	t.Cleanup(func() { jsplugin.DefaultRegistry.SetDisabledFactoryKeys(nil) })
 	previousAdaptor, previousPersisted := service.GetTaskAdaptorFunc, service.GetPersistedVideoAdaptorFunc
 	service.GetTaskAdaptorFunc = func(platform constant.TaskPlatform) service.TaskPollingAdaptor {
 		if adaptor := relay.GetTaskAdaptor(platform); adaptor != nil {
@@ -110,12 +118,13 @@ func runTokenMart(t *testing.T, h *relayHarness, channel *model.Channel, tc toke
 	created := h.post(t, tc.path, tc.body)
 	run := tokenMartRun{createStatus: created.status, reserved: created.quota}
 	require.NoError(t, common.UnmarshalJsonStr(created.body, &run.createBody), created.body)
-	requests := h.upstream.captured()
-	require.NotEmpty(t, requests)
-	run.submit = requests[0]
+	if requests := h.upstream.captured(); len(requests) > 0 {
+		run.submit = requests[0]
+	}
 	if created.status != http.StatusOK {
 		return run
 	}
+	require.NotEmpty(t, run.submit.Method, "the vendor received the submission")
 	publicID, _ := run.createBody["id"].(string)
 	if publicID == "" {
 		publicID, _ = run.createBody["request_id"].(string)
@@ -133,6 +142,8 @@ func runTokenMart(t *testing.T, h *relayHarness, channel *model.Channel, tc toke
 	run.polls = polls
 	require.NoError(t, model.DB.Where("task_id = ?", publicID).First(&run.task).Error)
 	run.charged = before - tokenMartQuota(t, h)
+	// A result served through the gateway's proxy names the task.
+	run.task.PrivateData.ResultURL = strings.ReplaceAll(run.task.PrivateData.ResultURL, publicID, "TASK")
 
 	fetchPath := "/v1/video/generations/" + publicID
 	if strings.HasPrefix(tc.path, "/grok/") {
@@ -147,7 +158,7 @@ func runTokenMart(t *testing.T, h *relayHarness, channel *model.Channel, tc toke
 	body, err := io.ReadAll(response.Body)
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, response.StatusCode, string(body))
-	require.NoError(t, common.Unmarshal(body, &run.fetchBody))
+	require.NoError(t, common.Unmarshal([]byte(strings.ReplaceAll(string(body), publicID, "TASK")), &run.fetchBody))
 	return run
 }
 
@@ -171,7 +182,9 @@ func assertSameTokenMartRun(t *testing.T, legacy, plugin tokenMartRun) {
 	assert.Equal(t, legacy.reserved, plugin.reserved, "reserved quota")
 	assert.Equal(t, legacy.submit.Method, plugin.submit.Method)
 	assert.Equal(t, legacy.submit.URL, plugin.submit.URL)
-	assert.JSONEq(t, legacy.submit.Body, plugin.submit.Body, "vendor request")
+	if legacy.submit.Body != "" || plugin.submit.Body != "" {
+		assert.JSONEq(t, legacy.submit.Body, plugin.submit.Body, "vendor request")
+	}
 	assert.Equal(t, legacy.submit.Header.Get("Authorization"), plugin.submit.Header.Get("Authorization"))
 	if legacy.createStatus != http.StatusOK {
 		return
@@ -302,5 +315,83 @@ func TestTokenMartSeedancePluginMatchesTheBuiltInAdaptor(t *testing.T) {
 			body:        `{"model":"doubao-seedance-2-0-mini","content":[{"type":"text","text":"a cat"}],"duration":5}`,
 			submitReply: errorReply(http.StatusServiceUnavailable, `{"error":{"message":"model doubao-seedance-2-0-mini-260615-max is not available"},"request_id":"r-9"}`),
 		})
+	})
+}
+
+func useTokenMartPrices(t *testing.T) {
+	t.Helper()
+	raw, err := os.ReadFile("../deploy/task-plugins/tokenmart-prices.json")
+	require.NoError(t, err)
+	require.NoError(t, billing_setting.SetTaskPluginPricingFromJsonString(string(raw)))
+	t.Cleanup(func() { require.NoError(t, billing_setting.SetTaskPluginPricingFromJsonString("{}")) })
+}
+
+func useLegacyRatios(t *testing.T, ratios, prices string) {
+	t.Helper()
+	savedRatios, savedPrices, savedRate := ratio_setting.ModelRatio2JSONString(), ratio_setting.ModelPrice2JSONString(), operation_setting.USDExchangeRate
+	t.Cleanup(func() {
+		require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(savedRatios))
+		require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(savedPrices))
+		operation_setting.USDExchangeRate = savedRate
+	})
+	if ratios != "" {
+		require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(ratios))
+	}
+	if prices != "" {
+		require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(prices))
+	}
+	// Production quotes these legacy provider prices in yuan at 1 yuan per unit.
+	operation_setting.USDExchangeRate = 1
+}
+
+const miniMaxSubmitReply = `{"task":{"id":"mvt-9","status":"queued","model":"minimax-h3"}}`
+
+// The tokenmart-minimax-h3 plugin with its own prices charges what the
+// built-in adaptor's MiniMax price list charged.
+func TestTokenMartMiniMaxPluginMatchesTheBuiltInAdaptor(t *testing.T) {
+	harness := newTokenMartHarness(t)
+	registerDeployedPlugin(t, constant.TokenMartMiniMaxH3Plugin)
+	useTokenMartPrices(t)
+	useLegacyRatios(t, `{"MiniMax-H3":1,"MiniMax-H3-MAX":1,"MiniMax-H3-Lite":1,"MiniMax-H3-Highspeed":1}`, "")
+	mapping := `{"MiniMax-H3":"minimax-h3","MiniMax-H3-MAX":"minimax-h3-max","MiniMax-H3-Highspeed":"minimax-h3-highspeed","MiniMax-H3-Lite":"minimax-h3-lite"}`
+	models := "MiniMax-H3,MiniMax-H3-MAX,MiniMax-H3-Highspeed,MiniMax-H3-Lite"
+	completed := func(usage string) string {
+		return `{"task":{"id":"mvt-9","status":"completed","model":"minimax-h3","duration_seconds":6,"resolution":"768P","outputs":["https://cdn.example/m.mp4"],"usage":` + usage + `}}`
+	}
+	images := func(n int) string {
+		out := ""
+		for i := 0; i < n; i++ {
+			out += `,{"type":"image_url","image_url":{"url":"https://example.com/` + string(rune('a'+i)) + `.png"},"role":"reference_image"}`
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		name, body, poll string
+	}{
+		{"text to video", `{"model":"MiniMax-H3","content":[{"type":"text","text":"a cat"}],"duration":6,"resolution":"768P","ratio":"16:9"}`, completed(`{"output_seconds":6,"total_seconds":6}`)},
+		{"reference video and seven images", `{"model":"MiniMax-H3","content":[{"type":"text","text":"a cat"},{"type":"video_url","video_url":{"url":"https://example.com/a.mp4"},"role":"reference_video"}` + images(7) + `],"duration":10,"resolution":"2K","ratio":"16:9"}`,
+			`{"task":{"id":"mvt-9","status":"completed","model":"minimax-h3","duration_seconds":10,"metadata":{"resolution":"2K","usage":{"output_seconds":10,"total_seconds":17,"input_image_count":7}},"outputs":["https://cdn.example/m.mp4"]}}`},
+		{"completion without usage", `{"model":"MiniMax-H3-Lite","content":[{"type":"text","text":"a cat"}` + images(6) + `],"duration":8,"resolution":"480P","ratio":"16:9"}`,
+			`{"task":{"id":"mvt-9","status":"completed","model":"minimax-h3-lite","outputs":["https://cdn.example/m.mp4"]}}`},
+		{"highspeed first frame", `{"model":"MiniMax-H3-Highspeed","content":[{"type":"text","text":"a cat"},{"type":"image_url","image_url":{"url":"https://example.com/a.png"},"role":"first_frame"}],"duration":5,"resolution":"768P"}`,
+			`{"task":{"id":"mvt-9","status":"completed","model":"minimax-h3-highspeed","duration_seconds":5,"resolution":"768P","usage":{"output_seconds":5,"input_image_count":1},"outputs":["https://cdn.example/m.mp4"]}}`},
+		{"max", `{"model":"MiniMax-H3-MAX","content":[{"type":"text","text":"a cat"}],"duration":15,"resolution":"480P","ratio":"9:16"}`,
+			`{"task":{"id":"mvt-9","status":"completed","model":"minimax-h3-max","duration_seconds":15,"usage":{"output_seconds":15}}}`},
+		{"error on a running task", `{"model":"MiniMax-H3","content":[{"type":"text","text":"a cat"}],"duration":6,"resolution":"768P","ratio":"16:9"}`,
+			`{"task":{"id":"mvt-9","status":"processing","model":"minimax-h3","error":{"message":"content moderation"}}}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, plugin := compareTokenMart(t, harness, models, mapping, constant.TokenMartMiniMaxH3Plugin, tokenMartCase{
+				path: "/v1/video/generations", body: tc.body, submitReply: jsonReply(miniMaxSubmitReply), pollReply: tc.poll,
+			})
+			assert.Equal(t, constant.TaskPlatform(constant.TokenMartMiniMaxH3Plugin), plugin.task.Platform)
+		})
+	}
+	t.Run("validation stays with the channel", func(t *testing.T) {
+		legacy, _ := compareTokenMart(t, harness, models, mapping, constant.TokenMartMiniMaxH3Plugin, tokenMartCase{
+			path: "/v1/video/generations", body: `{"model":"MiniMax-H3","content":[{"type":"text","text":"a cat"}],"duration":30,"resolution":"768P","ratio":"16:9"}`,
+			submitReply: jsonReply(miniMaxSubmitReply),
+		})
+		assert.Equal(t, http.StatusBadRequest, legacy.createStatus)
 	})
 }
