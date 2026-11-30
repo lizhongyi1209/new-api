@@ -454,18 +454,30 @@ func (a *TaskAdaptor) DoResponse(c *gin.Context, resp *http.Response, info *rela
 		return
 	}
 
-	if strings.HasPrefix(c.Request.URL.Path, "/grok/v1/") {
-		c.JSON(http.StatusOK, map[string]string{"request_id": info.PublicTaskID})
-	} else {
-		ov := dto.NewOpenAIVideo()
-		ov.ID = info.PublicTaskID
-		ov.TaskID = info.PublicTaskID
-		ov.CreatedAt = time.Now().Unix()
-		ov.Model = info.OriginModelName
-		applyTaskPreparationMetadata(ov, submitResp.Task)
-		c.JSON(http.StatusOK, ov)
-	}
+	c.JSON(http.StatusOK, SubmitResponse(c, info.PublicTaskID, info.OriginModelName, submitResp.Task))
 	return submitResp.Task.ID, responseBody, nil
+}
+
+// SubmitResponse is the client's create response: the grok request_id
+// envelope on /grok/v1, otherwise the OpenAI video object.
+func SubmitResponse(c *gin.Context, publicTaskID, modelName string, task videoTask) any {
+	if strings.HasPrefix(c.Request.URL.Path, "/grok/v1/") {
+		return map[string]string{"request_id": publicTaskID}
+	}
+	ov := dto.NewOpenAIVideo()
+	ov.ID = publicTaskID
+	ov.TaskID = publicTaskID
+	ov.CreatedAt = time.Now().Unix()
+	ov.Model = modelName
+	applyTaskPreparationMetadata(ov, task)
+	return ov
+}
+
+// SubmitResponseFromData renders SubmitResponse from the stored submit reply.
+func SubmitResponseFromData(c *gin.Context, publicTaskID, modelName string, data []byte) any {
+	var submitted taskResponse
+	_ = common.Unmarshal(data, &submitted)
+	return SubmitResponse(c, publicTaskID, modelName, submitted.Task)
 }
 
 // HandlesUpstreamErrorResponse lets RelayTaskSubmit route non-2xx upstream submit

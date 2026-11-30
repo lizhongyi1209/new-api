@@ -235,6 +235,9 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 	}
 	var adaptor channel.TaskAdaptor
 	var selectedPlugin *pluginruntime.LoadedPlugin
+	// officialNormalizer is the channel's built-in adaptor that built the
+	// vendor request for a bound official plugin.
+	var officialNormalizer channel.TaskAdaptor
 	pinnedValue, _ := c.Get(pluginruntime.ContextKeyPinnedPlugin)
 	pinnedPlugin, hasPinnedPlugin := pinnedValue.(pluginruntime.PinnedPlugin)
 	officialKey := info.ChannelSetting.TaskPluginKey
@@ -249,7 +252,13 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 		if hasPinnedPlugin && pinnedPlugin.Plugin != plugin {
 			return nil, service.TaskErrorWrapperLocal(fmt.Errorf("request selected a different video plugin"), "task_plugin_channel_mismatch", http.StatusBadRequest)
 		}
-		if _, priced := billing_setting.GetTaskPluginBillingExpr(officialKey, info.OriginModelName); !priced {
+		_, priced := billing_setting.GetTaskPluginBillingExpr(officialKey, info.OriginModelName)
+		if !priced && constant.IsTokenMartVideoPlugin(constant.TaskPlatform(officialKey)) {
+			// The TokenMart plugins report the built-in meter's usage facts, so
+			// the model's own expression prices them on either path.
+			_, _, priced = billing_setting.ResolveTaskBillingExpr(officialKey, info.OriginModelName, info.UpstreamModelName)
+		}
+		if !priced {
 			return nil, service.TaskErrorWrapperLocal(fmt.Errorf("bound official video plugin %s requires a model price", officialKey), "task_plugin_price_missing", http.StatusServiceUnavailable)
 		}
 		pinnedPlugin = pluginruntime.PinnedPlugin{Generation: generation, Plugin: plugin}
@@ -318,6 +327,7 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 				info.Action = action
 			}
 			adaptor = jspluginadaptor.NewWithOfficialRequest(selectedPlugin, payload)
+			officialNormalizer = normalizer
 		} else {
 			adaptor = jspluginadaptor.New(selectedPlugin)
 		}
@@ -527,6 +537,22 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 	resp, err := adaptor.DoRequest(c, info, requestBody)
 	if err != nil {
 		return nil, service.TaskErrorWrapper(err, "do_request_failed", http.StatusInternalServerError, common.UpstreamAddresses(c)...)
+	}
+	// The TokenMart plugins keep the built-in adaptor's response contract: the
+	// vendor request ID and retry hint, and its classified upstream errors.
+	if resp != nil && constant.IsTokenMartVideoPlugin(platform) && officialNormalizer != nil {
+		for _, header := range []string{"x-request-id", "Retry-After"} {
+			if value := strings.TrimSpace(resp.Header.Get(header)); value != "" {
+				c.Header(header, value)
+			}
+		}
+		if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+			_, _, taskErr := officialNormalizer.DoResponse(c, resp, info)
+			if taskErr == nil {
+				taskErr = service.TaskErrorWrapper(fmt.Errorf("upstream status %d", resp.StatusCode), "fail_to_fetch_task", resp.StatusCode, common.UpstreamAddresses(c)...)
+			}
+			return nil, taskErr
+		}
 	}
 	// 非 2xx 上游响应：默认统一包成 fail_to_fetch_task（保持既有各渠道行为）。
 	// 但若适配器声明自己能分类上游错误响应（HandlesUpstreamErrorResponse），
@@ -776,6 +802,15 @@ func videoFetchByIDRespBodyBuilder(c *gin.Context) (respBody []byte, taskResp *d
 	// over the latest provider response polling stored.
 	if originTask.Platform == constant.OmniFlashVideoPlugin {
 		converter := getLegacyTaskAdaptor(constant.TaskPlatform(strconv.Itoa(constant.ChannelTypeOpenAI))).(channel.OpenAIVideoConverter)
+		body, err := converter.ConvertToOpenAIVideo(originTask)
+		if err != nil {
+			return nil, service.TaskErrorWrapper(err, "convert_to_openai_video_failed", http.StatusInternalServerError)
+		}
+		return body, nil
+	}
+	// The TokenMart plugins answer with the built-in ServiceInference converter.
+	if constant.IsTokenMartVideoPlugin(originTask.Platform) {
+		converter := getLegacyTaskAdaptor(constant.TaskPlatform(strconv.Itoa(constant.ChannelTypeServiceInferenceVideo))).(channel.OpenAIVideoConverter)
 		body, err := converter.ConvertToOpenAIVideo(originTask)
 		if err != nil {
 			return nil, service.TaskErrorWrapper(err, "convert_to_openai_video_failed", http.StatusInternalServerError)

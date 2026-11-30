@@ -1,11 +1,19 @@
 package constant
 
+import "strings"
+
 const (
 	KlingOfficialVideoPlugin = "kling-official-video"
 	// KlingOfficialPlugin serves upstreams that expose only Kling's unified
 	// task API (/{task}/{model} and /tasks) with a Bearer API key.
 	KlingOfficialPlugin    = "kling-official-plugin"
 	WanOfficialVideoPlugin = "wan-official-video"
+	// The TokenMart plugins serve the ServiceInference (type 60) channels.
+	// The channel's built-in adaptor still validates the request and builds
+	// the vendor body; the plugin sends it, polls and reports usage.
+	TokenMartSeedancePlugin  = "tokenmart-seedance"
+	TokenMartMiniMaxH3Plugin = "tokenmart-minimax-h3"
+	TokenMartGrokVideoPlugin = "tokenmart-grok-video"
 )
 
 // OfficialVideoPluginAllowed limits an ordinary channel's explicit plugin
@@ -27,8 +35,37 @@ func OfficialVideoPluginAllowed(channelType int, name, key string) bool {
 		}
 	case ChannelTypeAli:
 		return key == WanOfficialVideoPlugin && (name == "wan3.0-video" || name == "wan3.0-video-prime")
+	case ChannelTypeServiceInferenceVideo:
+		switch key {
+		case TokenMartSeedancePlugin:
+			// Only the v2 (-max) contract: older models upload their image
+			// references as assets first, which only the built-in adaptor does.
+			return strings.Contains(name, "seedance") && strings.HasSuffix(name, "-max")
+		case TokenMartMiniMaxH3Plugin:
+			switch name {
+			case "minimax-h3", "minimax-h3-highspeed", "minimax-h3-lite", "minimax-h3-max", "minimax-h3-max-turbo":
+				return true
+			}
+		case TokenMartGrokVideoPlugin:
+			return name == "grok-imagine-video-1.5"
+		}
 	}
 	return false
+}
+
+// IsTokenMartVideoPlugin reports a plugin serving ServiceInference channels.
+func IsTokenMartVideoPlugin(platform TaskPlatform) bool {
+	return platform == TokenMartSeedancePlugin || platform == TokenMartMiniMaxH3Plugin || platform == TokenMartGrokVideoPlugin
+}
+
+// PluginServesNativeChannel reports a video plugin that runs a model on an
+// ordinary channel: a bound official plugin, or Omni Flash, which claims its
+// models on OpenAI channels through the /v1/videos protocol route.
+func PluginServesNativeChannel(channelType int, name, key string) bool {
+	if OfficialVideoPluginAllowed(channelType, name, key) {
+		return true
+	}
+	return channelType == ChannelTypeOpenAI && key == OmniFlashVideoPlugin && (strings.HasPrefix(name, "omni_flash_") || strings.HasPrefix(name, "omni_flash-"))
 }
 
 // KlingImage40Model is Kling Image 4.0. Kling names it kling-4.0 inside its
@@ -40,7 +77,14 @@ func IsKlingOfficialVideoPlugin(platform TaskPlatform) bool {
 }
 
 func IsOfficialVideoPlugin(platform TaskPlatform) bool {
-	return IsKlingOfficialVideoPlugin(platform) || platform == WanOfficialVideoPlugin
+	return IsKlingOfficialVideoPlugin(platform) || platform == WanOfficialVideoPlugin || IsTokenMartVideoPlugin(platform)
+}
+
+// IsNativeChannelVideoPlugin reports a plugin whose tasks run on ordinary
+// channels (see PluginServesNativeChannel) and poll with the plugin version
+// that accepted them.
+func IsNativeChannelVideoPlugin(platform TaskPlatform) bool {
+	return IsOfficialVideoPlugin(platform) || platform == OmniFlashVideoPlugin
 }
 
 // OmniFlashVideoPlugin serves the omni_flash models on OpenAI-type channels.
@@ -50,5 +94,5 @@ const OmniFlashVideoPlugin = "omni-flash-video"
 // renders the provider's latest poll response, as the built-in adaptor it
 // replaced did, so polling stores that response as the task data.
 func PluginKeepsPollResponse(platform TaskPlatform) bool {
-	return IsOfficialVideoPlugin(platform) || platform == OmniFlashVideoPlugin
+	return IsNativeChannelVideoPlugin(platform)
 }

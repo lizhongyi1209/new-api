@@ -262,7 +262,7 @@ func UpdateTaskPluginTasks(ctx context.Context, platform constant.TaskPlatform, 
 			logger.LogError(ctx, fmt.Sprintf("Task plugin channel #%d unavailable: %s", channelID, err))
 			continue
 		}
-		official := constant.IsOfficialVideoPlugin(platform) && (ch.Type == constant.ChannelTypeKling || ch.Type == constant.ChannelTypeAli)
+		official := constant.IsNativeChannelVideoPlugin(platform) && ch.Type != constant.ChannelTypeTaskPlugin
 		if !official && (ch.Type != constant.ChannelTypeTaskPlugin || ch.GetSetting().TaskPluginKey != string(platform)) {
 			logger.LogError(ctx, fmt.Sprintf("Task plugin channel #%d identity changed; skipping pending tasks", channelID))
 			continue
@@ -284,7 +284,7 @@ func UpdateTaskPluginTasks(ctx context.Context, platform constant.TaskPlatform, 
 				if name == "" {
 					name = task.Properties.OriginModelName
 				}
-				if !constant.OfficialVideoPluginAllowed(ch.Type, name, string(platform)) {
+				if !constant.PluginServesNativeChannel(ch.Type, name, string(platform)) {
 					continue
 				}
 				version = execution.TaskPlugin.Version
@@ -710,7 +710,9 @@ func updateVideoSingleTask(ctx context.Context, adaptor TaskPollingAdaptor, ch *
 		return recordPollFailure(ctx, adaptor, task, snap.Status, pollClassHookError, resp.StatusCode, err.Error())
 	}
 
-	if !pluginPoll {
+	// A plugin running on an ordinary channel keeps that channel's output
+	// strategy, as the built-in adaptor it replaced did.
+	if !pluginPoll || constant.IsNativeChannelVideoPlugin(task.Platform) {
 		if err := ApplyVideoOutputStrategy(ctx, ch, task, taskResult); err != nil {
 			return fmt.Errorf("apply video output strategy for task %s: %w", task.TaskID, err)
 		}
@@ -888,7 +890,7 @@ func ApplyVideoTaskPollingResult(ctx context.Context, adaptor TaskPollingAdaptor
 			task.PrivateData.ResultURL = taskcommon.BuildProxyURL(task.TaskID)
 		} else if taskResult.Url != "" {
 			task.PrivateData.ResultURL = taskResult.Url
-		} else if !pluginTask {
+		} else if !pluginTask || constant.IsNativeChannelVideoPlugin(task.Platform) {
 			task.PrivateData.ResultURL = taskcommon.BuildProxyURL(task.TaskID)
 		}
 	case model.TaskStatusFailure:

@@ -19,11 +19,20 @@ func TestOfficialVideoPluginAllowed(t *testing.T) {
 		{ChannelTypeKling, "kling-4.0", "", false},
 		{ChannelTypeAli, "kling-4.0", KlingOfficialPlugin, false},
 		{ChannelTypeAli, "wan3.0-video", WanOfficialVideoPlugin, true},
+		{ChannelTypeServiceInferenceVideo, "doubao-seedance-2-0-mini-260615-max", TokenMartSeedancePlugin, true},
+		{ChannelTypeServiceInferenceVideo, "dreamina-seedance-2-0-260128-df", TokenMartSeedancePlugin, false},
+		{ChannelTypeServiceInferenceVideo, "minimax-h3-lite", TokenMartMiniMaxH3Plugin, true},
+		{ChannelTypeServiceInferenceVideo, "minimax-h3-lite", TokenMartSeedancePlugin, false},
+		{ChannelTypeServiceInferenceVideo, "grok-imagine-video-1.5", TokenMartGrokVideoPlugin, true},
+		{ChannelTypeDoubaoVideo, "doubao-seedance-2-0-mini-260615-max", TokenMartSeedancePlugin, false},
 	}
 	for _, test := range tests {
 		if got := OfficialVideoPluginAllowed(test.channelType, test.model, test.key); got != test.want {
 			t.Errorf("OfficialVideoPluginAllowed(%d, %q, %q) = %v, want %v", test.channelType, test.model, test.key, got, test.want)
 		}
+	}
+	if !PluginServesNativeChannel(ChannelTypeOpenAI, "omni_flash_10s", OmniFlashVideoPlugin) || PluginServesNativeChannel(ChannelTypeOpenAI, "sora-2", OmniFlashVideoPlugin) {
+		t.Fatal("omni-flash-video serves only the omni_flash models on OpenAI channels")
 	}
 	if !IsOfficialVideoPlugin(KlingOfficialPlugin) || !IsKlingOfficialVideoPlugin(KlingOfficialPlugin) || IsKlingOfficialVideoPlugin(WanOfficialVideoPlugin) {
 		t.Fatal("kling-official-plugin must be an official Kling video plugin")

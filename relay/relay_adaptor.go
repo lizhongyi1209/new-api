@@ -244,7 +244,7 @@ func TaskPlatformUnavailableError(platform constant.TaskPlatform) (string, strin
 // GetPersistedOfficialVideoAdaptor resolves the producer used by an accepted
 // task, including while new plugin submissions are switched off.
 func GetPersistedOfficialVideoAdaptor(platform constant.TaskPlatform, version string) (channel.TaskAdaptor, error) {
-	if !constant.IsOfficialVideoPlugin(platform) || version == "" {
+	if !constant.IsNativeChannelVideoPlugin(platform) || version == "" {
 		return nil, fmt.Errorf("invalid persisted video plugin")
 	}
 	key := string(platform)

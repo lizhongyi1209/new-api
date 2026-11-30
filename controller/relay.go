@@ -20,6 +20,7 @@ import (
 	perfmetrics "github.com/QuantumNous/new-api/pkg/perf_metrics"
 	"github.com/QuantumNous/new-api/relay"
 	"github.com/QuantumNous/new-api/relay/channel/task/kling"
+	"github.com/QuantumNous/new-api/relay/channel/task/serviceinference"
 	"github.com/QuantumNous/new-api/relay/channel/task/taskcommon"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
@@ -1070,6 +1071,12 @@ func presentTaskSubmission(c *gin.Context, outcome *taskSubmissionOutcome) {
 			c.JSON(http.StatusOK, body)
 			return
 		}
+	}
+	// The TokenMart plugins keep the built-in ServiceInference create response.
+	if constant.IsTokenMartVideoPlugin(outcome.Task.Platform) {
+		diagnostics.present(outcome.Task, "tokenmart_create")
+		c.JSON(http.StatusOK, serviceinference.SubmitResponseFromData(c, outcome.Task.TaskID, outcome.RelayInfo.OriginModelName, outcome.Task.Data))
+		return
 	}
 	if pinnedValue, exists := c.Get(pluginruntime.ContextKeyPinnedEndpoint); exists {
 		if pinned, ok := pinnedValue.(pluginruntime.PinnedEndpoint); ok && pinned.Protocol == "openai_video" && pinned.Operation.Name == "create" {

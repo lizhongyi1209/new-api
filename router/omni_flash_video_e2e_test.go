@@ -70,10 +70,16 @@ func TestOmniFlashPluginKeepsTheVideoContract(t *testing.T) {
 	assert.Equal(t, constant.TaskPlatform(constant.OmniFlashVideoPlugin), task.Platform)
 	assert.Equal(t, "vid_upstream_1", task.PrivateData.UpstreamTaskID)
 
-	previousAdaptor := service.GetTaskAdaptorFunc
-	service.GetTaskAdaptorFunc = func(platform constant.TaskPlatform) service.TaskPollingAdaptor { return relay.GetTaskAdaptor(platform) }
-	t.Cleanup(func() { service.GetTaskAdaptorFunc = previousAdaptor })
-	service.DispatchPlatformUpdate(context.Background(), task.Platform, map[int][]string{task.ChannelId: {"vid_upstream_1"}}, map[string]*model.Task{"vid_upstream_1": &task})
+	// The OpenAI channel is not a task-plugin channel: polling must still run
+	// the task with the plugin version that accepted it.
+	previousAdaptor := service.GetPersistedVideoAdaptorFunc
+	service.GetPersistedVideoAdaptorFunc = func(platform constant.TaskPlatform, version string) (service.TaskPollingAdaptor, error) {
+		return relay.GetPersistedOfficialVideoAdaptor(platform, version)
+	}
+	t.Cleanup(func() { service.GetPersistedVideoAdaptorFunc = previousAdaptor })
+	require.NotNil(t, task.PrivateData.Execution)
+	require.NotNil(t, task.PrivateData.Execution.TaskPlugin)
+	require.NoError(t, service.UpdateTaskPluginTasks(context.Background(), task.Platform, []*model.Task{&task}))
 	harness.waitIdle(t)
 	require.NoError(t, model.DB.Where("task_id = ?", publicID).First(&task).Error)
 	assert.Equal(t, model.TaskStatus(model.TaskStatusSuccess), task.Status)
