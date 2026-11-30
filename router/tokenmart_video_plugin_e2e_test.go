@@ -395,3 +395,80 @@ func TestTokenMartMiniMaxPluginMatchesTheBuiltInAdaptor(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, legacy.createStatus)
 	})
 }
+
+const grokSubmitReply = `{"task":{"id":"mvt-g","status":"queued","model":"grok-imagine-video-1.5"}}`
+const grokCompleted = `{"task":{"id":"mvt-g","status":"completed","model":"grok-imagine-video-1.5","duration_seconds":8,"outputs":["https://cdn.example/g.mp4"]}}`
+
+// The tokenmart-grok-video plugin with its own price charges what the
+// built-in adaptor's per-call price and ratios charged.
+func TestTokenMartGrokPluginMatchesTheBuiltInAdaptor(t *testing.T) {
+	harness := newTokenMartHarness(t)
+	registerDeployedPlugin(t, constant.TokenMartGrokVideoPlugin)
+	useTokenMartPrices(t)
+	useLegacyRatios(t, "", `{"grok-imagine-video-1.5":0.08}`)
+	const name = "grok-imagine-video-1.5"
+	for _, tc := range []struct{ name, path, body string }{
+		{"text to video", "/v1/video/generations", `{"model":"grok-imagine-video-1.5","prompt":"a cat","duration":6,"resolution":"720p","aspect_ratio":"16:9"}`},
+		{"default duration and resolution", "/v1/video/generations", `{"model":"grok-imagine-video-1.5","prompt":"a cat"}`},
+		{"image to video 1080p", "/v1/video/generations", `{"model":"grok-imagine-video-1.5","prompt":"a cat","image":{"url":"https://example.com/a.png"},"duration":"10","resolution":"1080p"}`},
+		{"reference images", "/grok/v1/videos/generations", `{"model":"grok-imagine-video-1.5","prompt":"a cat","reference_images":[{"url":"https://example.com/a.png"},{"url":"https://example.com/b.png"}],"seconds":5}`},
+		{"edit", "/grok/v1/videos/edits", `{"model":"grok-imagine-video-1.5","prompt":"make it night","video":{"url":"https://example.com/a.mp4"}}`},
+		{"extension", "/grok/v1/videos/extensions", `{"model":"grok-imagine-video-1.5","prompt":"continue","video":{"url":"https://example.com/a.mp4"}}`},
+		{"extension with duration", "/grok/v1/videos/extensions", `{"model":"grok-imagine-video-1.5","prompt":"continue","video":{"url":"https://example.com/a.mp4"},"duration":4}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, plugin := compareTokenMart(t, harness, name, "", constant.TokenMartGrokVideoPlugin, tokenMartCase{
+				path: tc.path, body: tc.body, submitReply: jsonReply(grokSubmitReply), pollReply: grokCompleted,
+			})
+			assert.Equal(t, constant.TaskPlatform(constant.TokenMartGrokVideoPlugin), plugin.task.Platform)
+			assert.Positive(t, plugin.charged)
+		})
+	}
+}
+
+// Seedance models still priced by a token ratio get plugin prices that
+// settle at the same amount: the ratio's yuan price per million tokens times
+// the built-in adaptor's resolution and reference-video ratios.
+func TestTokenMartSeedancePluginPricesMatchTheLegacyRatios(t *testing.T) {
+	harness := newTokenMartHarness(t)
+	registerDeployedPlugin(t, constant.TokenMartSeedancePlugin)
+	useTokenMartPrices(t)
+	useLegacyRatios(t, `{"dreamina-seedance-2-0":23,"dreamina-seedance-2-0-fast":18.5,"dreamina-seedance-2-0-mini":11.5,"dreamina-seedance-2-5":35}`, "")
+	for _, tc := range []struct{ model, upstream, resolution, video string }{
+		{"dreamina-seedance-2-0", "dreamina-seedance-2-0-260128-max", "720p", ""},
+		{"dreamina-seedance-2-0", "dreamina-seedance-2-0-260128-max", "1080p", "video"},
+		{"dreamina-seedance-2-0", "dreamina-seedance-2-0-260128-max", "4k", ""},
+		{"dreamina-seedance-2-0-fast", "dreamina-seedance-2-0-fast-260128-max", "480p", "video"},
+		{"dreamina-seedance-2-0-mini", "dreamina-seedance-2-0-mini-260615-max", "720p", ""},
+		{"dreamina-seedance-2-0-mini", "dreamina-seedance-2-0-mini-260615-max", "720p", "video"},
+		{"dreamina-seedance-2-5", "dreamina-seedance-2-5-260628-max", "1080p", ""},
+		{"dreamina-seedance-2-5", "dreamina-seedance-2-5-260628-max", "720p", "video"},
+	} {
+		t.Run(tc.model+" "+tc.resolution+" "+tc.video, func(t *testing.T) {
+			content := `[{"type":"text","text":"a cat"}`
+			if tc.video != "" {
+				content += `,{"type":"video_url","video_url":{"url":"https://example.com/a.mp4"},"role":"reference_video"}`
+			}
+			content += `]`
+			mapping := `{"` + tc.model + `":"` + tc.upstream + `"}`
+			run := tokenMartCase{
+				path:        "/v1/video/generations",
+				body:        `{"model":"` + tc.model + `","content":` + content + `,"duration":5,"resolution":"` + tc.resolution + `"}`,
+				submitReply: jsonReply(`{"task":{"id":"mvt-1","status":"queued","model":"` + tc.upstream + `"}}`),
+				pollReply:   `{"task":{"id":"mvt-1","status":"succeeded","model":"` + tc.upstream + `","outputs":["https://cdn.example/v.mp4"],"metadata":{"resolution":"` + tc.resolution + `","usage":{"completion_tokens":250000,"total_tokens":250000}}}}`,
+			}
+			legacy := runTokenMart(t, harness, tokenMartChannel(harness, tc.model, mapping, ""), run)
+			plugin := runTokenMart(t, harness, tokenMartChannel(harness, tc.model, mapping, constant.TokenMartSeedancePlugin), run)
+			require.Equal(t, constant.TaskPlatform(constant.TokenMartSeedancePlugin), plugin.task.Platform)
+			// The ratio reservation is a placeholder; the plugin reserves the
+			// estimated tokens instead. Settlement must agree.
+			plugin.reserved = legacy.reserved
+			// The legacy ratio multiplies floats and truncates: 250000 tokens at
+			// 26/46 of 46 yuan gives 3249999 instead of 3250000 quota.
+			assert.InDelta(t, legacy.task.Quota, plugin.task.Quota, 1, "settled quota")
+			assert.InDelta(t, legacy.charged, plugin.charged, 1, "charged quota")
+			plugin.task.Quota, plugin.charged = legacy.task.Quota, legacy.charged
+			assertSameTokenMartRun(t, legacy, plugin)
+		})
+	}
+}
