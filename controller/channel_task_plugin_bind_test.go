@@ -230,3 +230,35 @@ export function parseTaskResult() { return {}; }
 	assert.Contains(t, copyChannel(2, common.RoleAdminUser).Body.String(), "task plugin channels require the task_plugin.bind permission")
 	assert.Contains(t, copyChannel(1, common.RoleRootUser).Body.String(), `"success":true`)
 }
+
+// The channel editor shows task_plugin_key only for task-plugin channels, so
+// saving a bound native video channel must not drop its official plugin.
+func TestUpdateChannelKeepsAnOfficialVideoPluginBinding(t *testing.T) {
+	setupTaskPluginBindChannelTest(t)
+	baseURL := "https://model.service-inference.ai"
+	setting := `{"task_plugin_key":"tokenmart-seedance","proxy":""}`
+	channel := model.Channel{
+		Type: constant.ChannelTypeServiceInferenceVideo, Status: common.ChannelStatusEnabled, Name: "seedance",
+		Models: "doubao-seedance-2-0", Group: "default", Key: "sk", BaseURL: &baseURL, Setting: &setting,
+	}
+	require.NoError(t, channel.Insert())
+	update := func(setting string) string {
+		payload := fmt.Sprintf(`{"id":%d,"type":%d,"name":"seedance renamed","key":"sk","models":"doubao-seedance-2-0","group":"default","base_url":%q,"setting":%q}`,
+			channel.Id, constant.ChannelTypeServiceInferenceVideo, baseURL, setting)
+		gin.SetMode(gin.TestMode)
+		recorder := httptest.NewRecorder()
+		context, _ := gin.CreateTestContext(recorder)
+		context.Set("id", 1)
+		context.Set("role", common.RoleRootUser)
+		context.Request = httptest.NewRequest(http.MethodPut, "/api/channel", strings.NewReader(payload))
+		context.Request.Header.Set("Content-Type", "application/json")
+		UpdateChannel(context)
+		require.Contains(t, recorder.Body.String(), `"success":true`)
+		stored, err := model.GetChannelById(channel.Id, true)
+		require.NoError(t, err)
+		return stored.GetSetting().TaskPluginKey
+	}
+	assert.Equal(t, "tokenmart-seedance", update(`{"force_format":false,"proxy":""}`), "an editor save keeps the binding")
+	assert.Equal(t, "", update(`{"task_plugin_key":"","proxy":""}`), "an explicit empty key unbinds")
+	assert.Equal(t, "", update(`{"proxy":""}`), "an unbound channel stays unbound")
+}

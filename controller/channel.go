@@ -1220,6 +1220,29 @@ type ChannelStatusBatchRequest struct {
 	Status int   `json:"status"`
 }
 
+// keepOfficialVideoPluginBinding keeps an ordinary channel's official video
+// plugin binding when an edit's setting does not name task_plugin_key. The
+// channel editor only shows that field for task-plugin channels, so saving a
+// bound Kling, Ali or ServiceInference channel would otherwise unbind it. An
+// explicit empty task_plugin_key still removes the binding.
+func keepOfficialVideoPluginBinding(channel *model.Channel, origin *model.Channel, rawSetting any) {
+	key := origin.GetSetting().TaskPluginKey
+	if channel.Type == constant.ChannelTypeTaskPlugin || channel.Type != origin.Type || key == "" {
+		return
+	}
+	text, _ := rawSetting.(string)
+	var submitted map[string]any
+	if text != "" && common.UnmarshalJsonStr(text, &submitted) != nil {
+		return
+	}
+	if _, named := submitted["task_plugin_key"]; named {
+		return
+	}
+	setting := channel.GetSetting()
+	setting.TaskPluginKey = key
+	channel.SetSetting(setting)
+}
+
 func UpdateChannel(c *gin.Context) {
 	channel := PatchChannel{}
 	rawBody, err := c.GetRawData()
@@ -1266,7 +1289,10 @@ func UpdateChannel(c *gin.Context) {
 	}
 	originProxy := originChannel.GetSetting().Proxy
 	proxyChanged := false
-	_, settingProvided := requestData["setting"]
+	rawSetting, settingProvided := requestData["setting"]
+	if settingProvided {
+		keepOfficialVideoPluginBinding(&channel.Channel, originChannel, rawSetting)
+	}
 	if settingProvided {
 		newProxy, _ := service.NormalizeProxyURL(channel.GetSetting().Proxy)
 		normalizedOriginProxy, originProxyErr := service.NormalizeProxyURL(originProxy)
