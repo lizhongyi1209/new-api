@@ -56,7 +56,7 @@ func TestOAuth2JWTContextDoesNotExposeServiceAccountKey(t *testing.T) {
 	credentials, err := common.Marshal(vertexcore.Credentials{ProjectID: "project", ClientEmail: "a@example.com", PrivateKey: "secret"})
 	require.NoError(t, err)
 	source := `
-export const meta = {apiVersion:1,key:"oauth-jwt-probe",name:"OAuth",version:"1.0.0",author:{name:"Test"},models:["m"],fetchMode:"per_task",auth:{type:"oauth2_jwt"}};
+export const meta = {apiVersion:1,key:"oauth-probe",name:"OAuth",version:"1.0.0",author:{name:"Test"},models:["m"],fetchMode:"per_task",auth:{type:"oauth2_jwt"}};
 export function buildSubmitRequest(ctx) {
   if (ctx.apiKey !== undefined) throw new Error("raw key exposed");
   return {url:ctx.baseUrl+"/submit",headers:{Authorization:ctx.authHeader}};
@@ -101,11 +101,11 @@ func TestUpstreamContextsUseGatewayBearerOnNewAPIChannels(t *testing.T) {
 		wantAuthHeader string
 		wantAPIKey     any // nil when the raw key must stay hidden from the plugin
 	}{
-		{"api key plugin on a New API channel", "", constant.ChannelTypeNewAPI, "sk-gateway", "new_api", "Bearer sk-gateway", "sk-gateway"},
-		{"api key plugin on a Task Plugin channel", "", constant.ChannelTypeTaskPlugin, "vendor-key", "vendor", "vendor-key", "vendor-key"},
-		{"api key plugin on a legacy channel", "", 1002, "vendor-key", "vendor", "vendor-key", "vendor-key"},
-		{"oauth2_jwt plugin on a New API channel", `,auth:{type:"oauth2_jwt"}`, constant.ChannelTypeNewAPI, "sk-gateway", "new_api", "Bearer sk-gateway", "sk-gateway"},
-		{"oauth2_jwt plugin on a Task Plugin channel", `,auth:{type:"oauth2_jwt"}`, constant.ChannelTypeTaskPlugin, string(credentials), "vendor", "Bearer access-token", nil},
+		{"api key plugin on a New API channel", "", constant.ChannelTypeNewAPI, "sk-gateway", pluginruntime.UpstreamKindNewAPI, "Bearer sk-gateway", "sk-gateway"},
+		{"api key plugin on a Task Plugin channel", "", constant.ChannelTypeTaskPlugin, "vendor-key", pluginruntime.UpstreamKindVendor, "vendor-key", "vendor-key"},
+		{"api key plugin on a legacy channel", "", 1002, "vendor-key", pluginruntime.UpstreamKindVendor, "vendor-key", "vendor-key"},
+		{"oauth2_jwt plugin on a New API channel", `,auth:{type:"oauth2_jwt"}`, constant.ChannelTypeNewAPI, "sk-gateway", pluginruntime.UpstreamKindNewAPI, "Bearer sk-gateway", "sk-gateway"},
+		{"oauth2_jwt plugin on a Task Plugin channel", `,auth:{type:"oauth2_jwt"}`, constant.ChannelTypeTaskPlugin, string(credentials), pluginruntime.UpstreamKindVendor, "Bearer access-token", nil},
 	}
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
