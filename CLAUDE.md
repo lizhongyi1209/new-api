@@ -462,10 +462,13 @@ ls -lh /home/ubuntu/backup_*.sql
 
 ### Upstream Sync Checklist — Task Plugin System
 
-The task plugin system (`pkg/jsplugin`, host-protocol routes) is **deliberately disabled** in
-production: `TaskPluginEnabled=false` and all ten factory keys listed in
-`TaskPluginDisabledFactoryKeys`. That switch is the operator's escape hatch: with it off, every
-task channel must run its legacy adaptor and legacy routes, never the plugin protocol layer.
+Production runs the task plugin system (`TaskPluginEnabled=true`) with every factory video
+plugin switched off in `TaskPluginDisabledFactoryKeys` (alibaba, doubao, google, hailuo, jimeng,
+kling, sora, sunoapi, vertex-ai, vidu, and xai from the rc.52 release on). Keep them off: native
+channels run their legacy adaptor unless bound to an uploaded plugin, and the factory hailuo
+plugin spells the MiniMax models in a way that conflicts with `tokenmart-minimax-h3`.
+`TaskPluginEnabled=false` remains the operator's escape hatch: with it off, every task channel
+must run its legacy adaptor and legacy routes, never the plugin protocol layer.
 
 The rc.40 sync (2026-09-24, commit `c9cc381d3`) broke video delivery in three independent ways,
 all of them "new plugin system assumed to be active". After any upstream sync, verify each of
@@ -495,4 +498,30 @@ these before deploying:
 
 Also note `GetTaskAdaptor` returns `nil` for a migrated platform whose plugin is expected to be
 running but fails to load. That strict behavior is intentional and must not be relaxed.
+
+#### Uploaded plugins on ordinary channels
+
+The uploaded plugins in `deploy/task-plugins/` replace built-in adaptors on ordinary channels:
+`kling-official-*` (Kling, bound), `wan-official-video` (Ali, bound), `omni-flash-video`
+(OpenAI type, claims the omni_flash models through `/v1/videos`), and the `tokenmart-*` plugins
+(ServiceInference type 60, bound through the channel setting `task_plugin_key`). Their tasks
+store the plugin key as the platform. After a sync, verify:
+
+1. **Polling** — `UpdateTaskPluginTasks` polls a task on its own channel when
+   `constant.PluginServesNativeChannel` allows the channel type, model and plugin. A plugin task
+   whose channel fails that check is skipped forever.
+   Guards: `TestOmniFlashPluginKeepsTheVideoContract`, `TestTokenMart*`.
+2. **Bound request path** — for a bound official plugin, `RelayTaskSubmit` runs the channel's
+   legacy adaptor to validate the request and build the vendor body (`ctx.officialRequest`). For
+   the `tokenmart-*` plugins it also classifies rejected submissions with that adaptor, the
+   create response comes from `serviceinference.SubmitResponseFromData`, and queries use the
+   legacy `ConvertToOpenAIVideo` over the stored poll response (`PluginKeepsPollResponse`).
+   Guards: `TestTokenMartSeedancePluginMatchesTheBuiltInAdaptor` and siblings compare the
+   plugin and the legacy adaptor field by field.
+3. **Prices** — `deploy/task-plugins/tokenmart-prices.json` holds the plugin prices (by plugin
+   model, saved through the plugin pricing editor) and the model expressions the plugins need.
+4. **Bindings survive edits** — the channel editor only sends `task_plugin_key` for type-62
+   channels; `keepOfficialVideoPluginBinding` keeps a native channel's binding when an edit does
+   not name it. Unbind with an explicit empty `task_plugin_key`. Guard:
+   `TestUpdateChannelKeepsAnOfficialVideoPluginBinding`.
 
