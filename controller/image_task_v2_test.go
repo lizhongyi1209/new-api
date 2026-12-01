@@ -230,6 +230,10 @@ func TestImageModelCapabilities(t *testing.T) {
 	assert.Equal(t, "gemini", gemini.Family)
 	assert.Equal(t, 1, gemini.MaxImages)
 	assert.Contains(t, gemini.AspectRatios, "21:9")
+	assert.NotContains(t, gemini.AspectRatios, "1:8")
+	flash, ok := imageModelCapability("gemini-3.1-flash-image")
+	require.True(t, ok)
+	assert.Contains(t, flash.AspectRatios, "1:8", "3.1 Flash also takes the long ratios")
 
 	gpt, ok := imageModelCapability("gpt-image-2.6-flare-sd")
 	require.True(t, ok)

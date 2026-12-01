@@ -582,6 +582,9 @@ func imageModelCapability(name string) (dto.ImageModelV2, bool) {
 		capability.MaxImages = 1
 		capability.Resolutions = []string{"1K", "2K", "4K"}
 		capability.AspectRatios = geminiImageAspectRatios
+		if strings.Contains(lower, "3.1-flash") {
+			capability.AspectRatios = append(append([]string(nil), geminiImageAspectRatios...), "1:4", "1:8", "4:1", "8:1")
+		}
 		capability.ProviderOptionKey = imageFamilyGemini
 		capability.ProviderOptions = imageTaskV2Fields["provider_options.gemini"]
 	case imageFamilyOpenAI:
