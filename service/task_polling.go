@@ -24,6 +24,7 @@ import (
 	"github.com/QuantumNous/new-api/pkg/videoexpr"
 	"github.com/QuantumNous/new-api/relay/channel/task/taskcommon"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	kitdto "github.com/QuantumNous/new-api/relaykit/dto"
 
 	"github.com/bytedance/gopkg/util/gopool"
 	"github.com/samber/lo"
@@ -735,7 +736,7 @@ func ApplyVideoOutputStrategy(ctx context.Context, ch *model.Channel, task *mode
 		return nil
 	}
 
-	strategy := ch.GetOtherSettings().ImageOutputStrategy
+	strategy := kitdto.EffectiveImageOutputStrategy(task.PrivateData.OutputStorage, ch.GetOtherSettings().ImageOutputStrategy)
 	if strategy == "" || strategy == taskdto.ImageOutputStrategyPassthrough {
 		return nil
 	}

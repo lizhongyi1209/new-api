@@ -10,6 +10,7 @@ import (
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
+	kitdto "github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
@@ -37,6 +38,8 @@ type tokenRequest struct {
 	AutoGroups tokenAutoGroupsInput `json:"auto_groups"`
 	// 指针区分“未传”和显式 false：新建时未传即开启，更新时未传则保留原值。
 	AllowUserQuotaQuery *bool `json:"allow_user_quota_query"`
+	// 指针区分“未传”：新建时未传即全球加速，更新时未传则保留原值。
+	OutputStorage *string `json:"output_storage"`
 }
 
 type tokenResponse struct {
@@ -308,6 +311,10 @@ func AddToken(c *gin.Context) {
 		common.ApiErrorT(c, "Token name is too long")
 		return
 	}
+	if request.OutputStorage != nil && !kitdto.IsValidTokenOutputStorage(*request.OutputStorage) {
+		common.ApiErrorT(c, "Invalid result storage option")
+		return
+	}
 	params := tokenAuditParams(c)
 	params["name"] = token.Name
 	// 非无限额度时，检查额度值是否超出有效范围
@@ -364,6 +371,11 @@ func AddToken(c *gin.Context) {
 		AutoGroups:         token.AutoGroups,
 	}
 	cleanToken.AllowUserQuotaQuery = request.AllowUserQuotaQuery == nil || *request.AllowUserQuotaQuery
+	// 新建令牌默认全球加速（R2）；已有令牌保持空值，即跟随渠道。
+	cleanToken.OutputStorage = kitdto.ImageOutputStrategyR2
+	if request.OutputStorage != nil {
+		cleanToken.OutputStorage = *request.OutputStorage
+	}
 	err = cleanToken.Insert()
 	if err != nil {
 		common.ApiError(c, err)
@@ -417,6 +429,10 @@ func UpdateToken(c *gin.Context) {
 		common.ApiErrorT(c, "Token name is too long")
 		return
 	}
+	if request.OutputStorage != nil && !kitdto.IsValidTokenOutputStorage(*request.OutputStorage) {
+		common.ApiErrorT(c, "Invalid result storage option")
+		return
+	}
 	if !token.UnlimitedQuota {
 		if token.RemainQuota < 0 {
 			common.ApiErrorT(c, "Quota value cannot be negative")
@@ -456,6 +472,9 @@ func UpdateToken(c *gin.Context) {
 		cleanToken.ModelLimitsEnabled = token.ModelLimitsEnabled
 		cleanToken.ModelLimits = token.ModelLimits
 		cleanToken.AllowIps = token.AllowIps
+		if request.OutputStorage != nil {
+			cleanToken.OutputStorage = *request.OutputStorage
+		}
 		if request.AllowUserQuotaQuery != nil {
 			cleanToken.AllowUserQuotaQuery = *request.AllowUserQuotaQuery
 		}
@@ -496,6 +515,7 @@ func UpdateToken(c *gin.Context) {
 			{"group", previous.Group != cleanToken.Group},
 			{"cross_group_retry", previous.CrossGroupRetry != cleanToken.CrossGroupRetry},
 			{"auto_groups", previous.AutoGroups != cleanToken.AutoGroups},
+			{"output_storage", previous.OutputStorage != cleanToken.OutputStorage},
 		} {
 			if field.changed {
 				changedFields = append(changedFields, field.name)

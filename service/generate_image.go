@@ -1258,6 +1258,9 @@ func buildGenerateImageRelayInfo(c *gin.Context, task *model.Task, relayMode int
 			ChannelOtherSettings: channel.GetOtherSettings(),
 		},
 	}
+	// 提交时冻结的令牌「结果存储」选择优先于渠道输出策略。
+	relayInfo.ChannelOtherSettings.ImageOutputStrategy = kitdto.EffectiveImageOutputStrategy(
+		task.PrivateData.OutputStorage, relayInfo.ChannelOtherSettings.ImageOutputStrategy)
 	// 异步 goroutine 没有真实 HTTP 请求,必须显式设置 RequestURLPath 供适配器拼 URL
 	relayInfo.RequestURLPath = asyncImageRequestURLPath(relayMode, upstreamModelName)
 	if CalculatePriceFunc != nil {

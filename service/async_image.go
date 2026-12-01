@@ -1397,6 +1397,9 @@ func ProcessAsyncGeminiTask(ctx context.Context, task *model.Task, requestData .
 			ChannelOtherSettings: channel.GetOtherSettings(),
 		},
 	}
+	// 提交时冻结的令牌「结果存储」选择优先于渠道输出策略。
+	relayInfo.ChannelOtherSettings.ImageOutputStrategy = kitdto.EffectiveImageOutputStrategy(
+		task.PrivateData.OutputStorage, relayInfo.ChannelOtherSettings.ImageOutputStrategy)
 
 	if GetGeminiAdaptorFunc == nil {
 		task.Status = model.TaskStatusFailure

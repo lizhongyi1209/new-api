@@ -171,6 +171,9 @@ const (
 	ImageOutputStrategyLocalTempCF  = "local_temp_cf"
 	ImageOutputStrategyLocalTempESA = "local_temp_esa"
 	ImageOutputStrategyPassthrough  = "passthrough"
+	// TokenOutputStorageChannel is a token's explicit "follow the channel"
+	// choice; an empty value on older tokens means the same.
+	TokenOutputStorageChannel = "channel"
 )
 
 func IsImageOutputTemporaryStrategy(strategy string) bool {
@@ -775,4 +778,26 @@ func validateAdvancedCustomRouteAuth(index int, auth *AdvancedCustomRouteAuth) e
 	default:
 		return fmt.Errorf("advanced_custom.advanced_routes[%d].auth.type is invalid: %s", index, auth.Type)
 	}
+}
+
+// IsValidTokenOutputStorage reports whether value is a token's result-storage
+// choice: follow the channel, global acceleration (R2), domestic acceleration
+// (OSS), or passthrough.
+func IsValidTokenOutputStorage(value string) bool {
+	switch value {
+	case "", TokenOutputStorageChannel, ImageOutputStrategyR2, ImageOutputStrategyOSS, ImageOutputStrategyPassthrough:
+		return true
+	}
+	return false
+}
+
+// EffectiveImageOutputStrategy returns the output strategy for generated
+// images and videos: the token's choice when it makes one, otherwise the
+// channel's.
+func EffectiveImageOutputStrategy(tokenChoice, channelStrategy string) string {
+	switch tokenChoice {
+	case ImageOutputStrategyR2, ImageOutputStrategyOSS, ImageOutputStrategyPassthrough:
+		return tokenChoice
+	}
+	return channelStrategy
 }

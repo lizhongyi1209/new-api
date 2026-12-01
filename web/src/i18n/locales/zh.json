@@ -8009,6 +8009,13 @@
     "Usage based": "按用量",
     "Pricing group": "价格分组",
     "No models": "暂无模型",
-    "Unable to load pricing": "价格表读取失败"
+    "Unable to load pricing": "价格表读取失败",
+    "Result storage": "结果存储",
+    "Follow channel": "跟随渠道",
+    "Global acceleration": "全球加速",
+    "Domestic acceleration": "国内加速",
+    "Keep upstream result": "原样输出",
+    "Where generated images and videos are delivered from. Overrides the channel setting unless set to Follow channel.": "生成的图片和视频从哪里返回。除「跟随渠道」外，此设置优先于渠道配置。",
+    "Invalid result storage option": "结果存储选项无效"
   }
 }

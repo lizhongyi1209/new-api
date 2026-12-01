@@ -16,13 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import type { TFunction } from 'i18next'
-import { z } from 'zod'
+import type { TFunction } from "i18next";
+import { z } from "zod";
 
-import { parseQuotaFromDollars, quotaUnitsToDollars } from '@/lib/format'
+import { parseQuotaFromDollars, quotaUnitsToDollars } from "@/lib/format";
 
-import { DEFAULT_GROUP } from '../constants'
-import type { ApiKey, ApiKeyFormData } from '../types'
+import { DEFAULT_GROUP } from "../constants";
+import type { ApiKey, ApiKeyFormData, ApiKeyOutputStorage } from "../types";
 
 // ============================================================================
 // Form Schema
@@ -30,11 +30,11 @@ import type { ApiKey, ApiKeyFormData } from '../types'
 
 export function getApiKeyFormSchema(t: TFunction, maxAutoGroups = 5) {
   const autoGroupLimit =
-    Number.isInteger(maxAutoGroups) && maxAutoGroups > 0 ? maxAutoGroups : 5
+    Number.isInteger(maxAutoGroups) && maxAutoGroups > 0 ? maxAutoGroups : 5;
 
   return z
     .object({
-      name: z.string().min(1, t('Please enter a name')),
+      name: z.string().min(1, t("Please enter a name")),
       remain_quota_dollars: z.number().optional(),
       expired_time: z.date().nullable(),
       unlimited_quota: z.boolean(),
@@ -42,47 +42,48 @@ export function getApiKeyFormSchema(t: TFunction, maxAutoGroups = 5) {
       allow_ips: z.string().optional(),
       allow_user_quota_query: z.boolean(),
       group: z.string().optional(),
-      auto_groups_mode: z.enum(['inherit', 'custom']),
+      auto_groups_mode: z.enum(["inherit", "custom"]),
       auto_groups: z.array(z.string()),
       cross_group_retry: z.boolean().optional(),
+      output_storage: z.enum(["channel", "r2", "oss", "passthrough"]),
       tokenCount: z.number().min(1).optional(),
     })
     .superRefine((data, ctx) => {
-      if (data.group === 'auto') {
+      if (data.group === "auto") {
         if (
-          data.auto_groups_mode === 'custom' &&
+          data.auto_groups_mode === "custom" &&
           data.auto_groups.length === 0
         ) {
           ctx.addIssue({
-            code: 'custom',
-            path: ['auto_groups'],
+            code: "custom",
+            path: ["auto_groups"],
             message: t(
-              'Select at least one Auto group or restore global Auto.'
+              "Select at least one Auto group or restore global Auto.",
             ),
-          })
+          });
         }
 
         if (data.auto_groups.length > autoGroupLimit) {
           ctx.addIssue({
-            code: 'custom',
-            path: ['auto_groups'],
-            message: t('Select at most {{max}} Auto groups', {
+            code: "custom",
+            path: ["auto_groups"],
+            message: t("Select at most {{max}} Auto groups", {
               max: autoGroupLimit,
             }),
-          })
+          });
         }
 
         if (new Set(data.auto_groups).size !== data.auto_groups.length) {
           ctx.addIssue({
-            code: 'custom',
-            path: ['auto_groups'],
-            message: t('Auto groups must not contain duplicates'),
-          })
+            code: "custom",
+            path: ["auto_groups"],
+            message: t("Auto groups must not contain duplicates"),
+          });
         }
       }
 
       if (data.unlimited_quota) {
-        return
+        return;
       }
 
       if (
@@ -90,45 +91,47 @@ export function getApiKeyFormSchema(t: TFunction, maxAutoGroups = 5) {
         data.remain_quota_dollars < 0
       ) {
         ctx.addIssue({
-          code: 'custom',
-          path: ['remain_quota_dollars'],
-          message: t('Quota must be zero or greater'),
-        })
+          code: "custom",
+          path: ["remain_quota_dollars"],
+          message: t("Quota must be zero or greater"),
+        });
       }
-    })
+    });
 }
 
-export type ApiKeyFormValues = z.infer<ReturnType<typeof getApiKeyFormSchema>>
+export type ApiKeyFormValues = z.infer<ReturnType<typeof getApiKeyFormSchema>>;
 
 // ============================================================================
 // Form Defaults
 // ============================================================================
 
 export const API_KEY_FORM_DEFAULT_VALUES: ApiKeyFormValues = {
-  name: '',
+  name: "",
   remain_quota_dollars: 10,
   expired_time: null,
   unlimited_quota: true,
   model_limits: [],
-  allow_ips: '',
+  allow_ips: "",
   allow_user_quota_query: true,
   group: DEFAULT_GROUP,
-  auto_groups_mode: 'inherit',
+  auto_groups_mode: "inherit",
   auto_groups: [],
   cross_group_retry: true,
+  // New keys deliver results through global acceleration (R2).
+  output_storage: "r2",
   tokenCount: 1,
-}
+};
 
 export function getApiKeyFormDefaultValues(
-  defaultUseAutoGroup: boolean
+  defaultUseAutoGroup: boolean,
 ): ApiKeyFormValues {
   return {
     ...API_KEY_FORM_DEFAULT_VALUES,
-    group: defaultUseAutoGroup ? 'auto' : DEFAULT_GROUP,
-    auto_groups_mode: 'inherit',
+    group: defaultUseAutoGroup ? "auto" : DEFAULT_GROUP,
+    auto_groups_mode: "inherit",
     auto_groups: [],
     cross_group_retry: defaultUseAutoGroup,
-  }
+  };
 }
 
 // ============================================================================
@@ -139,7 +142,7 @@ export function getApiKeyFormDefaultValues(
  * Transform form data to API payload
  */
 export function transformFormDataToPayload(
-  data: ApiKeyFormValues
+  data: ApiKeyFormValues,
 ): ApiKeyFormData {
   return {
     name: data.name,
@@ -151,16 +154,17 @@ export function transformFormDataToPayload(
       : -1,
     unlimited_quota: data.unlimited_quota,
     model_limits_enabled: data.model_limits.length > 0,
-    model_limits: data.model_limits.join(','),
-    allow_ips: data.allow_ips || '',
+    model_limits: data.model_limits.join(","),
+    allow_ips: data.allow_ips || "",
     allow_user_quota_query: data.allow_user_quota_query,
-    group: data.group || '',
+    group: data.group || "",
     auto_groups:
-      data.group === 'auto' && data.auto_groups_mode === 'custom'
+      data.group === "auto" && data.auto_groups_mode === "custom"
         ? data.auto_groups
         : [],
-    cross_group_retry: data.group === 'auto' ? !!data.cross_group_retry : false,
-  }
+    cross_group_retry: data.group === "auto" ? !!data.cross_group_retry : false,
+    output_storage: data.output_storage,
+  };
 }
 
 /**
@@ -169,14 +173,14 @@ export function transformFormDataToPayload(
 export function transformApiKeyToFormDefaults(
   apiKey: ApiKey,
   availableAutoGroups: string[] = [],
-  maxAutoGroups = 5
+  maxAutoGroups = 5,
 ): ApiKeyFormValues {
-  const availableSet = new Set(availableAutoGroups)
-  const storedAutoGroups = apiKey.auto_groups ?? []
+  const availableSet = new Set(availableAutoGroups);
+  const storedAutoGroups = apiKey.auto_groups ?? [];
   const autoGroups = storedAutoGroups
     .filter((group) => availableSet.has(group))
-    .slice(0, Math.max(0, maxAutoGroups))
-  const autoGroupsMode = storedAutoGroups.length > 0 ? 'custom' : 'inherit'
+    .slice(0, Math.max(0, maxAutoGroups));
+  const autoGroupsMode = storedAutoGroups.length > 0 ? "custom" : "inherit";
 
   return {
     name: apiKey.name,
@@ -187,14 +191,29 @@ export function transformApiKeyToFormDefaults(
       apiKey.expired_time > 0 ? new Date(apiKey.expired_time * 1000) : null,
     unlimited_quota: apiKey.unlimited_quota,
     model_limits: apiKey.model_limits
-      ? apiKey.model_limits.split(',').filter(Boolean)
+      ? apiKey.model_limits.split(",").filter(Boolean)
       : [],
-    allow_ips: apiKey.allow_ips || '',
+    allow_ips: apiKey.allow_ips || "",
     allow_user_quota_query: !!apiKey.allow_user_quota_query,
     group: apiKey.group || DEFAULT_GROUP,
     auto_groups_mode: autoGroupsMode,
     auto_groups: autoGroups,
     cross_group_retry: !!apiKey.cross_group_retry,
+    output_storage: toOutputStorage(apiKey.output_storage),
     tokenCount: 1,
+  };
+}
+
+// Older keys store an empty value, which follows the channel like 'channel'.
+function toOutputStorage(
+  value: string | null | undefined,
+): ApiKeyOutputStorage {
+  switch (value) {
+    case "r2":
+    case "oss":
+    case "passthrough":
+      return value;
+    default:
+      return "channel";
   }
 }

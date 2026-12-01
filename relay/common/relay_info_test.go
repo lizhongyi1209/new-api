@@ -408,3 +408,32 @@ func TestTaskSubmitReqUnmarshalAcceptsNumericSeconds(t *testing.T) {
 		t.Fatalf("expected seconds to normalize to string 8, got %q", req.Seconds)
 	}
 }
+
+func TestInitChannelMetaLetsTheTokenChooseResultStorage(t *testing.T) {
+	tests := []struct {
+		name            string
+		tokenChoice     string
+		channelStrategy string
+		expected        string
+	}{
+		{name: "older token follows the channel", tokenChoice: "", channelStrategy: "oss", expected: "oss"},
+		{name: "explicit follow the channel", tokenChoice: "channel", channelStrategy: "local_temp_cf", expected: "local_temp_cf"},
+		{name: "global acceleration overrides passthrough", tokenChoice: "r2", channelStrategy: "passthrough", expected: "r2"},
+		{name: "domestic acceleration overrides R2", tokenChoice: "oss", channelStrategy: "r2", expected: "oss"},
+		{name: "passthrough overrides storage", tokenChoice: "passthrough", channelStrategy: "r2", expected: "passthrough"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			gin.SetMode(gin.TestMode)
+			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+			ctx.Request = httptest.NewRequest("POST", "/v1/images/generations", nil)
+			common.SetContextKey(ctx, constant.ContextKeyChannelOtherSetting, dto.ChannelOtherSettings{ImageOutputStrategy: test.channelStrategy})
+			common.SetContextKey(ctx, constant.ContextKeyTokenOutputStorage, test.tokenChoice)
+			info, err := GenRelayInfo(ctx, types.RelayFormatOpenAIImage, &dto.ImageRequest{Model: "gpt-image-2"}, nil)
+			require.NoError(t, err)
+
+			info.InitChannelMeta(ctx)
+			assert.Equal(t, test.expected, info.ChannelOtherSettings.ImageOutputStrategy)
+		})
+	}
+}

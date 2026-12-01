@@ -357,6 +357,12 @@ Aliases: 图片输出策略, 媒体输出策略, 视频输出策略, image outpu
 - The strategy applies to OpenAI-compatible image JSON/stream responses, Gemini inline-image responses, and the unified asynchronous `POST /async/v1/generateImage` result path.
 - Plugin task artifact links use the separate `TaskPublicAddress` option (`setting/system_setting/system_setting_old.go`, `model/option.go`, `controller/option.go`, `service/task_artifact_access.go`, and the site settings form). It falls back to `ServerAddress` and does not override `settings.image_output_strategy`. The task artifact serving route is still under development.
 
+### Token result storage
+
+- Each API key has a result-storage choice in `model.Token.OutputStorage` (`model/token.go`, cached in `model/token_cache.go`): empty or `channel` follows the channel, `r2` (global acceleration), `oss` (domestic acceleration), `passthrough`. New keys default to `r2` in `controller/token.go`; existing keys keep the empty value. Editor: `web/src/features/keys/components/api-keys-mutate-drawer.tsx`, form mapping `web/src/features/keys/lib/api-key-form.ts`.
+- The choice overrides the channel strategy (`relaykit/dto.EffectiveImageOutputStrategy`): synchronous relays in `relay/common/relay_info.go` (`InitChannelMeta`, from `ContextKeyTokenOutputStorage` set in `middleware/auth.go`); tasks freeze it at submission in `task.PrivateData.OutputStorage` (`controller/relay.go`, `controller/generate_image.go`, `controller/async_image.go`) and apply it in `buildGenerateImageRelayInfo`, `ProcessAsyncGeminiTask` and `ApplyVideoOutputStrategy`. An explicit `response_format: b64_json` on `/v1/images/*` keeps base64 against a token storage choice (`relay/image_handler.go`).
+- Regression coverage: `controller/token_output_storage_test.go`, `relay/common/relay_info_test.go`, `service/token_output_storage_test.go`, `web/src/features/keys/lib/__tests__/auto-group-form.test.ts`.
+
 ### Entry points
 
 | Concern | Source entry |

@@ -7818,6 +7818,13 @@
     "Zhipu V4": "智譜 V4",
     "Zoom": "縮放",
     "Plugin routes": "外掛路由",
-    "{{on}} of {{total}} on": "已開啟 {{on}}/{{total}}"
+    "{{on}} of {{total}} on": "已開啟 {{on}}/{{total}}",
+    "Result storage": "結果儲存",
+    "Follow channel": "跟隨渠道",
+    "Global acceleration": "全球加速",
+    "Domestic acceleration": "國內加速",
+    "Keep upstream result": "原樣輸出",
+    "Where generated images and videos are delivered from. Overrides the channel setting unless set to Follow channel.": "生成的圖片和影片從哪裡返回。除「跟隨渠道」外，此設定優先於渠道設定。",
+    "Invalid result storage option": "結果儲存選項無效"
   }
 }

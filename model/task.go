@@ -145,6 +145,7 @@ type TaskPrivateData struct {
 	ErrorDetail                  *TaskErrorDetail          `json:"error_detail,omitempty"`                    // 任务失败时的结构化错误信息
 	GenerateImageTiming          *GenerateImageTimingAudit `json:"generate_image_timing,omitempty"`           // 统一异步生图的分段耗时与流量审计
 	ImageReplay                  *ImageTaskReplay          `json:"image_replay,omitempty"`                    // 异步生图重跑所需的请求与执行记录
+	OutputStorage                string                    `json:"output_storage,omitempty"`                  // 提交时令牌的「结果存储」选择，完成时优先于渠道输出策略
 	// 计费上下文：用于异步退款/差额结算（轮询阶段读取）
 	BillingSource  string              `json:"billing_source,omitempty"`  // "wallet" 或 "subscription"
 	SubscriptionId int                 `json:"subscription_id,omitempty"` // 订阅 ID，用于订阅退款

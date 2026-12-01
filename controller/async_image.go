@@ -129,6 +129,7 @@ func AsyncGeminiSubmit(c *gin.Context) {
 	service.SetGenerateContentRequestOmittedData(task, "submitted")
 	// 请求体不超过上限时保存一份供重启后重跑；过大的请求中断后直接失败退款。
 	task.PrivateData.ImageReplay = &model.ImageTaskReplay{Request: service.ImageTaskReplayBody(req)}
+	task.PrivateData.OutputStorage = common.GetContextKeyString(c, constant.ContextKeyTokenOutputStorage)
 
 	// Store billing context for later refund/settlement
 	// tiered_expr 模型即使预扣为 0（信任用户）也必须存 BillingContext，否则完成时无法结算

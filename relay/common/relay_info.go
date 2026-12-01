@@ -351,6 +351,11 @@ func (info *RelayInfo) InitChannelMeta(c *gin.Context) {
 	if ok {
 		channelMeta.ChannelOtherSettings = channelOtherSettings
 	}
+	// The token's result-storage choice takes precedence over the channel's.
+	channelMeta.ChannelOtherSettings.ImageOutputStrategy = dto.EffectiveImageOutputStrategy(
+		common.GetContextKeyString(c, constant.ContextKeyTokenOutputStorage),
+		channelMeta.ChannelOtherSettings.ImageOutputStrategy,
+	)
 
 	if (channelType == constant.ChannelTypeAdvancedCustom || providerPlugin) &&
 		!channelMeta.ChannelSetting.PassThroughBodyEnabled &&

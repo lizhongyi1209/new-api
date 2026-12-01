@@ -34,6 +34,9 @@ type Token struct {
 	AllowUserQuotaQuery bool   `json:"allow_user_quota_query"`
 	CacheExpiresAt      int64  `json:"-" gorm:"-"`
 	CacheMAC            string `json:"-" gorm:"-"`
+
+	// 「结果存储」：空或 channel 跟随渠道，r2 全球加速，oss 国内加速，passthrough 原样输出；优先于渠道输出策略
+	OutputStorage string `json:"output_storage" gorm:"type:varchar(16);default:''"`
 }
 
 func (token *Token) GetAutoGroups() ([]string, error) {
@@ -318,7 +321,7 @@ func (token *Token) Update() (err error) {
 	}
 	return DB.Model(token).Select("name", "status", "expired_time", "remain_quota", "unlimited_quota",
 		"model_limits_enabled", "model_limits", "allow_ips", "group", "cross_group_retry", "auto_groups",
-		"allow_user_quota_query").Updates(token).Error
+		"allow_user_quota_query", "output_storage").Updates(token).Error
 }
 
 func (token *Token) SelectUpdate() (err error) {

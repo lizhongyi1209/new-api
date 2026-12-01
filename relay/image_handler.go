@@ -40,6 +40,16 @@ func ImageHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *type
 		return types.NewErrorWithStatusCode(fmt.Errorf("invalid request type, expected dto.ImageRequest, got %T", info.Request), types.ErrorCodeInvalidRequest, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
 	}
 
+	// A client that asks for base64 explicitly keeps it whatever storage the
+	// token chose; only the channel's own strategy still applies.
+	if strings.EqualFold(strings.TrimSpace(imageReq.ResponseFormat), "b64_json") {
+		tokenChoice := common.GetContextKeyString(c, constant.ContextKeyTokenOutputStorage)
+		if tokenChoice == dto.ImageOutputStrategyR2 || tokenChoice == dto.ImageOutputStrategyOSS {
+			channelSettings, _ := common.GetContextKeyType[dto.ChannelOtherSettings](c, constant.ContextKeyChannelOtherSetting)
+			info.ChannelOtherSettings.ImageOutputStrategy = channelSettings.ImageOutputStrategy
+		}
+	}
+
 	request, err := common.DeepCopy(imageReq)
 	if err != nil {
 		return types.NewError(fmt.Errorf("failed to copy request to ImageRequest: %w", err), types.ErrorCodeInvalidRequest, types.ErrOptionWithSkipRetry())

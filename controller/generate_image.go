@@ -155,6 +155,7 @@ func GenerateImageSubmit(c *gin.Context) {
 		replayRequest, movedReq = service.BuildGenerateImageReplayRequest(c.Request.Context(), &req)
 		task.PrivateData.ImageReplay = &model.ImageTaskReplay{Request: replayRequest, Group: selectedGroup}
 	}
+	task.PrivateData.OutputStorage = common.GetContextKeyString(c, constant.ContextKeyTokenOutputStorage)
 
 	// 按 provider 决定任务数据形态：
 	// - Gemini 原生：generateContent body 只在 goroutine 内存中使用，任务里只存省略占位

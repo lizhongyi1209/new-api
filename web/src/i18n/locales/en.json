@@ -8009,6 +8009,13 @@
     "Usage based": "Usage based",
     "Pricing group": "Pricing group",
     "No models": "No models",
-    "Unable to load pricing": "Unable to load pricing"
+    "Unable to load pricing": "Unable to load pricing",
+    "Result storage": "Result storage",
+    "Follow channel": "Follow channel",
+    "Global acceleration": "Global acceleration",
+    "Domestic acceleration": "Domestic acceleration",
+    "Keep upstream result": "Keep upstream result",
+    "Where generated images and videos are delivered from. Overrides the channel setting unless set to Follow channel.": "Where generated images and videos are delivered from. Overrides the channel setting unless set to Follow channel.",
+    "Invalid result storage option": "Invalid result storage option"
   }
 }
