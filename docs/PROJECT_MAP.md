@@ -398,7 +398,7 @@ Aliases: fileData 输入, Gemini fileData, 生图输入优化, Base64 转临时 
 ### Behavior contract
 
 - `/async/v1/generateImage` accepts legacy string items plus explicit `inlineData` and `fileData` objects in `images`.
-- `/async/v1/generateImage` and `/async/v1/images/generations` share `service.ResolveImageRoute`: after trimming and lowercasing, model names starting with `gemini` or `nano-banana` use native Gemini JSON on Gemini/Vertex channels. Other channel types retain the OpenAI image path. Submission entries: `controller/generate_image.go`, `controller/async_image.go`; regression coverage: `service/generate_image_test.go`.
+- `/async/v1/generateImage` uses `service.ResolveImageRoute`: after trimming and lowercasing, model names starting with `gemini` or `nano-banana` use native Gemini JSON on Gemini/Vertex channels. Other channel types retain the OpenAI image path. Submission entries: `controller/generate_image.go`, `controller/async_image.go`; regression coverage: `service/generate_image_test.go`.
 - Models whose names start with `gpt-image` accept optional `background` values `auto` and `transparent`; Banana/Gemini image models reject the parameter. Transparent output requires `png` or `webp`, and the option is forwarded through both OpenAI image generations and edits requests.
 - `/async/v1/generateImage`, `/v1/images/generations`, and `/v1/images/edits` accept the optional `moderation` values `auto` and `low` only for model names starting with `gpt-image`; the field is forwarded through OpenAI image generation JSON and edit multipart requests.
 - `/async/v1/generateImage` accepts `quality=xhigh|max` for GPT Image 2.5 Sunburst and Flare model names, including their `-sp` and `-sd` aliases; earlier models reject those values.
@@ -428,6 +428,17 @@ Aliases: fileData 输入, Gemini fileData, 生图输入优化, Base64 转临时 
 - `service/generate_image_file_data_test.go`
 - `controller/generate_image_test.go`
 - `dto/channel_settings_test.go`
+
+## Asynchronous image task recovery and retries
+
+Aliases: 异步生图重启续跑, 任务中断重跑, 换渠道重试, image task recovery, `image_replay`, `/async/v1/generateImage`, `/async/v1beta/models`.
+
+- Each `generate_image` (except Midjourney) and `async_image` task keeps a replay copy of its request in `task.PrivateData.ImageReplay` (`model/task.go`): inline references move to R2 `tmp/input/` at submission (`service.BuildGenerateImageReplayRequest`, called from `controller/generate_image.go`; the Gemini-native body is kept as-is up to 4 MiB in `controller/async_image.go`). The copy is cleared when the task becomes terminal.
+- A run is claimed with a status CAS (`beginImageTaskRun` in `service/generate_image_recovery.go`), recording the runner node and process start time. `StartImageTaskRecovery` (master only, every 30 seconds, `main.go`) dispatches queued tasks nobody started and requeues `IN_PROGRESS` tasks whose runner is gone according to the system instance registry; a task runs at most twice, then fails with a full refund. The 30-minute timeout sweep stays as the outer bound.
+- Retries follow the admin retry settings (`common.RetryTimes`, automatic retry status codes) and switch channels within the group selected at submission (`nextGenerateImageChannel`, `doGenerateImageRequestWithStatusRetry` in `service/generate_image.go`); the Gemini-native entry retries on its own channel.
+- A 200 response without an image counts as zero delivered images and is refunded in full (`imageUpstreamUsageDetail`).
+- `POST /async/v1/images/generations` was removed on 2026-12-01 (no calls since 2026-09-11); `GET /async/v1/tasks/:id` still serves its `unified_image` history.
+- Regression coverage: `service/generate_image_recovery_test.go`.
 
 ## Seedream unified asynchronous image generation
 

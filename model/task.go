@@ -117,6 +117,19 @@ func (m Properties) Value() (driver.Value, error) {
 	return string(b), nil
 }
 
+// ImageTaskReplay keeps what an asynchronous image task needs to run again
+// after the process executing it stopped. Request is the client request with
+// inline images moved to object storage where possible; it is cleared once the
+// task reaches a terminal state. Runs counts executions, and the runner fields
+// name the process that claimed the latest one.
+type ImageTaskReplay struct {
+	Request         json.RawMessage `json:"request,omitempty"`
+	Group           string          `json:"group,omitempty"` // 提交时实际选中的分组（auto 令牌解析后的分组），换渠道重试在此分组内挑选
+	Runs            int             `json:"runs,omitempty"`
+	RunnerNode      string          `json:"runner_node,omitempty"`
+	RunnerStartedAt int64           `json:"runner_started_at,omitempty"`
+}
+
 type TaskPrivateData struct {
 	Key                          string                    `json:"key,omitempty"`
 	UpstreamTaskID               string                    `json:"upstream_task_id,omitempty"`                // 上游真实 task ID
@@ -131,6 +144,7 @@ type TaskPrivateData struct {
 	ImageGalleryReferencesStored bool                      `json:"image_gallery_references_stored,omitempty"` // Distinguishes text-only tasks from legacy tasks
 	ErrorDetail                  *TaskErrorDetail          `json:"error_detail,omitempty"`                    // 任务失败时的结构化错误信息
 	GenerateImageTiming          *GenerateImageTimingAudit `json:"generate_image_timing,omitempty"`           // 统一异步生图的分段耗时与流量审计
+	ImageReplay                  *ImageTaskReplay          `json:"image_replay,omitempty"`                    // 异步生图重跑所需的请求与执行记录
 	// 计费上下文：用于异步退款/差额结算（轮询阶段读取）
 	BillingSource  string              `json:"billing_source,omitempty"`  // "wallet" 或 "subscription"
 	SubscriptionId int                 `json:"subscription_id,omitempty"` // 订阅 ID，用于订阅退款
@@ -1074,6 +1088,26 @@ func GetUnfinishedTasksByAction(action string, limit int) []*Task {
 	var tasks []*Task
 	err := DB.Where("action = ?", action).
 		Where("progress != ?", "100%").
+		Where("status NOT IN ?", []TaskStatus{TaskStatusFailure, TaskStatusSuccess}).
+		Order("id").
+		Limit(limit).
+		Find(&tasks).Error
+	if err != nil {
+		return nil
+	}
+	return tasks
+}
+
+// GetUnfinishedImageTasks returns unfinished asynchronous image tasks of the
+// given platforms, oldest first. Midjourney tasks resume through their own
+// upstream task id and are excluded.
+func GetUnfinishedImageTasks(platforms []constant.TaskPlatform, limit int) []*Task {
+	if limit <= 0 {
+		limit = 100
+	}
+	var tasks []*Task
+	err := DB.Where("platform IN ?", platforms).
+		Where("action <> ?", "vodMJGenerate").
 		Where("status NOT IN ?", []TaskStatus{TaskStatusFailure, TaskStatusSuccess}).
 		Order("id").
 		Limit(limit).

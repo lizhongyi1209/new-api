@@ -271,7 +271,6 @@ func SetRelayRouter(router *gin.Engine) {
 	asyncImageRouter.Use(middleware.TokenAuth())
 	asyncImageRouter.Use(middleware.Distribute())
 	{
-		asyncImageRouter.POST("/images/generations", controller.AsyncImageSubmit)
 		asyncImageRouter.POST("/generateImage", controller.GenerateImageSubmit)
 	}
 

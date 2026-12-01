@@ -799,6 +799,7 @@ func failGenerateImageTask(task *model.Task, reason string) {
 	task.FailReason = reason
 	task.Progress = "100%"
 	task.FinishTime = time.Now().Unix()
+	clearImageTaskReplayRequest(task)
 	if task.Action == "generateContent" {
 		SetGenerateContentRequestOmittedData(task, "failure")
 	}
@@ -820,13 +821,10 @@ func failGenerateImageTaskWithRelayError(task *model.Task, relayErr *types.NewAP
 	failGenerateImageTaskWithDetail(task, reason, buildGenerateImageTaskErrorDetail(relayErr, headers))
 }
 
-// imageUpstreamUsageDetail 记录"上游返回 200 却没给图"这一事实。调用点均在上游 200 校验之后，
-// 此时上游已受理请求并在其侧计费（方案A：以 HTTP 200 为已计费锚点，不依赖是否回显 token），
-// 因此始终标记 UpstreamBilled=true，使失败退款逻辑不再退还预扣。若响应仍带 token 用量则一并
-// 记录，仅用于核对。不保留响应体本身（可能含大量 base64 图片数据）。
+// imageUpstreamUsageDetail 记录"上游返回 200 却没给图"这一事实及上游回显的 token 用量，仅供核对。
+// 计费按实际交付的图片张数：没有交付图片即视为 0 张，失败退款逻辑照常全额退还预扣。
 func imageUpstreamUsageDetail(promptTokens, completionTokens int) *model.TaskErrorDetail {
 	return &model.TaskErrorDetail{
-		UpstreamBilled:           true,
 		UpstreamPromptTokens:     promptTokens,
 		UpstreamCompletionTokens: completionTokens,
 	}
@@ -1102,11 +1100,16 @@ func traceGenerateImageUpstreamRequest(
 	return response, err
 }
 
-// doGenerateImageRequestWithStatusRetry applies the global relay retry policy to
-// unified asynchronous image requests. Retries stay on the channel selected when
-// the task was created so task attribution and billing remain consistent.
-func doGenerateImageRequestWithStatusRetry(ctx context.Context, task *model.Task, request func() (any, error)) (*http.Response, *types.NewAPIError, error) {
+// doGenerateImageRequestWithStatusRetry applies the global relay retry policy
+// (retry count and retry status codes) to unified asynchronous image requests.
+// Before each retry it calls switchChannel, when given, which may move the
+// task to another channel serving the same model, as synchronous relay
+// retries do; billing stays on the snapshot frozen at submission.
+func doGenerateImageRequestWithStatusRetry(ctx context.Context, task *model.Task, request func() (any, error), switchChannel func(retry int)) (*http.Response, *types.NewAPIError, error) {
 	for retry := 0; ; retry++ {
+		if retry > 0 && switchChannel != nil {
+			switchChannel(retry)
+		}
 		task.PrivateData.UsedChannels = append(task.PrivateData.UsedChannels, strconv.Itoa(task.ChannelId))
 		resp, err := request()
 		if err != nil {
@@ -1164,6 +1167,14 @@ func newAsyncGinContext(task *model.Task) *gin.Context {
 
 // ProcessGenerateImageTask 是统一生图端点的异步处理入口，按 task.Action 分发到具体 provider。
 func ProcessGenerateImageTask(ctx context.Context, task *model.Task, requestData ...any) {
+	// Midjourney resumes through its upstream task id and keeps its own claim.
+	tracksRuns := task.Action != "vodMJGenerate"
+	if tracksRuns {
+		if !beginImageTaskRun(task) {
+			return
+		}
+		defer endImageTaskRun(task)
+	}
 	defer func() {
 		if r := recover(); r != nil {
 			logger.LogError(ctx, fmt.Sprintf("generate_image: panic recovered: %v", r))
@@ -1181,10 +1192,12 @@ func ProcessGenerateImageTask(ctx context.Context, task *model.Task, requestData
 	c := newAsyncGinContext(task)
 
 	taskStartUpdateStartedAt := time.Now()
-	task.Status = model.TaskStatusInProgress
-	task.StartTime = time.Now().Unix()
-	task.Progress = "50%"
-	_ = task.Update()
+	if !tracksRuns {
+		task.Status = model.TaskStatusInProgress
+		task.StartTime = time.Now().Unix()
+		task.Progress = "50%"
+		_ = task.Update()
+	}
 	logger.LogInfo(ctx, fmt.Sprintf(
 		"generate_image_timing: phase=task_start task=%s request_id=%s model=%s channel=%d task_start_update_ms=%.3f coarse_queue_ms=%d",
 		task.TaskID, task.PrivateData.RequestID, task.Properties.OriginModelName, task.ChannelId, time.Since(taskStartUpdateStartedAt).Seconds()*1000, (task.StartTime-task.SubmitTime)*1000,
@@ -1258,6 +1271,14 @@ func buildGenerateImageRelayInfo(c *gin.Context, task *model.Task, relayMode int
 // processGenerateImageGemini 处理 Gemini 原生 generateContent 路径。
 // 上游图片可由 inlineData(base64) 或 fileData(URL) 返回，再按渠道图片输出策略处理。
 func processGenerateImageGemini(ctx context.Context, c *gin.Context, task *model.Task, requestBody map[string]interface{}) {
+	if requestBody == nil && task.PrivateData.ImageReplay != nil && len(task.PrivateData.ImageReplay.Request) > 0 {
+		rebuilt, err := rebuildGenerateImageGeminiRequest(ctx, task)
+		if err != nil {
+			failGenerateImageTask(task, fmt.Sprintf("重建请求失败: %v", err))
+			return
+		}
+		requestBody = rebuilt
+	}
 	if requestBody == nil {
 		if err := task.GetData(&requestBody); err != nil {
 			failGenerateImageTask(task, fmt.Sprintf("解析请求数据失败: %v", err))
@@ -1268,16 +1289,7 @@ func processGenerateImageGemini(ctx context.Context, c *gin.Context, task *model
 		failGenerateImageTask(task, "任务请求数据已省略，无法重新处理")
 		return
 	}
-	delete(requestBody, "image_compression") // 丢弃已废弃的客户端参数，避免透传上游
-
-	// 规范化：首个 content 缺 role 时补 user
-	if contents, ok := requestBody["contents"].([]interface{}); ok && len(contents) > 0 {
-		if first, ok := contents[0].(map[string]interface{}); ok {
-			if _, has := first["role"]; !has {
-				first["role"] = "user"
-			}
-		}
-	}
+	normalizeGenerateImageGeminiRequest(requestBody)
 
 	relayInfo, err := buildGenerateImageRelayInfo(c, task, relayconstant.RelayModeGemini)
 	if err != nil {
@@ -1306,11 +1318,46 @@ func processGenerateImageGemini(ctx context.Context, c *gin.Context, task *model
 	logger.LogInfo(ctx, fmt.Sprintf("generate_image(gemini): model=%s, baseUrl=%s, bodyLen=%d",
 		relayInfo.UpstreamModelName, relayInfo.ChannelBaseUrl, len(jsonData)))
 
+	switchChannel := func(retry int) {
+		next := nextGenerateImageChannel(task, retry)
+		if next == nil {
+			return
+		}
+		previous := task.ChannelId
+		task.ChannelId = next.Id
+		nextRelayInfo, buildErr := buildGenerateImageRelayInfo(c, task, relayconstant.RelayModeGemini)
+		var nextAdaptor GeminiAdaptor
+		if buildErr == nil {
+			nextAdaptor = GetGeminiAdaptorFunc(nextRelayInfo.ApiType)
+		}
+		nextBody := jsonData
+		switch {
+		case buildErr != nil || nextAdaptor == nil:
+			buildErr = fmt.Errorf("channel %d cannot serve the request", next.Id)
+		case task.PrivateData.ImageReplay != nil && len(task.PrivateData.ImageReplay.Request) > 0:
+			// The reference images follow the new channel's fileData capability.
+			var rebuilt map[string]interface{}
+			if rebuilt, buildErr = rebuildGenerateImageGeminiRequest(ctx, task); buildErr == nil {
+				normalizeGenerateImageGeminiRequest(rebuilt)
+				nextBody, buildErr = marshalGeminiGenerateContentRequest(rebuilt)
+			}
+		case nextRelayInfo.ChannelOtherSettings.GeminiFileDataEnabled != relayInfo.ChannelOtherSettings.GeminiFileDataEnabled:
+			buildErr = fmt.Errorf("channel %d needs a rebuilt request", next.Id)
+		}
+		if buildErr != nil {
+			logger.LogWarn(ctx, fmt.Sprintf("generate_image: task=%s stays on channel %d: %v", task.TaskID, previous, buildErr))
+			task.ChannelId = previous
+			return
+		}
+		nextAdaptor.Init(nextRelayInfo)
+		relayInfo, adaptor, jsonData = nextRelayInfo, nextAdaptor, nextBody
+		logger.LogInfo(ctx, fmt.Sprintf("generate_image: task=%s retry=%d switched channel %d -> %d", task.TaskID, retry, previous, next.Id))
+	}
 	httpResp, relayErr, err := doGenerateImageRequestWithStatusRetry(ctx, task, func() (any, error) {
 		return traceGenerateImageUpstreamRequest(ctx, c, task, relayInfo, "gemini", int64(len(jsonData)), func() (any, error) {
 			return adaptor.DoRequest(c, relayInfo, bytes.NewReader(jsonData))
 		})
-	})
+	}, switchChannel)
 	if err != nil {
 		failGenerateImageTask(task, fmt.Sprintf("请求上游失败: %v", err))
 		return
@@ -1516,6 +1563,13 @@ func processGenerateImageOpenAI(ctx context.Context, c *gin.Context, task *model
 	var asyncReq dto.AsyncImageRequest
 	if asyncReqInput != nil {
 		asyncReq = *asyncReqInput
+	} else if replay := task.PrivateData.ImageReplay; replay != nil && len(replay.Request) > 0 {
+		var req dto.GenerateImageRequest
+		if err := common.Unmarshal(replay.Request, &req); err != nil {
+			failGenerateImageTask(task, fmt.Sprintf("解析任务数据失败: %v", err))
+			return
+		}
+		asyncReq = *GenerateImageToAsyncRequest(&req)
 	} else if err := task.GetData(&asyncReq); err != nil {
 		failGenerateImageTask(task, fmt.Sprintf("解析任务数据失败: %v", err))
 		return
@@ -1577,6 +1631,31 @@ func processGenerateImageOpenAI(ctx context.Context, c *gin.Context, task *model
 		relayInfo.UpstreamModelName, relayInfo.ChannelBaseUrl, requestBodyLen))
 
 	firstRequestBody := requestBody
+	switchChannel := func(retry int) {
+		next := nextGenerateImageChannel(task, retry)
+		if next == nil {
+			return
+		}
+		previous := task.ChannelId
+		task.ChannelId = next.Id
+		nextRelayInfo, buildErr := buildGenerateImageRelayInfo(c, task, relayMode)
+		var nextAdaptor ImageAdaptor
+		if buildErr == nil {
+			nextAdaptor = GetImageAdaptorFunc(nextRelayInfo.ApiType)
+		}
+		if buildErr != nil || nextAdaptor == nil {
+			logger.LogWarn(ctx, fmt.Sprintf("generate_image: task=%s stays on channel %d: channel %d cannot serve the request", task.TaskID, previous, next.Id))
+			task.ChannelId = previous
+			return
+		}
+		nextRelayInfo.Request = imageReq
+		nextAdaptor.Init(nextRelayInfo)
+		nextUpstreamImageReq := prepareAsyncOpenAIImageRequest(imageReq, nextRelayInfo)
+		nextRelayInfo.Request = nextUpstreamImageReq
+		relayInfo, adaptor, upstreamImageReq = nextRelayInfo, nextAdaptor, nextUpstreamImageReq
+		firstRequestBody = nil
+		logger.LogInfo(ctx, fmt.Sprintf("generate_image: task=%s retry=%d switched channel %d -> %d", task.TaskID, retry, previous, next.Id))
+	}
 	httpResp, relayErr, err := doGenerateImageRequestWithStatusRetry(ctx, task, func() (any, error) {
 		if firstRequestBody != nil {
 			body := firstRequestBody
@@ -1592,7 +1671,7 @@ func processGenerateImageOpenAI(ctx context.Context, c *gin.Context, task *model
 		return traceGenerateImageUpstreamRequest(ctx, c, task, relayInfo, "openai", int64(rebuiltRequestBodyLen), func() (any, error) {
 			return adaptor.DoRequest(c, relayInfo, requestBody)
 		})
-	})
+	}, switchChannel)
 	if err != nil {
 		failGenerateImageTask(task, fmt.Sprintf("请求上游失败: %v", err))
 		return
@@ -2020,6 +2099,7 @@ func finalizeGenerateImageTask(ctx context.Context, task *model.Task, images []d
 	task.Status = model.TaskStatusSuccess
 	task.Progress = "100%"
 	task.FinishTime = time.Now().Unix()
+	clearImageTaskReplayRequest(task)
 	resultUpdateStartedAt := time.Now()
 	_ = task.Update()
 	resultUpdateDuration := time.Since(resultUpdateStartedAt)
@@ -2100,4 +2180,40 @@ func finalizeGenerateImageTask(ctx context.Context, task *model.Task, images []d
 	))
 
 	logger.LogInfo(ctx, fmt.Sprintf("generate_image: task %s 完成，生成 %d 张图片", task.TaskID, len(images)))
+}
+
+// normalizeGenerateImageGeminiRequest drops deprecated client fields and gives
+// the first content the user role the Gemini API expects.
+func normalizeGenerateImageGeminiRequest(requestBody map[string]interface{}) {
+	delete(requestBody, "image_compression") // 丢弃已废弃的客户端参数，避免透传上游
+	if contents, ok := requestBody["contents"].([]interface{}); ok && len(contents) > 0 {
+		if first, ok := contents[0].(map[string]interface{}); ok {
+			if _, has := first["role"]; !has {
+				first["role"] = "user"
+			}
+		}
+	}
+}
+
+// nextGenerateImageChannel picks the channel for a retry the way synchronous
+// relay retries do: the retry index walks down the priority tiers of the
+// group selected at submission (the resolved group of an auto token). It
+// returns nil when the pick is the current channel or a
+// channel type that would need a different upstream protocol.
+func nextGenerateImageChannel(task *model.Task, retry int) *model.Channel {
+	group := task.Group
+	if replay := task.PrivateData.ImageReplay; replay != nil && replay.Group != "" {
+		group = replay.Group
+	}
+	if group == "" || group == "auto" {
+		return nil
+	}
+	channel, err := model.GetRandomSatisfiedChannel(group, task.Properties.OriginModelName, retry, nil)
+	if err != nil || channel == nil || channel.Id == task.ChannelId {
+		return nil
+	}
+	if action, _ := ResolveImageRoute(task.Properties.OriginModelName, channel.Type); action != task.Action {
+		return nil
+	}
+	return channel
 }

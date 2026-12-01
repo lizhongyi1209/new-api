@@ -8,6 +8,7 @@ import (
 
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -68,7 +69,7 @@ func TestGenerateImageSubmitRejectsModerationForBanana(t *testing.T) {
 func TestApplyGenerateImageGoogleSearchTool(t *testing.T) {
 	enabled := true
 	nativeReq := map[string]interface{}{}
-	applyGenerateImageGoogleSearchTool(nativeReq, &enabled)
+	service.ApplyGenerateImageGoogleSearchTool(nativeReq, &enabled)
 
 	tools, ok := nativeReq["tools"].([]interface{})
 	if !ok || len(tools) != 1 {
@@ -85,13 +86,13 @@ func TestApplyGenerateImageGoogleSearchTool(t *testing.T) {
 
 func TestApplyGenerateImageGoogleSearchToolOmitted(t *testing.T) {
 	nativeReq := map[string]interface{}{}
-	applyGenerateImageGoogleSearchTool(nativeReq, nil)
+	service.ApplyGenerateImageGoogleSearchTool(nativeReq, nil)
 	if _, ok := nativeReq["tools"]; ok {
 		t.Fatalf("tools should be omitted by default, got %#v", nativeReq["tools"])
 	}
 
 	disabled := false
-	applyGenerateImageGoogleSearchTool(nativeReq, &disabled)
+	service.ApplyGenerateImageGoogleSearchTool(nativeReq, &disabled)
 	if _, ok := nativeReq["tools"]; ok {
 		t.Fatalf("tools should be omitted when google_search is false, got %#v", nativeReq["tools"])
 	}
@@ -100,7 +101,7 @@ func TestApplyGenerateImageGoogleSearchToolOmitted(t *testing.T) {
 func TestGenerateImageToAsyncRequestPreservesThinkingConfig(t *testing.T) {
 	thinkingLevel := "high"
 	includeThoughts := false
-	asyncReq := generateImageToAsyncRequest(&dto.GenerateImageRequest{
+	asyncReq := service.GenerateImageToAsyncRequest(&dto.GenerateImageRequest{
 		Model:           "gemini-3.1-flash-image-preview",
 		Prompt:          "draw",
 		MediaResolution: "MEDIA_RESOLUTION_HIGH",
@@ -123,7 +124,7 @@ func TestGenerateImageToAsyncRequestPreservesGPTImageOutputOptions(t *testing.T)
 	background := "transparent"
 	moderation := "low"
 	outputFormat := "webp"
-	asyncReq := generateImageToAsyncRequest(&dto.GenerateImageRequest{
+	asyncReq := service.GenerateImageToAsyncRequest(&dto.GenerateImageRequest{
 		Model:        "gpt-image-2-c-sp",
 		Prompt:       "draw",
 		Background:   &background,
@@ -142,7 +143,7 @@ func TestGenerateImageToAsyncRequestPreservesGPTImageOutputOptions(t *testing.T)
 func TestGenerateImageToAsyncRequestPreservesSeedreamWatermark(t *testing.T) {
 	watermark := false
 	layerDecomposition := true
-	asyncReq := generateImageToAsyncRequest(&dto.GenerateImageRequest{
+	asyncReq := service.GenerateImageToAsyncRequest(&dto.GenerateImageRequest{
 		Model:              "dola-seedream-5-0-pro-260628-ep",
 		Prompt:             "draw",
 		Watermark:          &watermark,
@@ -194,7 +195,7 @@ func TestGenerateImageToAsyncRequestNormalizesExplicitImageInputs(t *testing.T) 
 		},
 	}
 
-	asyncRequest := generateImageToAsyncRequest(request)
+	asyncRequest := service.GenerateImageToAsyncRequest(request)
 	require.Len(t, asyncRequest.Images, 3)
 	assert.Equal(t, legacyValue, asyncRequest.Images[0])
 	assert.Equal(t, "data:image/png;base64,AAAA", asyncRequest.Images[1])

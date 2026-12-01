@@ -115,6 +115,7 @@ func sweepTimedOutTasks(ctx context.Context) {
 		if task.Action == "generateContent" {
 			SetGenerateContentRequestOmittedData(task, "timeout")
 		}
+		clearImageTaskReplayRequest(task)
 
 		won, err := task.UpdateWithStatus(oldStatus)
 		if err != nil {

@@ -176,6 +176,8 @@ func main() {
 
 	// Periodically blank base64 image payloads from old generate_image tasks
 	service.StartGenerateImageDataCleanupTask()
+	// Resume asynchronous image tasks whose runner stopped (restart or deploy)
+	service.StartImageTaskRecovery()
 	service.StartTemporaryImageCleanupTask()
 
 	// Wire task polling adaptor factory (breaks service -> relay import cycle).

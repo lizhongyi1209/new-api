@@ -15,9 +15,9 @@ func asyncIntPtr(value int) *int { return &value }
 
 func asyncUintPtr(value uint) *uint { return &value }
 
-// TestValidateAsyncImageRequestAppliesGPTImageContract covers the legacy
-// /async/v1/images/generations endpoint, which reaches the same upstream edit
-// and generation paths as the sync route and therefore shares its rules.
+// TestValidateAsyncImageRequestAppliesGPTImageContract covers the request the
+// /async/v1/generateImage OpenAI path builds, which reaches the same upstream
+// edit and generation paths as the sync route and therefore shares its rules.
 func TestValidateAsyncImageRequestAppliesGPTImageContract(t *testing.T) {
 	// Reference validation also runs an SSRF check, so the fixture must be a
 	// resolvable, fetchable URL rather than a made-up hostname.

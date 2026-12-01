@@ -1205,29 +1205,6 @@ func TestBuildGenerateImageRelayInfoPreservesChannelImageOutputStrategy(t *testi
 	assert.Equal(t, dto.ImageOutputStrategyOSS, relayInfo.ChannelOtherSettings.ImageOutputStrategy)
 }
 
-func TestImageUpstreamUsageDetail(t *testing.T) {
-	cases := []struct {
-		name             string
-		promptTokens     int
-		completionTokens int
-	}{
-		// 方案A：调用点均在 200 校验之后，无论上游是否回显 token，都标记已计费。
-		{name: "both zero still billed", promptTokens: 0, completionTokens: 0},
-		{name: "prompt tokens only", promptTokens: 120, completionTokens: 0},
-		{name: "completion tokens only", promptTokens: 0, completionTokens: 30},
-		{name: "both non-zero", promptTokens: 120, completionTokens: 30},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			detail := imageUpstreamUsageDetail(tc.promptTokens, tc.completionTokens)
-			require.NotNil(t, detail)
-			assert.True(t, detail.UpstreamBilled)
-			assert.Equal(t, tc.promptTokens, detail.UpstreamPromptTokens)
-			assert.Equal(t, tc.completionTokens, detail.UpstreamCompletionTokens)
-		})
-	}
-}
-
 func TestBuildGenerateImageTaskErrorDetailUsesRelayStatusAndRetryAfter(t *testing.T) {
 	relayErr := types.WithOpenAIError(types.OpenAIError{
 		Message: "too many requests",
@@ -1333,7 +1310,7 @@ func TestGenerateImageStatusRetryUsesGlobalPolicy(t *testing.T) {
 					Header:     make(http.Header),
 					Body:       io.NopCloser(strings.NewReader(`{"error":{"message":"upstream error"}}`)),
 				}, nil
-			})
+			}, nil)
 
 			require.NoError(t, err)
 			require.NotNil(t, resp)

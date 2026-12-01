@@ -49,7 +49,7 @@ func GenerateImageSubmit(c *gin.Context) {
 
 	// 复用既有的图片格式与 URL 安全校验（images 字段）。Gemini 的大小限制
 	// 在最终请求完成 Base64 编码和 JSON 序列化后按完整请求体检查。
-	asyncReq := generateImageToAsyncRequest(&req)
+	asyncReq := service.GenerateImageToAsyncRequest(&req)
 	if err := service.ValidateAsyncImageReferences(asyncReq); err != nil {
 		generateImageError(c, http.StatusBadRequest, "invalid_request_error", err.Error())
 		return
@@ -57,6 +57,11 @@ func GenerateImageSubmit(c *gin.Context) {
 
 	userId := c.GetInt("id")
 	group := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
+	// auto 令牌的实际分组由选渠道时确定；换渠道重试只在这个分组内进行。
+	selectedGroup := group
+	if autoGroup := common.GetContextKeyString(c, constant.ContextKeyAutoGroup); autoGroup != "" {
+		selectedGroup = autoGroup
+	}
 	channelId := common.GetContextKeyInt(c, constant.ContextKeyChannelId)
 	tokenId := c.GetInt("token_id")
 
@@ -143,6 +148,14 @@ func GenerateImageSubmit(c *gin.Context) {
 		task.PrivateData.BillingContext = bc
 	}
 
+	// 保存可重放的请求：进程重启后由恢复任务据此重跑。内联参考图先转存 R2，只记 URL。
+	var movedReq *dto.GenerateImageRequest
+	if action != "vodMJGenerate" {
+		var replayRequest []byte
+		replayRequest, movedReq = service.BuildGenerateImageReplayRequest(c.Request.Context(), &req)
+		task.PrivateData.ImageReplay = &model.ImageTaskReplay{Request: replayRequest, Group: selectedGroup}
+	}
+
 	// 按 provider 决定任务数据形态：
 	// - Gemini 原生：generateContent body 只在 goroutine 内存中使用，任务里只存省略占位
 	// - 通用 OpenAI image：存扁平的 AsyncImageRequest
@@ -171,10 +184,15 @@ func GenerateImageSubmit(c *gin.Context) {
 				referenceSources = append(referenceSources, "other_url")
 			}
 		}
+		// 渠道支持 fileData 时直接使用已转存的 URL，避免同一张图再上传一次。
+		prepareImages := req.Images
+		if movedReq != nil && relayInfo.ChannelOtherSettings.GeminiFileDataEnabled {
+			prepareImages = movedReq.Images
+		}
 		nativeReq, inputPreparation, convertErr := service.PrepareGenerateImageGeminiNative(
 			context.Background(),
 			asyncReq,
-			req.Images,
+			prepareImages,
 			service.GeminiFileDataOptions{Enabled: relayInfo.ChannelOtherSettings.GeminiFileDataEnabled},
 		)
 		logger.LogInfo(c, fmt.Sprintf(
@@ -213,7 +231,7 @@ func GenerateImageSubmit(c *gin.Context) {
 		task.PrivateData.GenerateImageTiming.InputDownloadMs = inputPreparation.Download.Seconds() * 1000
 		task.PrivateData.GenerateImageTiming.InputDecodeMs = inputPreparation.Decode.Seconds() * 1000
 		task.PrivateData.GenerateImageTiming.InputStorageWriteMs = inputPreparation.StorageWrite.Seconds() * 1000
-		applyGenerateImageGoogleSearchTool(nativeReq, req.GoogleSearch)
+		service.ApplyGenerateImageGoogleSearchTool(nativeReq, req.GoogleSearch)
 		if validateErr := service.ValidateGeminiGenerateContentRequestSize(nativeReq); validateErr != nil {
 			if relayInfo.Billing != nil {
 				relayInfo.Billing.Refund(c)
@@ -224,7 +242,12 @@ func GenerateImageSubmit(c *gin.Context) {
 		service.SetGenerateContentRequestOmittedData(task, "submitted")
 		processData = nativeReq
 	} else {
-		task.SetData(asyncReq)
+		if action == "vodMJGenerate" {
+			task.SetData(asyncReq)
+		} else {
+			// 请求已存入重放副本，不再把可能含 Base64 的请求写进 data 列。
+			service.SetGenerateContentRequestOmittedData(task, "submitted")
+		}
 		processData = asyncReq
 	}
 
@@ -284,41 +307,6 @@ func GenerateImageSubmit(c *gin.Context) {
 	})
 }
 
-// generateImageToAsyncRequest 把统一生图入参映射为既有的 AsyncImageRequest，
-// 以复用现成的图片校验、Gemini 转换、提交日志逻辑。
-func generateImageToAsyncRequest(req *dto.GenerateImageRequest) *dto.AsyncImageRequest {
-	images := make([]string, 0, len(req.Images))
-	for _, input := range req.Images {
-		images = append(images, input.LegacyString())
-	}
-	return &dto.AsyncImageRequest{
-		Model:              req.Model,
-		Prompt:             req.Prompt,
-		N:                  req.N,
-		Size:               req.Size,
-		Quality:            req.Quality,
-		Background:         req.Background,
-		Moderation:         req.Moderation,
-		AspectRatio:        req.AspectRatio,
-		OutputFormat:       req.OutputFormat,
-		OutputCompression:  req.OutputCompression,
-		PartialImages:      req.PartialImages,
-		Complexity:         req.Complexity,
-		FrameCount:         req.FrameCount,
-		FrameDurationMs:    req.FrameDurationMs,
-		Watermark:          req.Watermark,
-		LayerDecomposition: req.LayerDecomposition,
-		ResponseModalities: req.ResponseModalities,
-		MediaResolution:    req.MediaResolution,
-		ThinkingLevel:      req.ThinkingLevel,
-		IncludeThoughts:    req.IncludeThoughts,
-		Images:             images,
-		Mask:               req.Mask,
-		Markup:             req.Markup,
-		InputFidelity:      req.InputFidelity,
-	}
-}
-
 // buildGenerateImageBillingRequestInput freezes only price-relevant scalar fields
 // and reference counts. It deliberately omits prompt, URLs, and Base64 payloads.
 // image mirrors the synchronous Seedream field so one expression can price both
@@ -356,17 +344,6 @@ func buildGenerateImageBillingRequestInput(req *dto.GenerateImageRequest) (billi
 		return billingexpr.RequestInput{}, err
 	}
 	return billingexpr.RequestInput{Body: body}, nil
-}
-
-func applyGenerateImageGoogleSearchTool(nativeReq map[string]interface{}, googleSearch *bool) {
-	if nativeReq == nil || googleSearch == nil || !*googleSearch {
-		return
-	}
-	nativeReq["tools"] = []interface{}{
-		map[string]interface{}{
-			"googleSearch": map[string]interface{}{},
-		},
-	}
 }
 
 func unmarshalGenerateImageBody(c *gin.Context, v any) error {
