@@ -810,7 +810,8 @@ func detectImageMimeType(b64 string) string {
 	if isSVGImageBytes(decoded) {
 		return "image/svg+xml"
 	}
-	ct := http.DetectContentType(decoded[:512])
+	// DetectContentType reads at most the first 512 bytes.
+	ct := http.DetectContentType(decoded)
 	if ct == "application/octet-stream" {
 		return "image/png"
 	}

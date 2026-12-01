@@ -55,7 +55,9 @@ var imageTaskV2Fields = map[string][]string{
 func imageModelFamily(modelName string) string {
 	name := strings.ToLower(strings.TrimSpace(modelName))
 	switch {
-	case strings.HasPrefix(name, "gemini"), strings.HasPrefix(name, "nano-banana"):
+	case strings.HasPrefix(name, "nano-banana"),
+		strings.HasPrefix(name, "gemini") && (strings.Contains(name, "image") || strings.Contains(name, "banana")):
+		// Other gemini-* names are text or video models.
 		return imageFamilyGemini
 	case strings.HasPrefix(name, "gpt-image"):
 		return imageFamilyOpenAI

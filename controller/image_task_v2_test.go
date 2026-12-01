@@ -240,6 +240,10 @@ func TestImageModelCapabilities(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, []string{"watermark"}, seedream.ProviderOptions, "layer decomposition is 5.0 Pro only")
 
-	_, ok = imageModelCapability("gpt-5")
-	assert.False(t, ok)
+	for _, name := range []string{"gpt-5", "gemini-3.1-pro-preview", "gemini-omni-flash-preview"} {
+		_, ok = imageModelCapability(name)
+		assert.False(t, ok, name)
+	}
+	_, ok = imageModelCapability("gemini-nano-banana-2.1-sp")
+	assert.True(t, ok)
 }

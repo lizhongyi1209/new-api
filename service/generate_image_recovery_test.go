@@ -245,3 +245,39 @@ func TestGenerateImageRetryRecordsEachChannelItUsed(t *testing.T) {
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 	assert.Equal(t, []string{"71", "72"}, task.PrivateData.UsedChannels)
 }
+
+func TestGenerateImageRetryMovesOnAfterAConnectionFailure(t *testing.T) {
+	originalRetryTimes := common.RetryTimes
+	t.Cleanup(func() { common.RetryTimes = originalRetryTimes })
+	common.RetryTimes = 1
+
+	attempts := 0
+	task := &model.Task{ChannelId: 71, TaskID: "task-connection"}
+	resp, relayErr, err := doGenerateImageRequestWithStatusRetry(context.Background(), task, func() (any, error) {
+		attempts++
+		if attempts == 1 {
+			return nil, io.ErrUnexpectedEOF
+		}
+		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(`{}`))}, nil
+	}, func(retry int) { task.ChannelId = 72 })
+
+	require.NoError(t, err)
+	require.Nil(t, relayErr)
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Equal(t, []string{"71", "72"}, task.PrivateData.UsedChannels)
+
+	// Without retries left the connection failure ends the request.
+	common.RetryTimes = 0
+	task = &model.Task{ChannelId: 71, TaskID: "task-connection-final"}
+	_, _, err = doGenerateImageRequestWithStatusRetry(context.Background(), task, func() (any, error) {
+		return nil, io.ErrUnexpectedEOF
+	}, nil)
+	assert.ErrorIs(t, err, io.ErrUnexpectedEOF)
+}
+
+// An upstream image shorter than the 512-byte sniffing window must not panic
+// the worker.
+func TestDetectImageMimeTypeAcceptsTinyImages(t *testing.T) {
+	tinyPNG := "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg=="
+	assert.Equal(t, "image/png", detectImageMimeType(tinyPNG))
+}

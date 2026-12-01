@@ -320,12 +320,14 @@ func submitGenerateImageTask(c *gin.Context, req *dto.GenerateImageRequest, asyn
 		totalSubmitDuration.Seconds()*1000,
 	))
 
+	// The worker owns task from here on; the response reads a snapshot.
+	submitted := *task
 	ctx := context.WithValue(context.Background(), "gin_context", c)
 	gopool.Go(func() {
 		service.ProcessGenerateImageTask(ctx, task, processData)
 	})
 
-	return task, nil
+	return &submitted, nil
 }
 
 // buildGenerateImageBillingRequestInput freezes only price-relevant scalar fields

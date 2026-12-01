@@ -1,0 +1,204 @@
+<doc-page slug="image-v2" nav="统一生图 v2" title="统一生图 v2" kind="async">
+<doc-summary>一个接口覆盖 GPT Image、Nano Banana（Gemini）和 Seedream：统一参数、结构化错误码、幂等提交，提交后按任务 ID 查询结果。</doc-summary>
+<doc-flow>
+<step title="提交任务">POST <code>/v2/images</code>，返回 <code>202</code> 和任务对象</step>
+<step title="轮询状态">GET <code>/v2/images/{id}</code>，按 <code>Retry-After</code> 间隔查询</step>
+<step title="获取图片"><code>succeeded</code> 后读取 <code>images</code></step>
+</doc-flow>
+<doc-simple>
+<section class="what"><h3>这个接口做什么？</h3><p>用同一套参数调用 GPT Image、Nano Banana 和 Seedream 生成或编辑图片。提交后立即拿到<b>任务编号</b>，图片在后台生成，完成后按编号取回。</p></section>
+<section class="needs"><h3>你需要提供的信息</h3><dl class="fields">
+<div><dt>用哪个模型</dt><dd><code>model</code>，可用模型和各自支持的参数见 <code>GET /v2/image/models</code>。</dd></div>
+<div><dt>想要什么画面</dt><dd><code>prompt</code>。</dd></div>
+<div><dt>参考图（可选）</dt><dd><code>images</code>，每项是 <code>{"url": ...}</code> 或 <code>{"data": Base64, "mime_type": ...}</code>。</dd></div>
+<div><dt>尺寸（可选）</dt><dd><code>resolution</code>（如 <code>2K</code>）配合 <code>aspect_ratio</code>（如 <code>16:9</code>），或直接给像素 <code>size</code>（如 <code>1024x1024</code>），二选一。</dd></div>
+</dl></section>
+<section class="needs"><h3>怎么拿到结果</h3><dl class="fields">
+<div><dt>查询</dt><dd><code>GET /v2/images/{id}</code>；多个任务用 <code>GET /v2/images?ids=a,b</code>，一次最多 50 个。</dd></div>
+<div><dt>状态</dt><dd><code>queued</code>、<code>running</code> 继续等待；<code>succeeded</code> 成功；<code>failed</code> 失败。</dd></div>
+<div><dt>失败处理</dt><dd>读 <code>error.code</code>；<code>error.retryable</code> 为 <code>true</code> 时可以原样重新提交。</dd></div>
+</dl></section>
+</doc-simple>
+<doc-agent>
+<ol>
+<li>不确定模型支持哪些参数时，先 GET <code>/v2/image/models</code>。</li>
+<li>POST <code>/v2/images</code>，带上 <code>Idempotency-Key</code> 请求头（每次新任务用新值），记录返回的 <code>id</code>。网络超时重试时沿用同一个 <code>Idempotency-Key</code>，不会重复扣费。</li>
+<li>按 <code>Retry-After</code> 秒数 GET <code>/v2/images/{id}</code>，<code>queued</code> 或 <code>running</code> 时继续查询。</li>
+<li><code>succeeded</code>：把 <code>images[].url</code>（或 <code>b64_json</code>）返回给用户。</li>
+<li><code>failed</code>：把 <code>error.message</code> 告诉用户；只有 <code>error.retryable</code> 为 <code>true</code> 时才重新提交。</li>
+<li>收到 <code>400</code> 时按 <code>error.param</code> 修正对应参数，不要原样重试。</li>
+</ol>
+</doc-agent>
+
+<doc-endpoint id="v2-images-create" title="提交生图任务" returns="任务对象（202）">
+<doc-route method="POST" path="/v2/images"></doc-route>
+<doc-main>
+<h3 id="v2-h-params" class="sub">请求参数</h3>
+<table>
+  <tr><th>字段</th><th>必填</th><th>类型</th><th>说明</th></tr>
+  <tr><td><code>model</code></td><td class="req">是</td><td>string</td><td>GPT Image（<code>gpt-image-*</code>）、Nano Banana（<code>gemini-*</code>、<code>nano-banana-*</code>）或 Seedream（<code>dola-seedream-*</code>）模型名。</td></tr>
+  <tr><td><code>prompt</code></td><td class="req">是</td><td>string</td><td>生成或编辑指令。Seedream 5.0 Pro 图层拆分时可省略。</td></tr>
+  <tr><td><code>n</code></td><td class="opt">否</td><td>integer</td><td>输出张数，默认 1。上限见模型列表的 <code>max_images</code>；Nano Banana 和 Seedream 只支持 1。</td></tr>
+  <tr><td><code>images</code></td><td class="opt">否</td><td>object[]</td><td>参考图。每项二选一：<code>{"url": "https://..."}</code>，或 <code>{"data": "Base64", "mime_type": "image/png"}</code>。</td></tr>
+  <tr><td><code>resolution</code></td><td class="opt">否</td><td>string</td><td>分辨率档位，如 <code>1K</code>、<code>2K</code>、<code>4K</code>，配合 <code>aspect_ratio</code> 使用。不能与 <code>size</code> 同时传。</td></tr>
+  <tr><td><code>aspect_ratio</code></td><td class="opt">否</td><td>string</td><td>宽高比，如 <code>16:9</code>。可选值见模型列表的 <code>aspect_ratios</code>。</td></tr>
+  <tr><td><code>size</code></td><td class="opt">否</td><td>string</td><td>像素尺寸 <code>WIDTHxHEIGHT</code> 或 <code>auto</code>，用于 GPT Image 和 Seedream。不能与 <code>resolution</code> 同时传。</td></tr>
+  <tr><td><code>quality</code></td><td class="opt">否</td><td>string</td><td>GPT Image：<code>low</code>、<code>medium</code>、<code>high</code>、<code>auto</code>，2.5 起另有 <code>xhigh</code>、<code>max</code>。</td></tr>
+  <tr><td><code>output.format</code></td><td class="opt">否</td><td>string</td><td>输出格式，可选值见模型列表的 <code>output_formats</code>。</td></tr>
+  <tr><td><code>output.compression</code></td><td class="opt">否</td><td>integer</td><td>GPT Image：0–100，仅对 <code>jpeg</code>、<code>webp</code> 生效。</td></tr>
+  <tr><td><code>output.background</code></td><td class="opt">否</td><td>string</td><td>GPT Image：<code>auto</code>、<code>transparent</code>、<code>opaque</code>；透明背景需 <code>png</code> 或 <code>webp</code>。</td></tr>
+  <tr><td><code>provider_options</code></td><td class="opt">否</td><td>object</td><td>厂商专有参数，键必须与模型系列一致：<code>gemini</code>、<code>openai</code> 或 <code>seedream</code>，见下表。</td></tr>
+  <tr><td><code>metadata</code></td><td class="opt">否</td><td>object</td><td>你自己的键值对（字符串），最多 16 个，原样出现在任务对象里，便于对账。</td></tr>
+</table>
+<p>请求体里出现未定义的字段会返回 <code>400 unknown_parameter</code>，<code>error.param</code> 指出字段位置。</p>
+
+<h3 id="v2-h-provider" class="sub">provider_options</h3>
+<table>
+  <tr><th>键</th><th>适用模型</th><th>字段</th></tr>
+  <tr><td><code>gemini</code></td><td>Nano Banana</td><td><code>response_modalities</code>、<code>media_resolution</code>、<code>thinking_level</code>、<code>include_thoughts</code>、<code>google_search</code></td></tr>
+  <tr><td><code>openai</code></td><td>GPT Image</td><td><code>moderation</code>、<code>input_fidelity</code>、<code>complexity</code>、<code>mask</code>、<code>markup</code>、<code>frame_count</code>、<code>frame_duration_ms</code></td></tr>
+  <tr><td><code>seedream</code></td><td>Seedream</td><td><code>watermark</code>；<code>layer_decomposition</code> 仅 Seedream 5.0 Pro</td></tr>
+</table>
+<p>字段含义与各模型页面一致：<a href="#async-generate-image-gpt">GPT Image</a>、<a href="#async-generate-image-seedream">Seedream</a>。</p>
+
+<h3 id="v2-h-headers" class="sub">请求头</h3>
+<table>
+  <tr><th>请求头</th><th>说明</th></tr>
+  <tr><td><code>Idempotency-Key</code></td><td>可选，最长 128 个字符。24 小时内用同一个 Key 重复提交相同请求，返回第一次创建的任务，不会重复扣费；同一个 Key 换了请求内容返回 <code>409 idempotency_conflict</code>。</td></tr>
+</table>
+
+<h3 id="v2-h-errors" class="sub">提交时的错误</h3>
+<table>
+  <tr><th>HTTP</th><th>error.code</th><th>说明</th></tr>
+  <tr><td>400</td><td><code>invalid_request</code>、<code>unknown_parameter</code>、<code>unsupported_model</code></td><td>参数有误，<code>error.param</code> 指出字段。不扣费。</td></tr>
+  <tr><td>400</td><td><code>reference_unreadable</code></td><td>参考图无法读取、格式不支持或过大。不扣费。</td></tr>
+  <tr><td>403</td><td><code>insufficient_user_quota</code> 等</td><td>余额或权限不足。不扣费。</td></tr>
+  <tr><td>409</td><td><code>idempotency_conflict</code>、<code>idempotency_in_progress</code></td><td>见 <code>Idempotency-Key</code>。后者可稍后重试。</td></tr>
+  <tr><td>5xx</td><td><code>internal_error</code> 等</td><td>可稍后重试（<code>retryable: true</code>）。</td></tr>
+</table>
+</doc-main>
+<doc-examples>
+<h3>请求示例</h3>
+<pre><code>curl -X POST https://api.o1key.com/v2/images \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: order-A1024-1" \
+  -d '{
+    "model": "nano-banana-pro",
+    "prompt": "雨夜霓虹街道，电影感",
+    "resolution": "2K",
+    "aspect_ratio": "16:9",
+    "images": [{"url": "https://upload.o1key.com/uploads/ref.png"}],
+    "provider_options": {"gemini": {"response_modalities": ["IMAGE"]}},
+    "metadata": {"order_id": "A1024"}
+  }'</code></pre>
+<h3>响应（202）</h3>
+<pre data-sim="submit"><code>{
+  "id": "task_8KqZ3xLm",
+  "object": "image.task",
+  "status": "queued",
+  "model": "nano-banana-pro",
+  "created_at": 1764580000,
+  "started_at": null,
+  "completed_at": null,
+  "images": [],
+  "usage": null,
+  "metadata": {"order_id": "A1024"},
+  "error": null
+}</code></pre>
+</doc-examples>
+</doc-endpoint>
+
+<doc-endpoint id="v2-images-get" title="查询生图任务" returns="任务对象">
+<doc-route method="GET" path="/v2/images/{id}"></doc-route>
+<doc-main>
+<p>任务进行中时响应带 <code>Retry-After</code>（秒），按它的间隔查询即可。也可以用 <code>GET /v2/images?ids=a,b</code> 一次查询最多 50 个任务，返回 <code>{"object": "list", "data": [...]}</code>，不存在的 ID 不出现在结果里。通过 <code>/async/v1/generateImage</code> 提交的任务也能用这两个接口查询。</p>
+<h3 id="v2-h-object" class="sub">任务对象</h3>
+<table>
+  <tr><th>字段</th><th>说明</th></tr>
+  <tr><td><code>status</code></td><td><code>queued</code>、<code>running</code>、<code>succeeded</code>、<code>failed</code>。</td></tr>
+  <tr><td><code>images[]</code></td><td>成功的图片：<code>url</code> 或 <code>b64_json</code>（取决于令牌的「结果存储」和渠道设置），以及 <code>mime_type</code>、<code>width</code>、<code>height</code>；Seedream 图层另有 <code>z_index</code>、<code>bounding_box</code>、<code>name</code>、<code>description</code>。</td></tr>
+  <tr><td><code>usage</code></td><td><code>images</code> 为实际生成张数，<code>requested</code> 为请求张数。按实际张数计费，部分成功只收成功的部分。</td></tr>
+  <tr><td><code>error</code></td><td>失败时为 <code>{code, message, retryable}</code>，见下表。</td></tr>
+</table>
+<h3 id="v2-h-failures" class="sub">失败原因</h3>
+<table>
+  <tr><th>error.code</th><th>说明</th><th>retryable</th><th>计费</th></tr>
+  <tr><td><code>no_image_generated</code></td><td>模型没有返回图片（例如安全拦截）</td><td>是</td><td>全额退款</td></tr>
+  <tr><td><code>content_blocked</code></td><td>上游内容审核拒绝</td><td>否</td><td>全额退款</td></tr>
+  <tr><td><code>upstream_rejected</code></td><td>上游拒绝了参数</td><td>否</td><td>全额退款</td></tr>
+  <tr><td><code>upstream_unavailable</code></td><td>上游繁忙或出错，已自动重试</td><td>是</td><td>全额退款</td></tr>
+  <tr><td><code>reference_unreadable</code></td><td>执行时参考图已无法读取</td><td>否</td><td>全额退款</td></tr>
+  <tr><td><code>storage_failed</code></td><td>结果保存失败</td><td>是</td><td>全额退款</td></tr>
+  <tr><td><code>interrupted</code></td><td>服务重启导致中断且自动重跑未完成</td><td>是</td><td>全额退款</td></tr>
+  <tr><td><code>timeout</code></td><td>超过处理时限</td><td>是</td><td>全额退款</td></tr>
+  <tr><td><code>generation_failed</code></td><td>其他错误</td><td>否</td><td>全额退款</td></tr>
+</table>
+</doc-main>
+<doc-examples>
+<h3>请求示例</h3>
+<pre><code>curl -X GET https://api.o1key.com/v2/images/task_8KqZ3xLm \
+  -H "Authorization: Bearer $API_KEY"</code></pre>
+<h3>响应（成功）</h3>
+<pre data-sim="done"><code>{
+  "id": "task_8KqZ3xLm",
+  "object": "image.task",
+  "status": "succeeded",
+  "model": "nano-banana-pro",
+  "created_at": 1764580000,
+  "started_at": 1764580001,
+  "completed_at": 1764580041,
+  "images": [
+    {
+      "url": "https://.../task_8KqZ3xLm-0.png",
+      "mime_type": "image/png",
+      "width": 2752,
+      "height": 1536
+    }
+  ],
+  "usage": {"images": 1, "requested": 1},
+  "metadata": {"order_id": "A1024"},
+  "error": null
+}</code></pre>
+</doc-examples>
+</doc-endpoint>
+
+<doc-endpoint id="v2-image-models" title="可用模型与参数" returns="模型列表">
+<doc-route method="GET" path="/v2/image/models"></doc-route>
+<doc-main>
+<p>列出当前令牌可以调用的生图模型，以及每个模型接受的参数，可直接用来生成表单选项。</p>
+<table>
+  <tr><th>字段</th><th>说明</th></tr>
+  <tr><td><code>family</code></td><td><code>gemini</code>、<code>openai</code>、<code>seedream</code> 或 <code>midjourney</code>。</td></tr>
+  <tr><td><code>max_images</code></td><td><code>n</code> 的上限。</td></tr>
+  <tr><td><code>max_references</code></td><td>参考图张数上限（有限制时才出现）。</td></tr>
+  <tr><td><code>resolutions</code>、<code>aspect_ratios</code></td><td>可用的 <code>resolution</code> 档位和宽高比。</td></tr>
+  <tr><td><code>accepts_pixel_size</code></td><td>是否接受像素 <code>size</code>。</td></tr>
+  <tr><td><code>qualities</code>、<code>output_formats</code></td><td>可用的 <code>quality</code> 和 <code>output.format</code>。</td></tr>
+  <tr><td><code>provider_option_key</code>、<code>provider_options</code></td><td>该模型使用的 <code>provider_options</code> 键和其中的字段。</td></tr>
+</table>
+</doc-main>
+<doc-examples>
+<h3>请求示例</h3>
+<pre><code>curl -X GET https://api.o1key.com/v2/image/models \
+  -H "Authorization: Bearer $API_KEY"</code></pre>
+<h3>响应</h3>
+<pre><code>{
+  "object": "list",
+  "data": [
+    {
+      "id": "nano-banana-pro",
+      "object": "image.model",
+      "family": "gemini",
+      "max_images": 1,
+      "resolutions": ["1K", "2K", "4K"],
+      "aspect_ratios": ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"],
+      "accepts_pixel_size": false,
+      "provider_options": ["response_modalities", "media_resolution", "thinking_level", "include_thoughts", "google_search"],
+      "provider_option_key": "gemini"
+    }
+  ]
+}</code></pre>
+</doc-examples>
+</doc-endpoint>
+</doc-page>

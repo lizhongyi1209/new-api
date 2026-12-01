@@ -1113,6 +1113,15 @@ func doGenerateImageRequestWithStatusRetry(ctx context.Context, task *model.Task
 		task.PrivateData.UsedChannels = append(task.PrivateData.UsedChannels, strconv.Itoa(task.ChannelId))
 		resp, err := request()
 		if err != nil {
+			// A connection failure is retried like a retryable status, on the
+			// next channel when one is available.
+			if retry < common.RetryTimes {
+				logger.LogInfo(ctx, fmt.Sprintf(
+					"generate_image: task=%s channel=%d retrying upstream after request error, retry=%d/%d: %v",
+					task.TaskID, task.ChannelId, retry+1, common.RetryTimes, err,
+				))
+				continue
+			}
 			return nil, nil, err
 		}
 		httpResp, ok := resp.(*http.Response)
