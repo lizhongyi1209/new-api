@@ -27,7 +27,14 @@
 <p>参考图：URL 须在任务完成前保持公网可访问；Base64 参考图合计不超过 20MiB。</p>
 </doc-main>
 <doc-examples>
-<h3>请求</h3>
+<h3>请求示例</h3>
+<div class="example-switcher" data-example-switcher>
+<div class="example-tabs" role="tablist" aria-label="Nano Banana 请求类型">
+<button type="button" class="example-tab" id="nano-text-tab" role="tab" aria-selected="true" aria-controls="nano-text">文生图</button>
+<button type="button" class="example-tab" id="nano-image-tab" role="tab" aria-selected="false" aria-controls="nano-image">图生图</button>
+</div>
+<div class="example-panels">
+<div class="example-tab-panel is-active" id="nano-text" role="tabpanel" aria-labelledby="nano-text-tab" aria-hidden="false">
 <pre><code>curl -X POST https://api.o1key.com/v2/images \
   -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
@@ -36,8 +43,37 @@
     "prompt": "16:9 的极简科技产品海报",
     "resolution": "2K",
     "aspect_ratio": "16:9",
-    "provider_options": {"gemini": {"response_modalities": ["IMAGE"]}}
+    "provider_options": {
+      "gemini": {
+        "response_modalities": [
+          "IMAGE"
+        ]
+      }
+    }
   }'</code></pre>
+</div>
+<div class="example-tab-panel" id="nano-image" role="tabpanel" aria-labelledby="nano-image-tab" aria-hidden="true">
+<pre><code>curl -X POST https://api.o1key.com/v2/images \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gemini-3-pro-image",
+    "prompt": "把两张图里的人物放进同一个咖啡馆场景，保持各自的外貌",
+    "images": [
+      {
+        "url": "https://upload.o1key.com/uploads/person-a.png"
+      },
+      {
+        "url": "https://upload.o1key.com/uploads/person-b.png"
+      }
+    ],
+    "resolution": "2K",
+    "aspect_ratio": "4:3"
+  }'</code></pre>
+<p class="compact-note">多张参考图可做融合；省略 <code>aspect_ratio</code> 时沿用参考图比例。</p>
+</div>
+</div>
+</div>
 </doc-examples>
 </doc-endpoint>
 </doc-page>

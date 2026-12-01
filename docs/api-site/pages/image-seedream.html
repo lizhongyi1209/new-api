@@ -24,6 +24,20 @@
   <tr><td><code>provider_options.seedream.layer_decomposition</code></td><td>仅 5.0 Pro：把 1 张输入图拆成 1 张底图和最多 16 个透明图层；<code>images</code> 必须正好 1 张，<code>prompt</code> 可省略，尺寸限 <code>auto</code>、<code>1K</code>、<code>1.5K</code>、<code>2K</code>。图层带 <code>z_index</code>、<code>bounding_box</code>、<code>name</code>、<code>description</code>；任一图层失败则整个任务失败。</td></tr>
 </table>
 
+<h3 id="sd-h-sizes" class="sub">常用尺寸（5.0 Pro）</h3>
+<table>
+  <tr><th>宽高比</th><th>1K</th><th>2K</th></tr>
+  <tr><td>1:1</td><td><code>1024x1024</code></td><td><code>2048x2048</code></td></tr>
+  <tr><td>4:3</td><td><code>1152x864</code></td><td><code>2368x1776</code></td></tr>
+  <tr><td>3:4</td><td><code>864x1152</code></td><td><code>1776x2368</code></td></tr>
+  <tr><td>16:9</td><td><code>1424x800</code></td><td><code>2816x1584</code></td></tr>
+  <tr><td>9:16</td><td><code>800x1424</code></td><td><code>1584x2816</code></td></tr>
+  <tr><td>3:2</td><td><code>1248x832</code></td><td><code>2496x1664</code></td></tr>
+  <tr><td>2:3</td><td><code>832x1248</code></td><td><code>1664x2496</code></td></tr>
+  <tr><td>21:9</td><td><code>1568x672</code></td><td><code>3136x1344</code></td></tr>
+</table>
+<p>可直接用 <code>size</code> 传上表像素值。</p>
+
 <h3 id="sd-h-billing" class="sub">计费</h3>
 <table>
   <tr><th>模型</th><th>≤ 261 万像素</th><th>&gt; 261 万像素</th><th>参考图</th></tr>
@@ -34,7 +48,34 @@
 <p>最终价格乘以令牌所属分组的倍率。</p>
 </doc-main>
 <doc-examples>
-<h3>请求</h3>
+<h3>请求示例</h3>
+<div class="example-switcher" data-example-switcher>
+<div class="example-tabs" role="tablist" aria-label="Seedream 请求类型">
+<button type="button" class="example-tab" id="seedream-text-tab" role="tab" aria-selected="true" aria-controls="seedream-text">文生图</button>
+<button type="button" class="example-tab" id="seedream-image-tab" role="tab" aria-selected="false" aria-controls="seedream-image">多图融合</button>
+<button type="button" class="example-tab" id="seedream-layer-tab" role="tab" aria-selected="false" aria-controls="seedream-layer">图层拆分</button>
+<button type="button" class="example-tab" id="seedream-v55-tab" role="tab" aria-selected="false" aria-controls="seedream-v55">5.5 图生图</button>
+</div>
+<div class="example-panels">
+<div class="example-tab-panel is-active" id="seedream-text" role="tabpanel" aria-labelledby="seedream-text-tab" aria-hidden="false">
+<pre><code>curl -X POST https://api.o1key.com/v2/images \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "dola-seedream-5-0-pro-260628-ep",
+    "prompt": "生成一张 16:9 横版科技产品海报",
+    "size": "2816x1584",
+    "output": {
+      "format": "png"
+    },
+    "provider_options": {
+      "seedream": {
+        "watermark": false
+      }
+    }
+  }'</code></pre>
+</div>
+<div class="example-tab-panel" id="seedream-image" role="tabpanel" aria-labelledby="seedream-image-tab" aria-hidden="true">
 <pre><code>curl -X POST https://api.o1key.com/v2/images \
   -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
@@ -42,12 +83,59 @@
     "model": "dola-seedream-5-0-pro-260628-ep",
     "prompt": "保留图一人物的姿势，换上图二的套装",
     "images": [
-      {"url": "https://upload.o1key.com/uploads/subject.png"},
-      {"url": "https://upload.o1key.com/uploads/outfit.png"}
+      {
+        "url": "https://upload.o1key.com/uploads/subject.png"
+      },
+      {
+        "url": "https://upload.o1key.com/uploads/outfit.png"
+      }
     ],
     "resolution": "2K",
-    "provider_options": {"seedream": {"watermark": false}}
+    "provider_options": {
+      "seedream": {
+        "watermark": false
+      }
+    }
   }'</code></pre>
+</div>
+<div class="example-tab-panel" id="seedream-layer" role="tabpanel" aria-labelledby="seedream-layer-tab" aria-hidden="true">
+<pre><code>curl -X POST https://api.o1key.com/v2/images \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "dola-seedream-5-0-pro-260628-ep",
+    "prompt": "将主体、背景和文字拆分为可独立编辑的图层",
+    "images": [
+      {
+        "url": "https://upload.o1key.com/uploads/poster.png"
+      }
+    ],
+    "resolution": "2K",
+    "provider_options": {
+      "seedream": {
+        "layer_decomposition": true
+      }
+    }
+  }'</code></pre>
+<p class="compact-note">结果 <code>images</code> 依次为底图和各图层，按 <code>z_index</code> 排序。</p>
+</div>
+<div class="example-tab-panel" id="seedream-v55" role="tabpanel" aria-labelledby="seedream-v55-tab" aria-hidden="true">
+<pre><code>curl -X POST https://api.o1key.com/v2/images \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "dola-seedream-5-5-261028-ep",
+    "prompt": "保持构图，改成水彩风格",
+    "images": [
+      {
+        "url": "https://upload.o1key.com/uploads/scene.png"
+      }
+    ],
+    "size": "2688x1512"
+  }'</code></pre>
+</div>
+</div>
+</div>
 </doc-examples>
 </doc-endpoint>
 </doc-page>

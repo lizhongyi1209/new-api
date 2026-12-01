@@ -34,19 +34,87 @@
 </table>
 <p>不支持 <code>--stop</code>、<code>::</code> 分段加权、<code>--cref</code>、<code>--oref</code>。</p>
 
+<h3 id="mj-h-size" class="sub">输出尺寸</h3>
+<table>
+  <tr><th><code>--ar</code></th><th>标准档</th><th>加 <code>--hd</code></th></tr>
+  <tr><td>1:1</td><td>1024 × 1024</td><td>2048 × 2048</td></tr>
+  <tr><td>16:9</td><td>1456 × 816</td><td>2944 × 1648</td></tr>
+  <tr><td>9:16</td><td>816 × 1456</td><td>1648 × 2944</td></tr>
+  <tr><td>4:5</td><td>960 × 1200</td><td>约 1920 × 2400</td></tr>
+  <tr><td>3:2</td><td>1344 × 896</td><td>约 2688 × 1792</td></tr>
+  <tr><td>4:3</td><td>1232 × 928</td><td>约 2464 × 1856</td></tr>
+</table>
+<p>最高 2K，不支持 4K。</p>
+
 <h3 id="mj-h-billing" class="sub">计费</h3>
 <p>按次计费，一次任务 4 张图只扣一次：标准档（长边约 1024）与高清档（<code>--hd</code>）分别计价。提交时按高清档预扣，完成后按实际档位结算并退回差额。价格乘以令牌所属分组的倍率。</p>
 </doc-main>
 <doc-examples>
-<h3>请求</h3>
+<h3>请求示例</h3>
+<div class="example-switcher" data-example-switcher>
+<div class="example-tabs" role="tablist" aria-label="Midjourney 请求类型">
+<button type="button" class="example-tab" id="mj-text-tab" role="tab" aria-selected="true" aria-controls="mj-text">文生图</button>
+<button type="button" class="example-tab" id="mj-hd-tab" role="tab" aria-selected="false" aria-controls="mj-hd">高清档</button>
+<button type="button" class="example-tab" id="mj-image-tab" role="tab" aria-selected="false" aria-controls="mj-image">图生图</button>
+<button type="button" class="example-tab" id="mj-multi-tab" role="tab" aria-selected="false" aria-controls="mj-multi">多参考</button>
+<button type="button" class="example-tab" id="mj-draft-tab" role="tab" aria-selected="false" aria-controls="mj-draft">草图模式</button>
+</div>
+<div class="example-panels">
+<div class="example-tab-panel is-active" id="mj-text" role="tabpanel" aria-labelledby="mj-text-tab" aria-hidden="false">
+<pre><code>curl -X POST https://api.o1key.com/v2/images \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "mj-v8.2",
+    "prompt": "A misty mountain lake at sunrise --ar 16:9 --q 2"
+  }'</code></pre>
+</div>
+<div class="example-tab-panel" id="mj-hd" role="tabpanel" aria-labelledby="mj-hd-tab" aria-hidden="true">
+<pre><code>curl -X POST https://api.o1key.com/v2/images \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "mj-v8.2",
+    "prompt": "A misty mountain lake at sunrise --ar 16:9 --hd"
+  }'</code></pre>
+<p class="compact-note">长边约 2048，按高清档计费。</p>
+</div>
+<div class="example-tab-panel" id="mj-image" role="tabpanel" aria-labelledby="mj-image-tab" aria-hidden="true">
 <pre><code>curl -X POST https://api.o1key.com/v2/images \
   -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
     "model": "mj-v8.2",
     "prompt": "Replace the outfit with a black knit cardigan --ar 4:5 --iw 2 --raw",
-    "images": [{"url": "https://upload.o1key.com/uploads/portrait.png"}]
+    "images": [
+      {
+        "url": "https://upload.o1key.com/uploads/portrait.png"
+      }
+    ]
   }'</code></pre>
+</div>
+<div class="example-tab-panel" id="mj-multi" role="tabpanel" aria-labelledby="mj-multi-tab" aria-hidden="true">
+<pre><code>curl -X POST https://api.o1key.com/v2/images \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "mj-v8.2",
+    "prompt": "https://upload.o1key.com/uploads/a.jpg https://upload.o1key.com/uploads/b.jpg a fashion editorial --iw 1.5 --sref https://upload.o1key.com/uploads/style.jpg --sw 80"
+  }'</code></pre>
+<p class="compact-note">多张内容参考写在 <code>prompt</code> 开头，<code>images</code> 留空。</p>
+</div>
+<div class="example-tab-panel" id="mj-draft" role="tabpanel" aria-labelledby="mj-draft-tab" aria-hidden="true">
+<pre><code>curl -X POST https://api.o1key.com/v2/images \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "mj-v8.2",
+    "prompt": "A cozy reading nook, warm light --draft"
+  }'</code></pre>
+<p class="compact-note">张数不固定，边长约 512。</p>
+</div>
+</div>
+</div>
 </doc-examples>
 </doc-endpoint>
 </doc-page>
