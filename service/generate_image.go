@@ -1360,7 +1360,7 @@ func processGenerateImageGemini(ctx context.Context, c *gin.Context, task *model
 		"generate_image_timing: phase=response_parse task=%s request_id=%s provider=gemini channel=%d images=%d parse_ms=%.3f",
 		task.TaskID, task.PrivateData.RequestID, task.ChannelId, len(images), parseDuration.Seconds()*1000,
 	))
-	imageOutputStrategy := generateImageOutputStrategy(task, relayInfo.ChannelOtherSettings.ImageOutputStrategy)
+	imageOutputStrategy := relayInfo.ChannelOtherSettings.ImageOutputStrategy
 	images, outputTiming, err := prepareGenerateImageResultsWithStrategyTiming(ctx, images, task.Properties.RequestHost, imageOutputStrategy)
 	outputTiming.applyToAudit(audit)
 	logger.LogInfo(ctx, fmt.Sprintf(
@@ -1676,7 +1676,7 @@ func processGenerateImageOpenAI(ctx context.Context, c *gin.Context, task *model
 		"generate_image_timing: phase=response_parse task=%s request_id=%s provider=openai channel=%d images=%d parse_ms=%.3f",
 		task.TaskID, task.PrivateData.RequestID, task.ChannelId, len(images), parseDuration.Seconds()*1000,
 	))
-	imageOutputStrategy := generateImageOutputStrategy(task, relayInfo.ChannelOtherSettings.ImageOutputStrategy)
+	imageOutputStrategy := relayInfo.ChannelOtherSettings.ImageOutputStrategy
 	images, outputTiming, err := prepareGenerateImageResultsWithStrategyTiming(ctx, images, task.Properties.RequestHost, imageOutputStrategy)
 	outputTiming.applyToAudit(audit)
 	logger.LogInfo(ctx, fmt.Sprintf(
@@ -1792,13 +1792,6 @@ func (timing *generateImageOutputTiming) uploadBytes(ctx context.Context, mimeTy
 func prepareGenerateImageResultsWithStrategy(images []dto.GenerateImageData, requestHost, strategy string) ([]dto.GenerateImageData, error) {
 	out, _, err := prepareGenerateImageResultsWithStrategyTiming(context.Background(), images, requestHost, strategy)
 	return out, err
-}
-
-func generateImageOutputStrategy(task *model.Task, channelStrategy string) string {
-	if task.PrivateData.ImageGallery {
-		return dto.ImageOutputStrategyR2
-	}
-	return channelStrategy
 }
 
 func prepareGenerateImageResultsWithStrategyTiming(ctx context.Context, images []dto.GenerateImageData, requestHost, strategy string) ([]dto.GenerateImageData, generateImageOutputTiming, error) {
@@ -2023,17 +2016,6 @@ func finalizeGenerateImageTask(ctx context.Context, task *model.Task, images []d
 	task.SetData(result)
 	if len(images) > 0 && images[0].Url != "" {
 		task.PrivateData.ResultURL = images[0].Url
-	}
-	if task.PrivateData.ImageGallery {
-		task.PrivateData.ImageGalleryResults = make([]model.TaskImageGalleryResult, 0, len(images))
-		for _, image := range images {
-			if image.Url == "" {
-				continue
-			}
-			task.PrivateData.ImageGalleryResults = append(task.PrivateData.ImageGalleryResults, model.TaskImageGalleryResult{
-				URL: image.Url, MimeType: image.MimeType, OutputFormat: image.OutputFormat, Size: image.Size,
-			})
-		}
 	}
 	task.Status = model.TaskStatusSuccess
 	task.Progress = "100%"

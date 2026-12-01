@@ -19,10 +19,9 @@ import (
 )
 
 const (
-	TemporaryInputCategory               = "input"
-	TemporaryInputRetention              = TemporaryImageRetention
-	TemporaryInputMaxFileBytes           = int64(20 * 1024 * 1024)
-	PlaygroundReferenceImageMaxFileBytes = int64(10 * 1024 * 1024)
+	TemporaryInputCategory     = "input"
+	TemporaryInputRetention    = TemporaryImageRetention
+	TemporaryInputMaxFileBytes = int64(20 * 1024 * 1024)
 )
 
 var (
@@ -93,10 +92,6 @@ func StoreTemporaryInputAttachment(ctx context.Context, reader io.Reader, origin
 	return storeTemporaryInputAttachment(ctx, reader, originalFilename, TemporaryInputMaxFileBytes, "tmp/input/")
 }
 
-func StorePlaygroundReferenceImage(ctx context.Context, reader io.Reader, originalFilename string) (*TemporaryInputAttachment, error) {
-	return storeTemporaryInputAttachment(ctx, reader, originalFilename, PlaygroundReferenceImageMaxFileBytes, "gallery/input/")
-}
-
 // StoreTemporaryInputAttachmentToR2 preserves the explicit R2 entry point used
 // by Gemini fileData conversion.
 func StoreTemporaryInputAttachmentToR2(ctx context.Context, reader io.Reader, originalFilename string) (*TemporaryInputAttachment, error) {
@@ -159,9 +154,6 @@ func storeTemporaryInputAttachment(ctx context.Context, reader io.Reader, origin
 	}
 	objectKey := objectPrefix + filename
 	cacheControl := "public, max-age=3600, must-revalidate"
-	if objectPrefix == "gallery/input/" {
-		cacheControl = generatedImageCacheControl
-	}
 	putInput := &s3.PutObjectInput{
 		Bucket:        aws.String(bucket),
 		Key:           aws.String(objectKey),

@@ -589,8 +589,7 @@ func getModelRequest(c *gin.Context) (*ModelRequest, bool, error) {
 }
 
 func isPlaygroundModelRequest(path string) bool {
-	return strings.HasPrefix(path, "/pg/chat/completions") ||
-		strings.HasPrefix(path, "/pg/images/generations")
+	return strings.HasPrefix(path, "/pg/chat/completions")
 }
 
 // TokenModelLimitAllows reports whether a token model-limit map authorizes

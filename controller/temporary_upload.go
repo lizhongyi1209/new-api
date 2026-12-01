@@ -49,10 +49,6 @@ func UploadTemporaryInputAttachment(c *gin.Context) {
 	uploadTemporaryInputAttachment(c, service.TemporaryInputMaxFileBytes, service.StoreTemporaryInputAttachment)
 }
 
-func UploadPlaygroundReferenceImage(c *gin.Context) {
-	uploadTemporaryInputAttachment(c, service.PlaygroundReferenceImageMaxFileBytes, service.StorePlaygroundReferenceImage)
-}
-
 func uploadTemporaryInputAttachment(c *gin.Context, maxFileBytes int64, store func(context.Context, io.Reader, string) (*service.TemporaryInputAttachment, error)) {
 	multipartReader, err := c.Request.MultipartReader()
 	if err != nil {

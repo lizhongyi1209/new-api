@@ -137,7 +137,7 @@ func processGenerateImageVodMJ(ctx context.Context, c *gin.Context, task *model.
 		return
 	}
 
-	outputStrategy := generateImageOutputStrategy(task, relayInfo.ChannelOtherSettings.ImageOutputStrategy)
+	outputStrategy := relayInfo.ChannelOtherSettings.ImageOutputStrategy
 	stored, outputTiming, storeErr := prepareGenerateImageResultsWithStrategyTiming(ctx, images, task.Properties.RequestHost, outputStrategy)
 	if storeErr != nil {
 		failGenerateImageTask(task, fmt.Sprintf("上传图片到对象存储失败: %v", storeErr))

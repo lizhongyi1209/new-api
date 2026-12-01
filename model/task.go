@@ -193,21 +193,6 @@ type TaskImageGalleryOptions struct {
 	ThinkingLevel string `json:"thinking_level,omitempty"`
 }
 
-// ListImageGalleryCandidates reads only metadata, never the potentially large
-// data column. Filtering the private JSON marker is done by the caller so the
-// query stays portable across SQLite, MySQL, and PostgreSQL.
-func ListImageGalleryCandidates(userID int, beforeID int64, limit int) ([]Task, error) {
-	query := DB.Model(&Task{}).
-		Select("id", "task_id", "submit_time", "finish_time", "properties", "private_data").
-		Where("user_id = ? AND platform = ? AND status = ?", userID, constant.TaskPlatformGenerateImage, TaskStatusSuccess)
-	if beforeID > 0 {
-		query = query.Where("id < ?", beforeID)
-	}
-	var tasks []Task
-	err := query.Order("id DESC").Limit(limit).Find(&tasks).Error
-	return tasks, err
-}
-
 // TaskExecutionSnapshot contains only credential-free provenance. Plugin
 // source, request bodies, and channel secrets must never be stored here.
 type TaskExecutionSnapshot struct {
