@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"sort"
 	"strconv"
@@ -19,6 +20,7 @@ import (
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	kitdto "github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-gonic/gin"
 )
 
@@ -497,6 +499,7 @@ func buildImageTaskV2(task *model.Task) dto.ImageTaskV2 {
 		completedAt := task.FinishTime
 		result.CompletedAt = &completedAt
 	}
+	result.Billing = imageTaskV2Billing(task.Quota)
 	if task.Status == model.TaskStatusFailure {
 		result.Error = imageTaskV2FailureError(task)
 		result.Usage = &dto.ImageTaskV2Usage{Images: 0, Requested: requested}
@@ -517,7 +520,27 @@ func buildImageTaskV2(task *model.Task) dto.ImageTaskV2 {
 		}
 	}
 	result.Usage = &dto.ImageTaskV2Usage{Images: len(result.Images), Requested: requested}
+	if usage := task.PrivateData.ImageUsage; usage != nil {
+		inputTokens, outputTokens, imageOutputTokens := usage.InputTokens, usage.OutputTokens, usage.ImageOutputTokens
+		result.Usage.InputTokens = &inputTokens
+		result.Usage.OutputTokens = &outputTokens
+		if imageOutputTokens > 0 {
+			result.Usage.ImageOutputTokens = &imageOutputTokens
+		}
+	}
 	return result
+}
+
+// imageTaskV2Billing converts a task's settled quota into the site's display
+// currency: CNY when prices are shown in yuan, otherwise USD.
+func imageTaskV2Billing(quota int) *dto.ImageTaskV2Bill {
+	amount := float64(quota) / common.QuotaPerUnit
+	currency := "USD"
+	if operation_setting.IsCNYDisplay() {
+		amount *= operation_setting.GetUsdToCurrencyRate(operation_setting.USDExchangeRate)
+		currency = "CNY"
+	}
+	return &dto.ImageTaskV2Bill{Amount: math.Round(amount*1e6) / 1e6, Currency: currency, Quota: quota}
 }
 
 // imageTaskV2FailureError classifies a failed task for the client. Message

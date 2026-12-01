@@ -71,6 +71,7 @@ type ImageTaskV2 struct {
 	CompletedAt *int64             `json:"completed_at"`
 	Images      []ImageTaskV2Image `json:"images"`
 	Usage       *ImageTaskV2Usage  `json:"usage"`
+	Billing     *ImageTaskV2Bill   `json:"billing"`
 	Metadata    map[string]string  `json:"metadata,omitempty"`
 	Error       *ImageTaskV2Error  `json:"error"`
 }
@@ -89,8 +90,19 @@ type ImageTaskV2Image struct {
 }
 
 type ImageTaskV2Usage struct {
-	Images    int `json:"images"`
-	Requested int `json:"requested,omitempty"`
+	Images            int  `json:"images"`
+	Requested         int  `json:"requested,omitempty"`
+	InputTokens       *int `json:"input_tokens,omitempty"`
+	OutputTokens      *int `json:"output_tokens,omitempty"`
+	ImageOutputTokens *int `json:"image_output_tokens,omitempty"`
+}
+
+// ImageTaskV2Bill is what the task finally cost the key: the settled charge
+// after the group multiplier, 0 after a refund.
+type ImageTaskV2Bill struct {
+	Amount   float64 `json:"amount"`
+	Currency string  `json:"currency"`
+	Quota    int     `json:"quota"`
 }
 
 // ImageTaskV2Error describes a rejected request or a failed task. Retryable

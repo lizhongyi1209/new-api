@@ -65,6 +65,7 @@
   "completed_at": null,
   "images": [],
   "usage": null,
+  "billing": null,
   "error": null
 }</code></pre>
 <h3>错误 <span class="pill danger">400</span></h3>
@@ -88,7 +89,8 @@
   <tr><th>字段</th><th>说明</th></tr>
   <tr><td><code>status</code></td><td><code>queued</code>、<code>running</code>、<code>succeeded</code>、<code>failed</code>。</td></tr>
   <tr><td><code>images[]</code></td><td><code>url</code> 或 <code>b64_json</code>，以及 <code>mime_type</code>、<code>width</code>、<code>height</code>。</td></tr>
-  <tr><td><code>usage</code></td><td><code>images</code> 实际张数，<code>requested</code> 请求张数。按实际张数计费。</td></tr>
+  <tr><td><code>usage</code></td><td><code>images</code> 实际张数，<code>requested</code> 请求张数；成功时另有上游报告的 <code>input_tokens</code>、<code>output_tokens</code>（含图像输出）和 <code>image_output_tokens</code>，按张计价的模型可能为 0。</td></tr>
+  <tr><td><code>billing</code></td><td>任务结束后的实际扣费：<code>amount</code>（已乘分组倍率）、<code>currency</code>、<code>quota</code>（额度）。失败退款后为 0；未结束时为 <code>null</code>。</td></tr>
   <tr><td><code>error</code></td><td>失败时为 <code>{code, message, retryable}</code>。</td></tr>
 </table>
 <p>结果返回 <code>url</code> 还是 <code>b64_json</code>，由令牌的「结果存储」设置决定。</p>
@@ -122,7 +124,14 @@
   "images": [
     {"url": "https://.../task_8KqZ3xLm-0.png", "mime_type": "image/png"}
   ],
-  "usage": {"images": 1, "requested": 1},
+  "usage": {
+    "images": 1,
+    "requested": 1,
+    "input_tokens": 12,
+    "output_tokens": 1329,
+    "image_output_tokens": 1120
+  },
+  "billing": {"amount": 0.821592, "currency": "CNY", "quota": 410796},
   "error": null
 }</code></pre>
 <h3>失败 <span class="pill danger">200</span></h3>
@@ -131,6 +140,7 @@
   "status": "failed",
   "images": [],
   "usage": {"images": 0, "requested": 1},
+  "billing": {"amount": 0, "currency": "CNY", "quota": 0},
   "error": {
     "code": "no_image_generated",
     "message": "上游未返回图片数据",

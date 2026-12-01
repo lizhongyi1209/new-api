@@ -2112,9 +2112,14 @@ func finalizeGenerateImageTask(ctx context.Context, task *model.Task, images []d
 	task.Progress = "100%"
 	task.FinishTime = time.Now().Unix()
 	clearImageTaskReplayRequest(task)
-	resultUpdateStartedAt := time.Now()
-	_ = task.Update()
-	resultUpdateDuration := time.Since(resultUpdateStartedAt)
+	imageOutputTokens, _ := tokenDetails["image_output_tokens"].(int)
+	task.PrivateData.ImageUsage = &model.ImageTaskUsage{
+		InputTokens: promptTokens, OutputTokens: completionTokens, ImageOutputTokens: imageOutputTokens,
+	}
+	// The result, SUCCESS and the settled charge are stored together by the
+	// settlement and the final update below, so a reader never sees SUCCESS
+	// with the pre-consumed amount.
+	var resultUpdateDuration time.Duration
 
 	// 完成后用真实用量重新结算差额（tiered_expr 或按 token 模型）
 	if tokenDetails == nil {

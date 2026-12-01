@@ -11,6 +11,7 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -250,4 +251,35 @@ func TestImageModelCapabilities(t *testing.T) {
 	}
 	_, ok = imageModelCapability("gemini-nano-banana-2.1-sp")
 	assert.True(t, ok)
+}
+
+func TestImageTaskV2ReportsTokensAndTheSettledCharge(t *testing.T) {
+	general := operation_setting.GetGeneralSetting()
+	originalDisplay, originalRate := general.QuotaDisplayType, operation_setting.USDExchangeRate
+	t.Cleanup(func() {
+		general.QuotaDisplayType = originalDisplay
+		operation_setting.USDExchangeRate = originalRate
+	})
+	general.QuotaDisplayType = operation_setting.QuotaDisplayTypeCNY
+	operation_setting.USDExchangeRate = 1
+
+	succeeded := &model.Task{TaskID: "task_billed", Status: model.TaskStatusSuccess, Quota: 410796}
+	succeeded.PrivateData.ImageUsage = &model.ImageTaskUsage{InputTokens: 12, OutputTokens: 1329, ImageOutputTokens: 1120}
+	succeeded.SetData(dto.GenerateImageResult{Images: []dto.GenerateImageData{{Url: "https://cdn.example/a.png"}}})
+	result := buildImageTaskV2(succeeded)
+	require.NotNil(t, result.Usage.InputTokens)
+	assert.Equal(t, 12, *result.Usage.InputTokens)
+	assert.Equal(t, 1329, *result.Usage.OutputTokens)
+	assert.Equal(t, 1120, *result.Usage.ImageOutputTokens)
+	assert.Equal(t, &dto.ImageTaskV2Bill{Amount: 0.821592, Currency: "CNY", Quota: 410796}, result.Billing)
+
+	// A failed task is refunded, so it reports a zero charge.
+	failed := &model.Task{Status: model.TaskStatusFailure, Quota: 0, FailReason: "上游未返回图片数据"}
+	assert.Equal(t, &dto.ImageTaskV2Bill{Amount: 0, Currency: "CNY", Quota: 0}, buildImageTaskV2(failed).Billing)
+
+	// Unfinished tasks carry no charge yet.
+	assert.Nil(t, buildImageTaskV2(&model.Task{Status: model.TaskStatusInProgress, Quota: 6000}).Billing)
+
+	general.QuotaDisplayType = operation_setting.QuotaDisplayTypeUSD
+	assert.Equal(t, "USD", buildImageTaskV2(succeeded).Billing.Currency)
 }
