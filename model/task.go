@@ -117,6 +117,13 @@ func (m Properties) Value() (driver.Value, error) {
 	return string(b), nil
 }
 
+// ImageTaskAPI records what a /v2/images submission returns with the task.
+type ImageTaskAPI struct {
+	Version         string            `json:"version"`
+	Metadata        map[string]string `json:"metadata,omitempty"`
+	RequestedImages int               `json:"requested_images,omitempty"`
+}
+
 // ImageTaskReplay keeps what an asynchronous image task needs to run again
 // after the process executing it stopped. Request is the client request with
 // inline images moved to object storage where possible; it is cleared once the
@@ -146,6 +153,7 @@ type TaskPrivateData struct {
 	GenerateImageTiming          *GenerateImageTimingAudit `json:"generate_image_timing,omitempty"`           // 统一异步生图的分段耗时与流量审计
 	ImageReplay                  *ImageTaskReplay          `json:"image_replay,omitempty"`                    // 异步生图重跑所需的请求与执行记录
 	OutputStorage                string                    `json:"output_storage,omitempty"`                  // 提交时令牌的「结果存储」选择，完成时优先于渠道输出策略
+	ImageAPI                     *ImageTaskAPI             `json:"image_api,omitempty"`                       // 通过 /v2/images 提交的任务：回显的 metadata 与请求张数
 	// 计费上下文：用于异步退款/差额结算（轮询阶段读取）
 	BillingSource  string              `json:"billing_source,omitempty"`  // "wallet" 或 "subscription"
 	SubscriptionId int                 `json:"subscription_id,omitempty"` // 订阅 ID，用于订阅退款

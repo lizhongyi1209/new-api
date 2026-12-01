@@ -274,6 +274,18 @@ func SetRelayRouter(router *gin.Engine) {
 		asyncImageRouter.POST("/generateImage", controller.GenerateImageSubmit)
 	}
 
+	// Image tasks v2: submit selects a channel; reads and the model list do not.
+	imageV2Router := router.Group("/v2")
+	imageV2Router.Use(middleware.RouteTag("relay"))
+	imageV2Router.Use(middleware.SystemPerformanceCheck())
+	imageV2Router.Use(middleware.TokenAuth())
+	{
+		imageV2Router.POST("/images", middleware.Distribute(), controller.SubmitImageTaskV2)
+		imageV2Router.GET("/images", controller.ListImageTasksV2)
+		imageV2Router.GET("/images/:id", controller.GetImageTaskV2)
+		imageV2Router.GET("/image/models", controller.ListImageModelsV2)
+	}
+
 	// Async Gemini submit — needs Distribute() for channel selection
 	asyncGeminiRouter := router.Group("/async/v1beta")
 	asyncGeminiRouter.Use(middleware.RouteTag("relay"))

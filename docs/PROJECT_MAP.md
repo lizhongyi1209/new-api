@@ -446,6 +446,16 @@ Aliases: 异步生图重启续跑, 任务中断重跑, 换渠道重试, image ta
 - `POST /async/v1/images/generations` was removed on 2026-12-01 (no calls since 2026-09-11); `GET /async/v1/tasks/:id` still serves its `unified_image` history.
 - Regression coverage: `service/generate_image_recovery_test.go`.
 
+## Image tasks v2 (`/v2/images`)
+
+Aliases: 异步生图 v2, 新版生图接口, `/v2/images`, `/v2/image/models`, Idempotency-Key, image.task.
+
+- Routes: `router/relay-router.go` — `POST /v2/images` (with `Distribute()`), `GET /v2/images/:id`, `GET /v2/images?ids=` (up to 50), `GET /v2/image/models`. Handlers and request/response mapping: `controller/image_task_v2.go`; DTOs: `dto/image_task_v2.go`.
+- A v2 request maps onto `dto.GenerateImageRequest` and runs through the same validation, billing, replay and worker as `/async/v1/generateImage` (`submitGenerateImageTask` in `controller/generate_image.go`), so prices and execution match v1. Unknown members at any level answer 400 `unknown_parameter`; provider options sit under `provider_options.{gemini|openai|seedream}` and must match the model family.
+- Idempotency: `model/image_task_idempotency.go` (table `image_task_idempotencies`, 24-hour keys, cleared by the image task recovery loop). Echoed `metadata` and the requested count live in `task.PrivateData.ImageAPI`.
+- The task object maps statuses to `queued` / `running` / `succeeded` / `failed` and failures to stable `error.code` values with `retryable`; it never exposes upstream ids, channels or quota. The model list reuses `tokenVisibleModelNames` (`controller/model.go`) and the per-family capability table in `imageModelCapability`.
+- Regression coverage: `controller/image_task_v2_test.go`.
+
 ## Seedream unified asynchronous image generation
 
 Aliases: Seedream 5.0 Pro, Seedream 5.5, `dola-seedream-5-0-pro-260628-ep`, `dola-seedream-5-5-261028-ep`, `/async/v1/generateImage`, Seedream 图生图, TokenMart image.

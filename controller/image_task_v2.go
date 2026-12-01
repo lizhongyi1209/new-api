@@ -1,0 +1,616 @@
+package controller
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/dto"
+	"github.com/QuantumNous/new-api/logger"
+	"github.com/QuantumNous/new-api/model"
+	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	kitdto "github.com/QuantumNous/new-api/relaykit/dto"
+	"github.com/QuantumNous/new-api/service"
+	"github.com/gin-gonic/gin"
+)
+
+const (
+	imageTaskV2Object         = "image.task"
+	imageTaskV2MaxBatch       = 50
+	imageTaskV2MaxMetadata    = 16
+	imageTaskV2MetadataKeyMax = 64
+	imageTaskV2MetadataValMax = 512
+	imageTaskV2IdemKeyMax     = 128
+	imageTaskV2PollSeconds    = "3"
+)
+
+// Model families of /v2/images. Each family owns one provider_options key.
+const (
+	imageFamilyGemini     = "gemini"
+	imageFamilyOpenAI     = "openai"
+	imageFamilySeedream   = "seedream"
+	imageFamilyMidjourney = "midjourney"
+)
+
+// imageTaskV2Fields lists the members each object of a v2 request may carry;
+// anything else is rejected so a misspelled parameter never fails silently.
+var imageTaskV2Fields = map[string][]string{
+	"":                          {"model", "prompt", "n", "images", "resolution", "aspect_ratio", "size", "quality", "output", "provider_options", "metadata"},
+	"images[]":                  {"url", "data", "mime_type"},
+	"output":                    {"format", "compression", "background"},
+	"provider_options":          {imageFamilyGemini, imageFamilyOpenAI, imageFamilySeedream},
+	"provider_options.gemini":   {"response_modalities", "media_resolution", "thinking_level", "include_thoughts", "google_search"},
+	"provider_options.openai":   {"moderation", "input_fidelity", "complexity", "mask", "markup", "frame_count", "frame_duration_ms"},
+	"provider_options.seedream": {"watermark", "layer_decomposition"},
+}
+
+func imageModelFamily(modelName string) string {
+	name := strings.ToLower(strings.TrimSpace(modelName))
+	switch {
+	case strings.HasPrefix(name, "gemini"), strings.HasPrefix(name, "nano-banana"):
+		return imageFamilyGemini
+	case strings.HasPrefix(name, "gpt-image"):
+		return imageFamilyOpenAI
+	case strings.HasPrefix(name, "dola-seedream"):
+		return imageFamilySeedream
+	case strings.HasPrefix(name, "mj-"):
+		return imageFamilyMidjourney
+	}
+	return ""
+}
+
+func imageTaskV2Reject(c *gin.Context, status int, apiErr dto.ImageTaskV2Error) {
+	c.JSON(status, gin.H{"error": apiErr})
+}
+
+func invalidImageTaskV2(param, message string) *dto.ImageTaskV2Error {
+	return &dto.ImageTaskV2Error{Code: "invalid_request", Param: param, Message: message}
+}
+
+// SubmitImageTaskV2 handles POST /v2/images: it validates the request, reserves
+// quota, creates the task and answers 202 with the queued task object.
+func SubmitImageTaskV2(c *gin.Context) {
+	handlerStartedAt := time.Now()
+	relaycommon.CaptureClientRequestSnapshot(c)
+
+	var body []byte
+	storage, err := common.GetBodyStorage(c)
+	if err == nil {
+		body, err = storage.Bytes()
+	}
+	if err != nil {
+		imageTaskV2Reject(c, http.StatusBadRequest, *invalidImageTaskV2("", fmt.Sprintf("could not read the request body: %v", err)))
+		return
+	}
+	v2Req, apiErr := decodeImageTaskV2Request(body)
+	if apiErr != nil {
+		imageTaskV2Reject(c, http.StatusBadRequest, *apiErr)
+		return
+	}
+	req, apiErr := imageTaskV2ToGenerateImageRequest(v2Req)
+	if apiErr != nil {
+		imageTaskV2Reject(c, http.StatusBadRequest, *apiErr)
+		return
+	}
+	if err := service.ValidateGenerateImageRequest(req); err != nil {
+		imageTaskV2Reject(c, http.StatusBadRequest, *invalidImageTaskV2(imageTaskV2ErrorParam(err.Error()), err.Error()))
+		return
+	}
+	asyncReq := service.GenerateImageToAsyncRequest(req)
+	if err := service.ValidateAsyncImageReferences(asyncReq); err != nil {
+		imageTaskV2Reject(c, http.StatusBadRequest, dto.ImageTaskV2Error{
+			Code: "reference_unreadable", Param: "images", Message: err.Error(),
+		})
+		return
+	}
+
+	userID := c.GetInt("id")
+	var idempotency *model.ImageTaskIdempotency
+	if key := strings.TrimSpace(c.GetHeader("Idempotency-Key")); key != "" {
+		if len(key) > imageTaskV2IdemKeyMax {
+			imageTaskV2Reject(c, http.StatusBadRequest, *invalidImageTaskV2("Idempotency-Key",
+				fmt.Sprintf("Idempotency-Key must be at most %d characters", imageTaskV2IdemKeyMax)))
+			return
+		}
+		digest := sha256.Sum256(body)
+		requestHash := hex.EncodeToString(digest[:])
+		record, created, err := model.ReserveImageTaskIdempotencyKey(userID, key, requestHash)
+		if err != nil {
+			imageTaskV2Reject(c, http.StatusInternalServerError, dto.ImageTaskV2Error{Code: "internal_error", Message: "could not check the Idempotency-Key", Retryable: true})
+			return
+		}
+		if !created {
+			replayImageTaskV2Idempotency(c, userID, record, requestHash)
+			return
+		}
+		idempotency = record
+	}
+
+	requested := 1
+	if req.N != nil {
+		requested = int(*req.N)
+	}
+	task, submitErr := submitGenerateImageTask(c, req, asyncReq, handlerStartedAt, func(task *model.Task) {
+		task.PrivateData.ImageAPI = &model.ImageTaskAPI{Version: "v2", Metadata: v2Req.Metadata, RequestedImages: requested}
+	})
+	if submitErr != nil {
+		if idempotency != nil {
+			_ = model.ReleaseImageTaskIdempotencyKey(idempotency.Id)
+		}
+		imageTaskV2Reject(c, submitErr.status, imageTaskV2SubmitError(submitErr))
+		return
+	}
+	if idempotency != nil {
+		if err := model.BindImageTaskIdempotencyKey(idempotency.Id, task.TaskID); err != nil {
+			logger.LogWarn(c, fmt.Sprintf("image v2: bind Idempotency-Key to task %s failed: %v", task.TaskID, err))
+		}
+	}
+	c.Header("Location", "/v2/images/"+task.TaskID)
+	c.Header("Retry-After", imageTaskV2PollSeconds)
+	c.JSON(http.StatusAccepted, buildImageTaskV2(task))
+}
+
+func replayImageTaskV2Idempotency(c *gin.Context, userID int, record *model.ImageTaskIdempotency, requestHash string) {
+	if record.RequestHash != requestHash {
+		imageTaskV2Reject(c, http.StatusConflict, dto.ImageTaskV2Error{
+			Code: "idempotency_conflict", Param: "Idempotency-Key",
+			Message: "this Idempotency-Key was used with a different request body",
+		})
+		return
+	}
+	if record.TaskID == "" {
+		c.Header("Retry-After", "1")
+		imageTaskV2Reject(c, http.StatusConflict, dto.ImageTaskV2Error{
+			Code: "idempotency_in_progress", Param: "Idempotency-Key", Retryable: true,
+			Message: "the first request with this Idempotency-Key is still being processed",
+		})
+		return
+	}
+	task, exists, err := model.GetByTaskId(userID, record.TaskID)
+	if err != nil || !exists {
+		imageTaskV2Reject(c, http.StatusInternalServerError, dto.ImageTaskV2Error{Code: "internal_error", Message: "could not load the task of this Idempotency-Key", Retryable: true})
+		return
+	}
+	c.Header("Location", "/v2/images/"+task.TaskID)
+	c.JSON(http.StatusOK, buildImageTaskV2(task))
+}
+
+func imageTaskV2SubmitError(submitErr *generateImageSubmitError) dto.ImageTaskV2Error {
+	apiErr := dto.ImageTaskV2Error{Code: submitErr.code, Message: submitErr.message}
+	switch {
+	case apiErr.Code != "":
+	case submitErr.errType == "invalid_request_error":
+		apiErr.Code = "invalid_request"
+	default:
+		apiErr.Code = "internal_error"
+	}
+	apiErr.Retryable = submitErr.status == http.StatusTooManyRequests || submitErr.status >= http.StatusInternalServerError
+	return apiErr
+}
+
+// decodeImageTaskV2Request rejects unknown members at every level before
+// decoding, then bounds the echoed metadata.
+func decodeImageTaskV2Request(body []byte) (*dto.ImageTaskV2Request, *dto.ImageTaskV2Error) {
+	var raw map[string]json.RawMessage
+	if err := common.Unmarshal(body, &raw); err != nil {
+		return nil, invalidImageTaskV2("", "the request body must be a JSON object")
+	}
+	if apiErr := checkImageTaskV2Members(raw, ""); apiErr != nil {
+		return nil, apiErr
+	}
+	if images, ok := raw["images"]; ok {
+		var items []map[string]json.RawMessage
+		if err := common.Unmarshal(images, &items); err != nil {
+			return nil, invalidImageTaskV2("images", "images must be an array of objects with url, or data and mime_type")
+		}
+		for i, item := range items {
+			if apiErr := checkImageTaskV2Members(item, "images[]"); apiErr != nil {
+				apiErr.Param = strings.Replace(apiErr.Param, "images[]", fmt.Sprintf("images[%d]", i), 1)
+				return nil, apiErr
+			}
+		}
+	}
+	for _, object := range []string{"output", "provider_options"} {
+		value, ok := raw[object]
+		if !ok {
+			continue
+		}
+		var members map[string]json.RawMessage
+		if err := common.Unmarshal(value, &members); err != nil {
+			return nil, invalidImageTaskV2(object, object+" must be an object")
+		}
+		if apiErr := checkImageTaskV2Members(members, object); apiErr != nil {
+			return nil, apiErr
+		}
+		if object != "provider_options" {
+			continue
+		}
+		for family, options := range members {
+			var optionMembers map[string]json.RawMessage
+			if err := common.Unmarshal(options, &optionMembers); err != nil {
+				return nil, invalidImageTaskV2("provider_options."+family, "provider_options."+family+" must be an object")
+			}
+			if apiErr := checkImageTaskV2Members(optionMembers, "provider_options."+family); apiErr != nil {
+				return nil, apiErr
+			}
+		}
+	}
+
+	var req dto.ImageTaskV2Request
+	if err := common.Unmarshal(body, &req); err != nil {
+		return nil, invalidImageTaskV2("", fmt.Sprintf("invalid request: %v", err))
+	}
+	if len(req.Metadata) > imageTaskV2MaxMetadata {
+		return nil, invalidImageTaskV2("metadata", fmt.Sprintf("metadata holds at most %d keys", imageTaskV2MaxMetadata))
+	}
+	for key, value := range req.Metadata {
+		if key == "" || len(key) > imageTaskV2MetadataKeyMax || len(value) > imageTaskV2MetadataValMax {
+			return nil, invalidImageTaskV2("metadata", fmt.Sprintf("metadata keys must be 1-%d characters and values at most %d characters",
+				imageTaskV2MetadataKeyMax, imageTaskV2MetadataValMax))
+		}
+	}
+	return &req, nil
+}
+
+func checkImageTaskV2Members(members map[string]json.RawMessage, object string) *dto.ImageTaskV2Error {
+	allowed := imageTaskV2Fields[object]
+	names := make([]string, 0, len(members))
+	for name := range members {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		known := false
+		for _, candidate := range allowed {
+			if candidate == name {
+				known = true
+				break
+			}
+		}
+		if known {
+			continue
+		}
+		param := name
+		if object != "" {
+			param = object + "." + name
+		}
+		return &dto.ImageTaskV2Error{Code: "unknown_parameter", Param: param, Message: fmt.Sprintf("unknown parameter: %s", param)}
+	}
+	return nil
+}
+
+// imageTaskV2ToGenerateImageRequest maps a v2 request onto the unified image
+// request, so both API versions share validation, billing and execution.
+func imageTaskV2ToGenerateImageRequest(v2 *dto.ImageTaskV2Request) (*dto.GenerateImageRequest, *dto.ImageTaskV2Error) {
+	family := imageModelFamily(v2.Model)
+	if strings.TrimSpace(v2.Model) == "" {
+		return nil, invalidImageTaskV2("model", "model is required")
+	}
+	if family == "" {
+		return nil, &dto.ImageTaskV2Error{Code: "unsupported_model", Param: "model", Message: fmt.Sprintf("model %s is not served by /v2/images", v2.Model)}
+	}
+	req := &dto.GenerateImageRequest{
+		Model:       v2.Model,
+		Prompt:      v2.Prompt,
+		N:           v2.N,
+		AspectRatio: strings.TrimSpace(v2.AspectRatio),
+		Quality:     v2.Quality,
+	}
+	resolution, size := strings.TrimSpace(v2.Resolution), strings.TrimSpace(v2.Size)
+	switch {
+	case resolution != "" && size != "":
+		return nil, invalidImageTaskV2("size", "send either resolution (with aspect_ratio) or size, not both")
+	case resolution != "":
+		req.Size = resolution
+	default:
+		req.Size = size
+	}
+	if family == imageFamilyGemini && v2.N != nil && *v2.N != 1 {
+		return nil, invalidImageTaskV2("n", "n must be 1 for Gemini image models")
+	}
+	for i, input := range v2.Images {
+		url, data := strings.TrimSpace(input.URL), strings.TrimSpace(input.Data)
+		switch {
+		case url != "" && data == "":
+			value := url
+			req.Images = append(req.Images, dto.GenerateImageInput{Value: &value})
+		case data != "" && url == "":
+			mimeType := strings.TrimSpace(input.MimeType)
+			if mimeType == "" {
+				return nil, invalidImageTaskV2(fmt.Sprintf("images[%d].mime_type", i), "mime_type is required with data")
+			}
+			req.Images = append(req.Images, dto.GenerateImageInput{InlineData: &dto.GenerateImageInlineData{MimeType: mimeType, Data: data}})
+		default:
+			return nil, invalidImageTaskV2(fmt.Sprintf("images[%d]", i), "each image needs exactly one of url or data")
+		}
+	}
+	if output := v2.Output; output != nil {
+		req.OutputFormat = output.Format
+		req.OutputCompression = output.Compression
+		req.Background = output.Background
+	}
+	if options := v2.ProviderOptions; options != nil {
+		for name, present := range map[string]bool{
+			imageFamilyGemini:   options.Gemini != nil,
+			imageFamilyOpenAI:   options.OpenAI != nil,
+			imageFamilySeedream: options.Seedream != nil,
+		} {
+			if present && name != family {
+				return nil, invalidImageTaskV2("provider_options."+name,
+					fmt.Sprintf("provider_options.%s does not apply to %s; this model takes provider_options.%s", name, v2.Model, family))
+			}
+		}
+		if gemini := options.Gemini; gemini != nil {
+			req.ResponseModalities = gemini.ResponseModalities
+			req.MediaResolution = gemini.MediaResolution
+			req.ThinkingLevel = gemini.ThinkingLevel
+			req.IncludeThoughts = gemini.IncludeThoughts
+			req.GoogleSearch = gemini.GoogleSearch
+		}
+		if openai := options.OpenAI; openai != nil {
+			req.Moderation = openai.Moderation
+			req.InputFidelity = openai.InputFidelity
+			req.Complexity = openai.Complexity
+			req.Mask = openai.Mask
+			req.Markup = openai.Markup
+			req.FrameCount = openai.FrameCount
+			req.FrameDurationMs = openai.FrameDurationMs
+		}
+		if seedream := options.Seedream; seedream != nil {
+			req.Watermark = seedream.Watermark
+			req.LayerDecomposition = seedream.LayerDecomposition
+		}
+	}
+	return req, nil
+}
+
+// imageTaskV2ErrorParam names the request field a validation message is
+// about when the message starts with it ("n must be ...", "images[0]: ...").
+func imageTaskV2ErrorParam(message string) string {
+	field := message
+	if i := strings.IndexAny(field, " :"); i > 0 {
+		field = field[:i]
+	}
+	if strings.HasPrefix(field, "images[") {
+		return field
+	}
+	for object, members := range imageTaskV2Fields {
+		for _, member := range members {
+			if member != field {
+				continue
+			}
+			if object == "" || object == "images[]" {
+				return field
+			}
+			return object + "." + field
+		}
+	}
+	switch field {
+	case "output_format":
+		return "output.format"
+	case "output_compression":
+		return "output.compression"
+	case "background":
+		return "output.background"
+	}
+	return ""
+}
+
+// GetImageTaskV2 handles GET /v2/images/:id.
+func GetImageTaskV2(c *gin.Context) {
+	task, exists, err := model.GetByTaskId(c.GetInt("id"), c.Param("id"))
+	if err != nil {
+		imageTaskV2Reject(c, http.StatusInternalServerError, dto.ImageTaskV2Error{Code: "internal_error", Message: "could not load the task", Retryable: true})
+		return
+	}
+	if !exists || task.Platform != constant.TaskPlatformGenerateImage {
+		imageTaskV2Reject(c, http.StatusNotFound, dto.ImageTaskV2Error{Code: "not_found", Param: "id", Message: "task not found"})
+		return
+	}
+	result := buildImageTaskV2(task)
+	if result.Status == "queued" || result.Status == "running" {
+		c.Header("Retry-After", imageTaskV2PollSeconds)
+	}
+	c.JSON(http.StatusOK, result)
+}
+
+// ListImageTasksV2 handles GET /v2/images?ids=a,b: up to 50 of the caller's
+// tasks in one poll. Unknown ids are left out.
+func ListImageTasksV2(c *gin.Context) {
+	ids := make([]string, 0)
+	seen := make(map[string]bool)
+	for _, id := range strings.Split(c.Query("ids"), ",") {
+		id = strings.TrimSpace(id)
+		if id != "" && !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		imageTaskV2Reject(c, http.StatusBadRequest, *invalidImageTaskV2("ids", "ids is required, as comma-separated task ids"))
+		return
+	}
+	if len(ids) > imageTaskV2MaxBatch {
+		imageTaskV2Reject(c, http.StatusBadRequest, *invalidImageTaskV2("ids", fmt.Sprintf("ids holds at most %d task ids", imageTaskV2MaxBatch)))
+		return
+	}
+	tasks, err := model.GetByTaskIdsForPlatforms(c.GetInt("id"), []constant.TaskPlatform{constant.TaskPlatformGenerateImage}, ids)
+	if err != nil {
+		imageTaskV2Reject(c, http.StatusInternalServerError, dto.ImageTaskV2Error{Code: "internal_error", Message: "could not load the tasks", Retryable: true})
+		return
+	}
+	order := make(map[string]int, len(ids))
+	for i, id := range ids {
+		order[id] = i
+	}
+	sort.Slice(tasks, func(i, j int) bool { return order[tasks[i].TaskID] < order[tasks[j].TaskID] })
+	list := dto.ImageTaskV2List{Object: "list", Data: make([]dto.ImageTaskV2, 0, len(tasks))}
+	for _, task := range tasks {
+		list.Data = append(list.Data, buildImageTaskV2(task))
+	}
+	c.JSON(http.StatusOK, list)
+}
+
+// buildImageTaskV2 renders a unified image task, from either API version, as
+// the v2 task object. It never exposes upstream ids, channels or quota.
+func buildImageTaskV2(task *model.Task) dto.ImageTaskV2 {
+	result := dto.ImageTaskV2{
+		ID:        task.TaskID,
+		Object:    imageTaskV2Object,
+		Model:     task.Properties.OriginModelName,
+		CreatedAt: task.SubmitTime,
+		Images:    []dto.ImageTaskV2Image{},
+	}
+	if task.StartTime > 0 {
+		startedAt := task.StartTime
+		result.StartedAt = &startedAt
+	}
+	requested := 0
+	if api := task.PrivateData.ImageAPI; api != nil {
+		result.Metadata = api.Metadata
+		requested = api.RequestedImages
+	}
+	switch task.Status {
+	case model.TaskStatusSuccess:
+		result.Status = "succeeded"
+	case model.TaskStatusFailure:
+		result.Status = "failed"
+	case model.TaskStatusInProgress:
+		result.Status = "running"
+	default:
+		result.Status = "queued"
+	}
+	if task.Status != model.TaskStatusSuccess && task.Status != model.TaskStatusFailure {
+		return result
+	}
+	if task.FinishTime > 0 {
+		completedAt := task.FinishTime
+		result.CompletedAt = &completedAt
+	}
+	if task.Status == model.TaskStatusFailure {
+		result.Error = imageTaskV2FailureError(task)
+		result.Usage = &dto.ImageTaskV2Usage{Images: 0, Requested: requested}
+		return result
+	}
+	var stored dto.GenerateImageResult
+	if err := common.Unmarshal(task.Data, &stored); err == nil {
+		for _, image := range stored.Images {
+			rendered := dto.ImageTaskV2Image{
+				URL: image.Url, B64JSON: image.B64Json, MimeType: image.MimeType, OutputFormat: image.OutputFormat,
+				ZIndex: image.ZIndex, BoundingBox: image.BoundingBox, Name: image.Name, Description: image.Description,
+			}
+			if width, height, ok := strings.Cut(image.Size, "x"); ok {
+				rendered.Width, _ = strconv.Atoi(width)
+				rendered.Height, _ = strconv.Atoi(height)
+			}
+			result.Images = append(result.Images, rendered)
+		}
+	}
+	result.Usage = &dto.ImageTaskV2Usage{Images: len(result.Images), Requested: requested}
+	return result
+}
+
+// imageTaskV2FailureError classifies a failed task for the client. Message
+// keeps the recorded failure reason; retryable says whether resubmitting the
+// same request can succeed.
+func imageTaskV2FailureError(task *model.Task) *dto.ImageTaskV2Error {
+	reason := task.FailReason
+	apiErr := &dto.ImageTaskV2Error{Code: "generation_failed", Message: reason}
+	detail := task.PrivateData.ErrorDetail
+	switch {
+	case strings.Contains(reason, "执行中断"):
+		apiErr.Code, apiErr.Retryable = "interrupted", true
+	case strings.HasPrefix(reason, "任务超时"):
+		apiErr.Code, apiErr.Retryable = "timeout", true
+	case strings.Contains(reason, "未返回图片"):
+		apiErr.Code, apiErr.Retryable = "no_image_generated", true
+	case strings.Contains(reason, "对象存储"):
+		apiErr.Code, apiErr.Retryable = "storage_failed", true
+	case strings.Contains(reason, "参考图") || strings.Contains(reason, "重建请求"):
+		apiErr.Code = "reference_unreadable"
+	case detail != nil && detail.RetryAction != "":
+		apiErr.Code, apiErr.Retryable = "upstream_unavailable", true
+	case detail != nil && detail.UpstreamStatus >= 400 && detail.UpstreamStatus < 500:
+		apiErr.Code = "upstream_rejected"
+		code := strings.ToLower(detail.UpstreamCode)
+		if strings.Contains(code, "moderation") || strings.Contains(code, "safety") || strings.Contains(code, "content_policy") {
+			apiErr.Code = "content_blocked"
+		}
+	case detail != nil && detail.UpstreamStatus >= 500:
+		apiErr.Code, apiErr.Retryable = "upstream_unavailable", true
+	}
+	return apiErr
+}
+
+// ListImageModelsV2 handles GET /v2/image/models: the image models the key
+// may call on /v2/images and the parameters each accepts.
+func ListImageModelsV2(c *gin.Context) {
+	names, err := tokenVisibleModelNames(c)
+	if err != nil {
+		imageTaskV2Reject(c, http.StatusInternalServerError, dto.ImageTaskV2Error{Code: "internal_error", Message: "could not list the models", Retryable: true})
+		return
+	}
+	models := make([]dto.ImageModelV2, 0)
+	for _, name := range names {
+		if capability, ok := imageModelCapability(name); ok {
+			models = append(models, capability)
+		}
+	}
+	sort.Slice(models, func(i, j int) bool { return models[i].ID < models[j].ID })
+	c.JSON(http.StatusOK, gin.H{"object": "list", "data": models})
+}
+
+var geminiImageAspectRatios = []string{"1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"}
+
+// imageModelCapability states the parameters a model accepts, as the public
+// model documentation and the unified request validator define them.
+func imageModelCapability(name string) (dto.ImageModelV2, bool) {
+	capability := dto.ImageModelV2{ID: name, Object: "image.model", Family: imageModelFamily(name)}
+	lower := strings.ToLower(name)
+	switch capability.Family {
+	case imageFamilyGemini:
+		capability.MaxImages = 1
+		capability.Resolutions = []string{"1K", "2K", "4K"}
+		capability.AspectRatios = geminiImageAspectRatios
+		capability.ProviderOptionKey = imageFamilyGemini
+		capability.ProviderOptions = imageTaskV2Fields["provider_options.gemini"]
+	case imageFamilyOpenAI:
+		capability.MaxImages = dto.MaxImageN
+		capability.AcceptsPixelSize = true
+		capability.Qualities = []string{"low", "medium", "high", "auto"}
+		if kitdto.SupportsExtendedImageQuality(name) {
+			capability.Qualities = append(capability.Qualities, "xhigh", "max")
+		}
+		capability.OutputFormats = []string{"png", "jpeg", "webp"}
+		if strings.HasPrefix(lower, "gpt-image-2.6") {
+			capability.OutputFormats = append(capability.OutputFormats, "svg", "gif")
+		}
+		capability.ProviderOptionKey = imageFamilyOpenAI
+		capability.ProviderOptions = imageTaskV2Fields["provider_options.openai"]
+	case imageFamilySeedream:
+		capability.MaxImages = 1
+		capability.MaxReferences = 10
+		capability.AcceptsPixelSize = true
+		capability.OutputFormats = []string{"png", "jpeg"}
+		capability.ProviderOptionKey = imageFamilySeedream
+		capability.ProviderOptions = []string{"watermark"}
+		if strings.HasPrefix(lower, "dola-seedream-5-0-pro") {
+			capability.Resolutions = []string{"1K", "2K"}
+			capability.ProviderOptions = imageTaskV2Fields["provider_options.seedream"]
+		}
+	case imageFamilyMidjourney:
+		capability.MaxImages = 1
+		capability.MaxReferences = 1
+	default:
+		return dto.ImageModelV2{}, false
+	}
+	return capability, true
+}

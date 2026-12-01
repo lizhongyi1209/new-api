@@ -55,6 +55,30 @@ func GenerateImageSubmit(c *gin.Context) {
 		return
 	}
 
+	task, submitErr := submitGenerateImageTask(c, &req, asyncReq, handlerStartedAt, nil)
+	if submitErr != nil {
+		generateImageError(c, submitErr.status, submitErr.errType, submitErr.message)
+		return
+	}
+	c.JSON(http.StatusOK, dto.AsyncTaskResponse{
+		TaskID: task.TaskID,
+		Status: string(task.Status),
+	})
+}
+
+// generateImageSubmitError is a rejected unified image submission; each API
+// version renders it in its own error envelope.
+type generateImageSubmitError struct {
+	status  int
+	errType string
+	code    string
+	message string
+}
+
+// submitGenerateImageTask reserves quota, creates the unified image task and
+// starts it. req has passed validation; prepare, when given, adjusts the task
+// before it is stored.
+func submitGenerateImageTask(c *gin.Context, req *dto.GenerateImageRequest, asyncReq *dto.AsyncImageRequest, handlerStartedAt time.Time, prepare func(task *model.Task)) (*model.Task, *generateImageSubmitError) {
 	userId := c.GetInt("id")
 	group := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
 	// auto 令牌的实际分组由选渠道时确定；换渠道重试只在这个分组内进行。
@@ -66,15 +90,13 @@ func GenerateImageSubmit(c *gin.Context) {
 	tokenId := c.GetInt("token_id")
 
 	billingStartedAt := time.Now()
-	billingRequestInput, err := buildGenerateImageBillingRequestInput(&req)
+	billingRequestInput, err := buildGenerateImageBillingRequestInput(req)
 	if err != nil {
-		generateImageError(c, http.StatusInternalServerError, "internal_error", fmt.Sprintf("构造计费参数失败: %v", err))
-		return
+		return nil, &generateImageSubmitError{status: http.StatusInternalServerError, errType: "internal_error", message: fmt.Sprintf("构造计费参数失败: %v", err)}
 	}
 	relayInfo, priceData, billingErr := prepareAsyncBilling(c, userId, group, channelId, tokenId, req.Model, billingRequestInput)
 	if billingErr != nil {
-		generateImageError(c, billingErr.StatusCode, "billing_error", billingErr.Error())
-		return
+		return nil, &generateImageSubmitError{status: billingErr.StatusCode, errType: "billing_error", code: string(billingErr.GetErrorCode()), message: billingErr.Error()}
 	}
 	billingFinishedAt := time.Now()
 
@@ -152,7 +174,7 @@ func GenerateImageSubmit(c *gin.Context) {
 	var movedReq *dto.GenerateImageRequest
 	if action != "vodMJGenerate" {
 		var replayRequest []byte
-		replayRequest, movedReq = service.BuildGenerateImageReplayRequest(c.Request.Context(), &req)
+		replayRequest, movedReq = service.BuildGenerateImageReplayRequest(c.Request.Context(), req)
 		task.PrivateData.ImageReplay = &model.ImageTaskReplay{Request: replayRequest, Group: selectedGroup}
 	}
 	task.PrivateData.OutputStorage = common.GetContextKeyString(c, constant.ContextKeyTokenOutputStorage)
@@ -224,8 +246,7 @@ func GenerateImageSubmit(c *gin.Context) {
 			if relayInfo.Billing != nil {
 				relayInfo.Billing.Refund(c)
 			}
-			generateImageError(c, http.StatusBadRequest, "invalid_request_error", fmt.Sprintf("转换请求格式失败: %v", convertErr))
-			return
+			return nil, &generateImageSubmitError{status: http.StatusBadRequest, errType: "invalid_request_error", message: fmt.Sprintf("转换请求格式失败: %v", convertErr)}
 		}
 		task.PrivateData.GenerateImageTiming.InputBytes = inputPreparation.InputBytes
 		task.PrivateData.GenerateImageTiming.InputPrepareMs = inputPreparation.Total.Seconds() * 1000
@@ -237,8 +258,7 @@ func GenerateImageSubmit(c *gin.Context) {
 			if relayInfo.Billing != nil {
 				relayInfo.Billing.Refund(c)
 			}
-			generateImageError(c, http.StatusBadRequest, "invalid_request_error", validateErr.Error())
-			return
+			return nil, &generateImageSubmitError{status: http.StatusBadRequest, errType: "invalid_request_error", message: validateErr.Error()}
 		}
 		service.SetGenerateContentRequestOmittedData(task, "submitted")
 		processData = nativeReq
@@ -252,13 +272,16 @@ func GenerateImageSubmit(c *gin.Context) {
 		processData = asyncReq
 	}
 
+	if prepare != nil {
+		prepare(task)
+	}
+
 	taskInsertStartedAt := time.Now()
 	if err := task.Insert(); err != nil {
 		if relayInfo != nil && relayInfo.Billing != nil {
 			relayInfo.Billing.Refund(c)
 		}
-		generateImageError(c, http.StatusInternalServerError, "internal_error", fmt.Sprintf("创建任务失败: %v", err))
-		return
+		return nil, &generateImageSubmitError{status: http.StatusInternalServerError, errType: "internal_error", message: fmt.Sprintf("创建任务失败: %v", err)}
 	}
 	taskInsertFinishedAt := time.Now()
 
@@ -302,10 +325,7 @@ func GenerateImageSubmit(c *gin.Context) {
 		service.ProcessGenerateImageTask(ctx, task, processData)
 	})
 
-	c.JSON(http.StatusOK, dto.AsyncTaskResponse{
-		TaskID: task.TaskID,
-		Status: string(task.Status),
-	})
+	return task, nil
 }
 
 // buildGenerateImageBillingRequestInput freezes only price-relevant scalar fields

@@ -200,8 +200,14 @@ func StartImageTaskRecovery() {
 		gopool.Go(func() {
 			ticker := time.NewTicker(imageTaskRecoveryInterval)
 			defer ticker.Stop()
-			for {
+			for pass := 0; ; pass++ {
 				RecoverInterruptedImageTasks(context.Background())
+				// Expired /v2/images Idempotency-Keys are cleared every ten minutes.
+				if pass%20 == 0 {
+					if err := model.DeleteExpiredImageTaskIdempotencyKeys(time.Now().Unix()); err != nil {
+						logger.LogWarn(context.Background(), fmt.Sprintf("image idempotency cleanup failed: %v", err))
+					}
+				}
 				<-ticker.C
 			}
 		})
