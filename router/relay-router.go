@@ -86,6 +86,7 @@ func SetRelayRouter(router *gin.Engine) {
 
 	playgroundImageRouter := router.Group("/pg/images")
 	playgroundImageRouter.Use(middleware.RouteTag("relay"))
+	playgroundImageRouter.Use(middleware.SidebarModuleAuth("generation", "image"))
 	playgroundImageRouter.Use(middleware.SystemPerformanceCheck())
 	playgroundImageRouter.Use(middleware.UserAuth())
 	{
