@@ -14,6 +14,7 @@ import (
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	commonRelay "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
+	"gorm.io/gorm"
 )
 
 type TaskStatus string
@@ -606,9 +607,18 @@ func TaskGetAllTasks(startIdx int, num int, queryParams SyncTaskQueryParams) []*
 	return tasks
 }
 
+// unfinishedTasks keeps tasks whose status is neither FAILURE nor SUCCESS.
+// It writes the condition as the ranges around the two terminal statuses
+// (FAILURE sorts before SUCCESS), so the database reads only unfinished rows
+// from the status index instead of scanning every finished task.
+func unfinishedTasks(tx *gorm.DB) *gorm.DB {
+	return tx.Where("status < ? OR (status > ? AND status < ?) OR status > ?",
+		TaskStatusFailure, TaskStatusFailure, TaskStatusSuccess, TaskStatusSuccess)
+}
+
 func GetTimedOutUnfinishedTasks(cutoffUnix int64, limit int) []*Task {
 	var tasks []*Task
-	err := DB.Where("status NOT IN ?", []string{TaskStatusFailure, TaskStatusSuccess}).
+	err := DB.Scopes(unfinishedTasks).
 		Where("submit_time < ?", cutoffUnix).
 		Order("submit_time").
 		Limit(limit).
@@ -648,7 +658,7 @@ func GetAllUnFinishSyncTasks(limit int) []*Task {
 	// Suno/video poller has no adaptor for these platforms.
 	imagePlatforms := []constant.TaskPlatform{constant.TaskPlatformAsyncImage, constant.TaskPlatformUnifiedImage, constant.TaskPlatformGenerateImage}
 	// Upstream progress can reach 100% before the task enters a terminal state.
-	err = DB.Where("status NOT IN ?", []TaskStatus{TaskStatusFailure, TaskStatusSuccess}).
+	err = DB.Scopes(unfinishedTasks).
 		Where("platform NOT IN ?", imagePlatforms).
 		Limit(limit).Order("id").Find(&tasks).Error
 	if err != nil {
@@ -665,7 +675,7 @@ func HasUnfinishedSyncTasks() bool {
 	var id int64
 	imagePlatforms := []constant.TaskPlatform{constant.TaskPlatformAsyncImage, constant.TaskPlatformUnifiedImage, constant.TaskPlatformGenerateImage}
 	err := DB.Model(&Task{}).
-		Where("status NOT IN ?", []TaskStatus{TaskStatusFailure, TaskStatusSuccess}).
+		Scopes(unfinishedTasks).
 		Where("platform NOT IN ?", imagePlatforms).
 		Limit(1).
 		Pluck("id", &id).Error
@@ -1104,9 +1114,9 @@ func GetUnfinishedTasksByAction(action string, limit int) []*Task {
 		limit = 100
 	}
 	var tasks []*Task
-	err := DB.Where("action = ?", action).
+	err := DB.Scopes(unfinishedTasks).
+		Where("action = ?", action).
 		Where("progress != ?", "100%").
-		Where("status NOT IN ?", []TaskStatus{TaskStatusFailure, TaskStatusSuccess}).
 		Order("id").
 		Limit(limit).
 		Find(&tasks).Error
@@ -1124,9 +1134,9 @@ func GetUnfinishedImageTasks(platforms []constant.TaskPlatform, limit int) []*Ta
 		limit = 100
 	}
 	var tasks []*Task
-	err := DB.Where("platform IN ?", platforms).
+	err := DB.Scopes(unfinishedTasks).
+		Where("platform IN ?", platforms).
 		Where("action <> ?", "vodMJGenerate").
-		Where("status NOT IN ?", []TaskStatus{TaskStatusFailure, TaskStatusSuccess}).
 		Order("id").
 		Limit(limit).
 		Find(&tasks).Error
