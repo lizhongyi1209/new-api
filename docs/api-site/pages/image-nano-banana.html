@@ -20,11 +20,27 @@
   <tr><td><code>resolution</code></td><td><code>1K</code>（默认）、<code>2K</code>、<code>4K</code>，大写 K。不支持像素 <code>size</code>。</td></tr>
   <tr><td><code>aspect_ratio</code></td><td><code>1:1</code>、<code>2:3</code>、<code>3:2</code>、<code>3:4</code>、<code>4:3</code>、<code>4:5</code>、<code>5:4</code>、<code>9:16</code>、<code>16:9</code>、<code>21:9</code>；3.1 Flash 另有 <code>1:4</code>、<code>1:8</code>、<code>4:1</code>、<code>8:1</code>。省略时有参考图沿用其比例，否则 1:1。</td></tr>
   <tr><td><code>provider_options.gemini.response_modalities</code></td><td><code>["IMAGE"]</code> 或 <code>["TEXT","IMAGE"]</code>。</td></tr>
-  <tr><td><code>provider_options.gemini.thinking_level</code></td><td>Nano Banana 2.1：<code>medium</code>；3.1 Flash：<code>minimal</code> 或 <code>high</code>。</td></tr>
-  <tr><td><code>provider_options.gemini.include_thoughts</code></td><td>是否请求思考内容；结果只返回图片。</td></tr>
-  <tr><td><code>provider_options.gemini.google_search</code></td><td><code>true</code> 启用 Google 搜索增强。</td></tr>
+  <tr><td><code>provider_options.gemini.thinking_level</code></td><td>思考深度，取值见下方「思考」。</td></tr>
+  <tr><td><code>provider_options.gemini.include_thoughts</code></td><td>是否让上游返回思考内容，见下方「思考」。</td></tr>
+  <tr><td><code>provider_options.gemini.media_resolution</code></td><td>参考图的解析精度，如 <code>MEDIA_RESOLUTION_HIGH</code>；越高越能保留参考图细节，输入 token 也越多。</td></tr>
+  <tr><td><code>provider_options.gemini.google_search</code></td><td><code>true</code> 启用 Google 搜索增强，适合需要实时信息的画面（如天气、新闻）。</td></tr>
 </table>
 <p>参考图：URL 须在任务完成前保持公网可访问；Base64 参考图合计不超过 20MiB。</p>
+
+<h3 id="nb-h-thinking" class="sub">思考</h3>
+<p>这些模型出图前会先“思考”构图与逻辑，思考越深，画面越贴合复杂指令，耗时也越长。</p>
+<table>
+  <tr><th>模型</th><th><code>thinking_level</code></th><th>默认</th><th>说明</th></tr>
+  <tr><td>Gemini 3.1 Flash Image</td><td><code>minimal</code>、<code>high</code></td><td><code>minimal</code></td><td><code>minimal</code> 延迟最低，但不等于不思考；<code>high</code> 适合多元素、强逻辑的画面。</td></tr>
+  <tr><td>Nano Banana 2.1</td><td><code>minimal</code>、<code>medium</code>、<code>high</code></td><td>上游默认</td><td>三档依次加深。</td></tr>
+  <tr><td>Gemini 3 Pro Image</td><td>不可调</td><td>固定 <code>high</code></td><td>始终深度思考，不要传 <code>thinking_level</code>。</td></tr>
+</table>
+<table>
+  <tr><th><code>include_thoughts</code></th><th>效果</th></tr>
+  <tr><td>不传 / <code>false</code></td><td>上游不返回思考内容，但思考仍在进行。</td></tr>
+  <tr><td><code>true</code></td><td>上游会返回思考文字和最多 2 张中间草图。任务结果只返回最终图片。</td></tr>
+</table>
+<p>计费：思考产生的 token 计入 <code>usage.output_tokens</code>。按 token 计价的模型，思考越深费用越高；按次计价的 <code>-sp</code> 模型不受影响。</p>
 </doc-main>
 <doc-examples>
 <h3>请求示例</h3>
