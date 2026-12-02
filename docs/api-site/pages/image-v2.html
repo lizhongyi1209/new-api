@@ -95,7 +95,7 @@
 </table>
 <p>结果返回 <code>url</code> 还是 <code>b64_json</code>，由令牌的「结果存储」设置决定。</p>
 <h3 id="v2-h-failures" class="sub">失败原因</h3>
-<p>失败任务一律全额退款。<code>retryable</code> 为 <code>true</code> 的可以原样重新提交。与上游有关的失败，<code>error.message</code> 带上游的原始返回（长 Base64 会被省略），便于排查。</p>
+<p>失败任务一律全额退款。<code>retryable</code> 为 <code>true</code> 的可以原样重新提交。与上游有关的失败，<code>error.message</code> 是从上游响应中原样提取的错误字段（如 <code>finishReason</code>、<code>blockReason</code>、<code>error.message</code>），便于排查。</p>
 <table>
   <tr><th>error.code</th><th>说明</th><th>retryable</th></tr>
   <tr><td><code>no_image_generated</code></td><td>模型未出图（如安全拦截）</td><td>是</td></tr>
@@ -143,7 +143,7 @@
   "billing": {"amount": 0, "currency": "CNY", "quota": 0},
   "error": {
     "code": "no_image_generated",
-    "message": "上游返回 200 但没有可用图片: {\"candidates\":[{\"finishReason\":\"IMAGE_SAFETY\"}]}",
+    "message": "finishReason=IMAGE_SAFETY; finishMessage=Unable to show the generated image.",
     "retryable": true
   }
 }</code></pre>

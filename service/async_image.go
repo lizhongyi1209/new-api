@@ -1546,7 +1546,7 @@ func ProcessAsyncGeminiTask(ctx context.Context, task *model.Task, requestData .
 		// 与其余生图平台对齐：无图即判失败，按 0 张由 defer 全额退款
 		task.PrivateData.ErrorDetail = imageUpstreamUsageDetail(promptTokens, completionTokens)
 		task.Status = model.TaskStatusFailure
-		task.FailReason = ImageNoImageFailurePrefix + imageUpstreamResponseExcerpt(bodyBytes)
+		task.FailReason = imageUpstreamErrorMessage(bodyBytes)
 		task.Progress = "100%"
 		task.FinishTime = time.Now().Unix()
 		_ = task.Update()

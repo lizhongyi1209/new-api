@@ -825,6 +825,7 @@ func failGenerateImageTaskWithRelayError(task *model.Task, relayErr *types.NewAP
 // 计费按实际交付的图片张数：没有交付图片即视为 0 张，失败退款逻辑照常全额退还预扣。
 func imageUpstreamUsageDetail(promptTokens, completionTokens int) *model.TaskErrorDetail {
 	return &model.TaskErrorDetail{
+		UpstreamStatus:           http.StatusOK,
 		UpstreamPromptTokens:     promptTokens,
 		UpstreamCompletionTokens: completionTokens,
 	}
@@ -2235,10 +2236,6 @@ func nextGenerateImageChannel(task *model.Task, retry int) *model.Channel {
 	return channel
 }
 
-// ImageNoImageFailurePrefix starts the failure reason of a task whose upstream
-// answered 200 without a usable image; the upstream response follows it.
-const ImageNoImageFailurePrefix = "上游返回 200 但没有可用图片: "
-
 // imageUpstreamResponseExcerpt returns the upstream response as the client
 // should see it in a failure reason: unchanged, except that long strings
 // (base64 images, thought signatures) are replaced by their length, and the
@@ -2276,8 +2273,87 @@ func imageUpstreamResponseExcerpt(body []byte) string {
 	return excerpt
 }
 
+// imageUpstreamErrorMessage extracts the error information an upstream put in
+// a 200 response without a usable image: the error object of OpenAI-style
+// bodies and failed data items, and Gemini's block reason, finish reason,
+// finish message and reply text. It falls back to the shortened response when
+// the body carries none of them.
+func imageUpstreamErrorMessage(body []byte) string {
+	var resp struct {
+		Error *struct {
+			Message string `json:"message"`
+			Code    any    `json:"code"`
+			Type    string `json:"type"`
+		} `json:"error"`
+		Data []struct {
+			Error *struct {
+				Message string `json:"message"`
+				Code    any    `json:"code"`
+			} `json:"error"`
+		} `json:"data"`
+		PromptFeedback *struct {
+			BlockReason        string `json:"blockReason"`
+			BlockReasonMessage string `json:"blockReasonMessage"`
+		} `json:"promptFeedback"`
+		Candidates []struct {
+			FinishReason  string `json:"finishReason"`
+			FinishMessage string `json:"finishMessage"`
+			Content       struct {
+				Parts []struct {
+					Text    string `json:"text"`
+					Thought bool   `json:"thought"`
+				} `json:"parts"`
+			} `json:"content"`
+		} `json:"candidates"`
+	}
+	if err := common.Unmarshal(body, &resp); err != nil {
+		return imageUpstreamResponseExcerpt(body)
+	}
+	fields := make([]string, 0, 6)
+	add := func(name string, value any) {
+		text := strings.TrimSpace(fmt.Sprint(value))
+		if value == nil || text == "" {
+			return
+		}
+		if len([]rune(text)) > 500 {
+			text = string([]rune(text)[:500]) + "…"
+		}
+		fields = append(fields, name+"="+text)
+	}
+	if resp.Error != nil {
+		add("error.code", resp.Error.Code)
+		add("error.type", resp.Error.Type)
+		add("error.message", resp.Error.Message)
+	}
+	for i, item := range resp.Data {
+		if item.Error != nil {
+			add(fmt.Sprintf("data[%d].error.code", i), item.Error.Code)
+			add(fmt.Sprintf("data[%d].error.message", i), item.Error.Message)
+		}
+	}
+	if feedback := resp.PromptFeedback; feedback != nil {
+		add("promptFeedback.blockReason", feedback.BlockReason)
+		add("promptFeedback.blockReasonMessage", feedback.BlockReasonMessage)
+	}
+	for _, candidate := range resp.Candidates {
+		add("finishReason", candidate.FinishReason)
+		add("finishMessage", candidate.FinishMessage)
+		texts := make([]string, 0)
+		for _, part := range candidate.Content.Parts {
+			if !part.Thought && strings.TrimSpace(part.Text) != "" {
+				texts = append(texts, strings.TrimSpace(part.Text))
+			}
+		}
+		add("text", strings.Join(texts, " "))
+	}
+	if len(fields) == 0 {
+		return imageUpstreamResponseExcerpt(body)
+	}
+	return strings.Join(fields, "; ")
+}
+
 // failGenerateImageTaskWithoutImage fails a task whose upstream answered 200
-// without a usable image, quoting the upstream response.
+// without a usable image, with the error information from that response.
 func failGenerateImageTaskWithoutImage(task *model.Task, body []byte, promptTokens, completionTokens int) {
-	failGenerateImageTaskWithDetail(task, ImageNoImageFailurePrefix+imageUpstreamResponseExcerpt(body), imageUpstreamUsageDetail(promptTokens, completionTokens))
+	failGenerateImageTaskWithDetail(task, imageUpstreamErrorMessage(body), imageUpstreamUsageDetail(promptTokens, completionTokens))
 }

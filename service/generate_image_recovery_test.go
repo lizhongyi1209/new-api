@@ -282,18 +282,46 @@ func TestDetectImageMimeTypeAcceptsTinyImages(t *testing.T) {
 	assert.Equal(t, "image/png", detectImageMimeType(tinyPNG))
 }
 
-// A task that gets no image quotes the upstream response, with base64 data
-// shortened, so the client sees why the upstream returned nothing.
-func TestNoImageFailureQuotesTheUpstreamResponse(t *testing.T) {
+// A task that gets no image reports the error information from the upstream
+// response itself.
+func TestNoImageFailureReportsTheUpstreamErrorFields(t *testing.T) {
 	longData := strings.Repeat("A", 5000)
-	body := []byte(`{"candidates":[{"finishReason":"IMAGE_SAFETY","content":{"parts":[{"text":"I can't draw that."},{"inlineData":{"mimeType":"image/png","data":"` + longData + `"}}]}}],"usageMetadata":{"promptTokenCount":12}}`)
-
-	excerpt := imageUpstreamResponseExcerpt(body)
-	assert.Contains(t, excerpt, `"finishReason":"IMAGE_SAFETY"`)
-	assert.Contains(t, excerpt, `I can't draw that.`)
-	assert.Contains(t, excerpt, "[omitted 5000 bytes]")
-	assert.NotContains(t, excerpt, longData)
-
-	// A non-JSON body is quoted as text, capped at 4 KB.
-	assert.Len(t, []rune(imageUpstreamResponseExcerpt([]byte(strings.Repeat("x", 9000)))), 4097)
+	tests := []struct {
+		name string
+		body string
+		want string
+	}{
+		{
+			name: "gemini safety block with a reply",
+			body: `{"candidates":[{"finishReason":"IMAGE_SAFETY","finishMessage":"Unable to show the generated image.","content":{"parts":[{"text":"thinking","thought":true},{"text":"I can't draw that."}]}}],"usageMetadata":{"promptTokenCount":12}}`,
+			want: "finishReason=IMAGE_SAFETY; finishMessage=Unable to show the generated image.; text=I can't draw that.",
+		},
+		{
+			name: "gemini blocked prompt",
+			body: `{"promptFeedback":{"blockReason":"PROHIBITED_CONTENT"},"usageMetadata":{"promptTokenCount":12}}`,
+			want: "promptFeedback.blockReason=PROHIBITED_CONTENT",
+		},
+		{
+			name: "seedream failed item",
+			body: `{"data":[{"error":{"code":"OutputImageSensitiveContentDetected","message":"The generated image may contain sensitive content."}}],"usage":{"generated_images":0}}`,
+			want: "data[0].error.code=OutputImageSensitiveContentDetected; data[0].error.message=The generated image may contain sensitive content.",
+		},
+		{
+			name: "error object",
+			body: `{"error":{"message":"bad prompt","type":"invalid_request_error","code":"content_policy_violation"}}`,
+			want: "error.code=content_policy_violation; error.type=invalid_request_error; error.message=bad prompt",
+		},
+		{
+			name: "nothing to extract falls back to the shortened body",
+			body: `{"data":[{"b64_json":"` + longData + `"}]}`,
+			want: `{"data":[{"b64_json":"[omitted 5000 bytes]"}]}`,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			assert.Equal(t, test.want, imageUpstreamErrorMessage([]byte(test.body)))
+		})
+	}
+	// A body that is not JSON is quoted as text, capped at 4 KB.
+	assert.Len(t, []rune(imageUpstreamErrorMessage([]byte(strings.Repeat("x", 9000)))), 4097)
 }

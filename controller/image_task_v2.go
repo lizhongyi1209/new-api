@@ -555,7 +555,7 @@ func imageTaskV2FailureError(task *model.Task) *dto.ImageTaskV2Error {
 		apiErr.Code, apiErr.Retryable = "interrupted", true
 	case strings.HasPrefix(reason, "任务超时"):
 		apiErr.Code, apiErr.Retryable = "timeout", true
-	case strings.HasPrefix(reason, service.ImageNoImageFailurePrefix), strings.Contains(reason, "未返回图片"):
+	case detail != nil && detail.UpstreamStatus == http.StatusOK, strings.Contains(reason, "未返回图片"):
 		apiErr.Code, apiErr.Retryable = "no_image_generated", true
 	case strings.Contains(reason, "对象存储"):
 		apiErr.Code, apiErr.Retryable = "storage_failed", true

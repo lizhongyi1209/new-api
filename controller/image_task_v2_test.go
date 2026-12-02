@@ -11,7 +11,6 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/model"
-	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -140,7 +139,7 @@ func TestImageTaskV2FailureCodes(t *testing.T) {
 		{reason: "任务执行中断（服务重启），已自动退款，请重新提交", wantCode: "interrupted", wantRetryable: true},
 		{reason: "任务超时（30分钟）", wantCode: "timeout", wantRetryable: true},
 		{reason: "上游未返回图片数据", wantCode: "no_image_generated", wantRetryable: true},
-		{reason: service.ImageNoImageFailurePrefix + `{"candidates":[{"finishReason":"IMAGE_SAFETY"}]}`, wantCode: "no_image_generated", wantRetryable: true},
+		{reason: "finishReason=IMAGE_SAFETY", detail: &model.TaskErrorDetail{UpstreamStatus: 200}, wantCode: "no_image_generated", wantRetryable: true},
 		{reason: "上传图片到对象存储失败: boom", wantCode: "storage_failed", wantRetryable: true},
 		{reason: "准备参考图片失败: 404", wantCode: "reference_unreadable"},
 		{reason: "上游返回错误", detail: &model.TaskErrorDetail{UpstreamStatus: 429, RetryAction: "resubmit"}, wantCode: "upstream_unavailable", wantRetryable: true},
