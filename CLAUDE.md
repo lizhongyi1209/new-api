@@ -502,10 +502,13 @@ running but fails to load. That strict behavior is intentional and must not be r
 #### Uploaded plugins on ordinary channels
 
 The uploaded plugins in `deploy/task-plugins/` replace built-in adaptors on ordinary channels:
-`kling-official-*` (Kling, bound), `wan-official-video` (Ali, bound), `omni-flash-video`
-(OpenAI type, claims the omni_flash models through `/v1/videos`), and the `tokenmart-*` plugins
-(ServiceInference type 60, bound through the channel setting `task_plugin_key`). Their tasks
-store the plugin key as the platform. After a sync, verify:
+`kling-official-video` and `tokenmart-kling` (Kling type 50, bound; the first signs `AK|SK` for
+the official API, the second sends a Bearer key to TokenMart and settles on its unit table when
+the upstream reports no deduction), `wan-official-video` (Ali, bound), `omni-flash-video`
+(OpenAI type, claims the omni_flash models through `/v1/videos`), and the ServiceInference
+plugins `tokenmart-seedance`, `tokenmart-minimax-h3`, `tokenmart-grok-video` (type 60).
+All bindings use the channel setting `task_plugin_key`. Their tasks store the plugin key as the
+platform. After a sync, verify:
 
 1. **Polling** — `UpdateTaskPluginTasks` polls a task on its own channel when
    `constant.PluginServesNativeChannel` allows the channel type, model and plugin. A plugin task
@@ -513,7 +516,7 @@ store the plugin key as the platform. After a sync, verify:
    Guards: `TestOmniFlashPluginKeepsTheVideoContract`, `TestTokenMart*`.
 2. **Bound request path** — for a bound official plugin, `RelayTaskSubmit` runs the channel's
    legacy adaptor to validate the request and build the vendor body (`ctx.officialRequest`). For
-   the `tokenmart-*` plugins it also classifies rejected submissions with that adaptor, the
+   the ServiceInference plugins (`constant.IsTokenMartVideoPlugin`) it also classifies rejected submissions with that adaptor, the
    create response comes from `serviceinference.SubmitResponseFromData`, and queries use the
    legacy `ConvertToOpenAIVideo` over the stored poll response (`PluginKeepsPollResponse`).
    Guards: `TestTokenMartSeedancePluginMatchesTheBuiltInAdaptor` and siblings compare the

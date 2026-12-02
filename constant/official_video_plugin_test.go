@@ -10,14 +10,14 @@ func TestOfficialVideoPluginAllowed(t *testing.T) {
 	}{
 		{ChannelTypeKling, "kling-4.0", KlingOfficialVideoPlugin, true},
 		{ChannelTypeKling, "kling-v3", KlingOfficialVideoPlugin, true},
-		{ChannelTypeKling, "kling-4.0-flash", KlingOfficialPlugin, true},
-		{ChannelTypeKling, "kling-3.0", KlingOfficialPlugin, true},
-		{ChannelTypeKling, "kling-v3", KlingOfficialPlugin, false},
-		{ChannelTypeKling, KlingImage40Model, KlingOfficialPlugin, true},
+		{ChannelTypeKling, "kling-4.0-flash", TokenMartKlingPlugin, true},
+		{ChannelTypeKling, "kling-3.0", TokenMartKlingPlugin, true},
+		{ChannelTypeKling, "kling-v3", TokenMartKlingPlugin, false},
+		{ChannelTypeKling, KlingImage40Model, TokenMartKlingPlugin, true},
 		{ChannelTypeKling, KlingImage40Model, KlingOfficialVideoPlugin, false},
 		{ChannelTypeKling, "kling-4.0", WanOfficialVideoPlugin, false},
 		{ChannelTypeKling, "kling-4.0", "", false},
-		{ChannelTypeAli, "kling-4.0", KlingOfficialPlugin, false},
+		{ChannelTypeAli, "kling-4.0", TokenMartKlingPlugin, false},
 		{ChannelTypeAli, "wan3.0-video", WanOfficialVideoPlugin, true},
 		{ChannelTypeServiceInferenceVideo, "doubao-seedance-2-0-mini-260615-max", TokenMartSeedancePlugin, true},
 		{ChannelTypeServiceInferenceVideo, "dreamina-seedance-2-0-260128-df", TokenMartSeedancePlugin, false},
@@ -34,7 +34,7 @@ func TestOfficialVideoPluginAllowed(t *testing.T) {
 	if !PluginServesNativeChannel(ChannelTypeOpenAI, "omni_flash_10s", OmniFlashVideoPlugin) || PluginServesNativeChannel(ChannelTypeOpenAI, "sora-2", OmniFlashVideoPlugin) {
 		t.Fatal("omni-flash-video serves only the omni_flash models on OpenAI channels")
 	}
-	if !IsOfficialVideoPlugin(KlingOfficialPlugin) || !IsKlingOfficialVideoPlugin(KlingOfficialPlugin) || IsKlingOfficialVideoPlugin(WanOfficialVideoPlugin) {
-		t.Fatal("kling-official-plugin must be an official Kling video plugin")
+	if !IsOfficialVideoPlugin(TokenMartKlingPlugin) || !IsKlingOfficialVideoPlugin(TokenMartKlingPlugin) || IsKlingOfficialVideoPlugin(WanOfficialVideoPlugin) {
+		t.Fatal("tokenmart-kling must be an official Kling video plugin")
 	}
 }

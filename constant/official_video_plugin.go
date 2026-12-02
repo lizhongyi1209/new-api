@@ -4,9 +4,9 @@ import "strings"
 
 const (
 	KlingOfficialVideoPlugin = "kling-official-video"
-	// KlingOfficialPlugin serves upstreams that expose only Kling's unified
+	// TokenMartKlingPlugin serves upstreams that expose only Kling's unified
 	// task API (/{task}/{model} and /tasks) with a Bearer API key.
-	KlingOfficialPlugin    = "kling-official-plugin"
+	TokenMartKlingPlugin   = "tokenmart-kling"
 	WanOfficialVideoPlugin = "wan-official-video"
 	// The TokenMart plugins serve the ServiceInference (type 60) channels.
 	// The channel's built-in adaptor still validates the request and builds
@@ -27,7 +27,7 @@ func OfficialVideoPluginAllowed(channelType int, name, key string) bool {
 			case "kling-v2-6", "kling-v3", "kling-v3-omni", "kling-3.0", "kling-3.0-omni", "kling-4.0", "kling-4.0-flash":
 				return true
 			}
-		case KlingOfficialPlugin:
+		case TokenMartKlingPlugin:
 			switch name {
 			case "kling-3.0", "kling-3.0-omni", "kling-4.0", "kling-4.0-flash", KlingImage40Model:
 				return true
@@ -73,7 +73,7 @@ func PluginServesNativeChannel(channelType int, name, key string) bool {
 const KlingImage40Model = "kling-image-4.0"
 
 func IsKlingOfficialVideoPlugin(platform TaskPlatform) bool {
-	return platform == KlingOfficialVideoPlugin || platform == KlingOfficialPlugin
+	return platform == KlingOfficialVideoPlugin || platform == TokenMartKlingPlugin
 }
 
 func IsOfficialVideoPlugin(platform TaskPlatform) bool {
