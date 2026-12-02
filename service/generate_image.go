@@ -1403,14 +1403,14 @@ func processGenerateImageGemini(ctx context.Context, c *gin.Context, task *model
 	parseStartedAt := time.Now()
 	var geminiResp map[string]interface{}
 	if err := common.Unmarshal(bodyBytes, &geminiResp); err != nil {
-		failGenerateImageTask(task, fmt.Sprintf("解析响应失败: %v", err))
+		failGenerateImageTask(task, fmt.Sprintf("解析响应失败: %v; 上游响应: %s", err, imageUpstreamResponseExcerpt(bodyBytes)))
 		return
 	}
 
 	promptTokens, completionTokens, tokenDetails := extractGeminiUsage(geminiResp)
 	images := extractGeminiImages(geminiResp)
 	if len(images) == 0 {
-		failGenerateImageTaskWithDetail(task, "上游未返回图片数据", imageUpstreamUsageDetail(promptTokens, completionTokens))
+		failGenerateImageTaskWithoutImage(task, bodyBytes, promptTokens, completionTokens)
 		return
 	}
 	parseDuration := time.Since(parseStartedAt)
@@ -1717,24 +1717,24 @@ func processGenerateImageOpenAI(ctx context.Context, c *gin.Context, task *model
 	parseStartedAt := time.Now()
 	var imageResp dto.ImageResponse
 	if err := common.Unmarshal(bodyBytes, &imageResp); err != nil {
-		failGenerateImageTask(task, fmt.Sprintf("解析响应失败: %v", err))
+		failGenerateImageTask(task, fmt.Sprintf("解析响应失败: %v; 上游响应: %s", err, imageUpstreamResponseExcerpt(bodyBytes)))
 		return
 	}
 
 	promptTokens, completionTokens, tokenDetails, modelVersion := extractOpenAIImageUsage(bodyBytes)
 	if len(imageResp.Data) == 0 {
-		failGenerateImageTaskWithDetail(task, "上游未返回图片数据", imageUpstreamUsageDetail(promptTokens, completionTokens))
+		failGenerateImageTaskWithoutImage(task, bodyBytes, promptTokens, completionTokens)
 		return
 	}
 	if len(imageResp.Data) > dto.MaxImageN || (asyncReq.LayerDecomposition != nil && *asyncReq.LayerDecomposition && len(imageResp.Data) > dto.MaxSeedreamLayerOutputs) {
-		failGenerateImageTaskWithDetail(task, "上游返回图片数量超过限制", imageUpstreamUsageDetail(promptTokens, completionTokens))
+		failGenerateImageTaskWithoutImage(task, bodyBytes, promptTokens, completionTokens)
 		return
 	}
 
 	images := make([]dto.GenerateImageData, 0, len(imageResp.Data))
 	for _, d := range imageResp.Data {
 		if asyncReq.LayerDecomposition != nil && *asyncReq.LayerDecomposition && len(bytes.TrimSpace(d.Error)) > 0 && string(bytes.TrimSpace(d.Error)) != "null" {
-			failGenerateImageTaskWithDetail(task, "上游图层拆分结果包含失败图层", imageUpstreamUsageDetail(promptTokens, completionTokens))
+			failGenerateImageTaskWithoutImage(task, bodyBytes, promptTokens, completionTokens)
 			return
 		}
 		image := dto.GenerateImageData{
@@ -1753,12 +1753,12 @@ func processGenerateImageOpenAI(ctx context.Context, c *gin.Context, task *model
 			image.Url = d.Url
 			images = append(images, image)
 		} else if asyncReq.LayerDecomposition != nil && *asyncReq.LayerDecomposition {
-			failGenerateImageTaskWithDetail(task, "上游图层拆分结果不完整", imageUpstreamUsageDetail(promptTokens, completionTokens))
+			failGenerateImageTaskWithoutImage(task, bodyBytes, promptTokens, completionTokens)
 			return
 		}
 	}
 	if len(images) == 0 {
-		failGenerateImageTaskWithDetail(task, "上游未返回图片数据", imageUpstreamUsageDetail(promptTokens, completionTokens))
+		failGenerateImageTaskWithoutImage(task, bodyBytes, promptTokens, completionTokens)
 		return
 	}
 	parseDuration := time.Since(parseStartedAt)
@@ -2233,4 +2233,51 @@ func nextGenerateImageChannel(task *model.Task, retry int) *model.Channel {
 		return nil
 	}
 	return channel
+}
+
+// ImageNoImageFailurePrefix starts the failure reason of a task whose upstream
+// answered 200 without a usable image; the upstream response follows it.
+const ImageNoImageFailurePrefix = "上游返回 200 但没有可用图片: "
+
+// imageUpstreamResponseExcerpt returns the upstream response as the client
+// should see it in a failure reason: unchanged, except that long strings
+// (base64 images, thought signatures) are replaced by their length, and the
+// result is capped at 4 KB.
+func imageUpstreamResponseExcerpt(body []byte) string {
+	const maxStringBytes, maxExcerptBytes = 256, 4096
+	var decoded any
+	if err := common.Unmarshal(body, &decoded); err == nil {
+		var shorten func(value any) any
+		shorten = func(value any) any {
+			switch typed := value.(type) {
+			case map[string]any:
+				for key, item := range typed {
+					typed[key] = shorten(item)
+				}
+			case []any:
+				for i, item := range typed {
+					typed[i] = shorten(item)
+				}
+			case string:
+				if len(typed) > maxStringBytes {
+					return fmt.Sprintf("[omitted %d bytes]", len(typed))
+				}
+			}
+			return value
+		}
+		if encoded, err := common.Marshal(shorten(decoded)); err == nil {
+			body = encoded
+		}
+	}
+	excerpt := strings.TrimSpace(string(body))
+	if len(excerpt) > maxExcerptBytes {
+		excerpt = excerpt[:maxExcerptBytes] + "…"
+	}
+	return excerpt
+}
+
+// failGenerateImageTaskWithoutImage fails a task whose upstream answered 200
+// without a usable image, quoting the upstream response.
+func failGenerateImageTaskWithoutImage(task *model.Task, body []byte, promptTokens, completionTokens int) {
+	failGenerateImageTaskWithDetail(task, ImageNoImageFailurePrefix+imageUpstreamResponseExcerpt(body), imageUpstreamUsageDetail(promptTokens, completionTokens))
 }

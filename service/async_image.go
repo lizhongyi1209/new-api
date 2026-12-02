@@ -1468,7 +1468,7 @@ func ProcessAsyncGeminiTask(ctx context.Context, task *model.Task, requestData .
 	var geminiResp map[string]interface{}
 	if err := common.Unmarshal(bodyBytes, &geminiResp); err != nil {
 		task.Status = model.TaskStatusFailure
-		task.FailReason = fmt.Sprintf("解析响应失败: %v", err)
+		task.FailReason = fmt.Sprintf("解析响应失败: %v; 上游响应: %s", err, imageUpstreamResponseExcerpt(bodyBytes))
 		task.Progress = "100%"
 		task.FinishTime = time.Now().Unix()
 		_ = task.Update()
@@ -1546,7 +1546,7 @@ func ProcessAsyncGeminiTask(ctx context.Context, task *model.Task, requestData .
 		// 与其余生图平台对齐：无图即判失败，按 0 张由 defer 全额退款
 		task.PrivateData.ErrorDetail = imageUpstreamUsageDetail(promptTokens, completionTokens)
 		task.Status = model.TaskStatusFailure
-		task.FailReason = "上游未返回图片数据"
+		task.FailReason = ImageNoImageFailurePrefix + imageUpstreamResponseExcerpt(bodyBytes)
 		task.Progress = "100%"
 		task.FinishTime = time.Now().Unix()
 		_ = task.Update()

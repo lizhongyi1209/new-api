@@ -281,3 +281,19 @@ func TestDetectImageMimeTypeAcceptsTinyImages(t *testing.T) {
 	tinyPNG := "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg=="
 	assert.Equal(t, "image/png", detectImageMimeType(tinyPNG))
 }
+
+// A task that gets no image quotes the upstream response, with base64 data
+// shortened, so the client sees why the upstream returned nothing.
+func TestNoImageFailureQuotesTheUpstreamResponse(t *testing.T) {
+	longData := strings.Repeat("A", 5000)
+	body := []byte(`{"candidates":[{"finishReason":"IMAGE_SAFETY","content":{"parts":[{"text":"I can't draw that."},{"inlineData":{"mimeType":"image/png","data":"` + longData + `"}}]}}],"usageMetadata":{"promptTokenCount":12}}`)
+
+	excerpt := imageUpstreamResponseExcerpt(body)
+	assert.Contains(t, excerpt, `"finishReason":"IMAGE_SAFETY"`)
+	assert.Contains(t, excerpt, `I can't draw that.`)
+	assert.Contains(t, excerpt, "[omitted 5000 bytes]")
+	assert.NotContains(t, excerpt, longData)
+
+	// A non-JSON body is quoted as text, capped at 4 KB.
+	assert.Len(t, []rune(imageUpstreamResponseExcerpt([]byte(strings.Repeat("x", 9000)))), 4097)
+}
