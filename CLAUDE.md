@@ -502,9 +502,9 @@ running but fails to load. That strict behavior is intentional and must not be r
 #### Uploaded plugins on ordinary channels
 
 The uploaded plugins in `deploy/task-plugins/` replace built-in adaptors on ordinary channels:
-`kling-official-video` and `tokenmart-kling` (Kling type 50, bound; the first signs `AK|SK` for
-the official API, the second sends a Bearer key to TokenMart and settles on its unit table when
-the upstream reports no deduction), `wan-official-video` (Ali, bound), `omni-flash-video`
+`kling-official-video` (Kling type 50, bound; one plugin for every upstream of Kling's official
+API: `AK|SK` is signed as a JWT, a single key is sent as Bearer, and a task settles on Kling's unit
+table when the upstream, such as TokenMart, reports no deduction), `wan-official-video` (Ali, bound), `omni-flash-video`
 (OpenAI type, claims the omni_flash models through `/v1/videos`), and the ServiceInference
 plugins `tokenmart-seedance`, `tokenmart-minimax-h3`, `tokenmart-grok-video` (type 60).
 All bindings use the channel setting `task_plugin_key`. Their tasks store the plugin key as the

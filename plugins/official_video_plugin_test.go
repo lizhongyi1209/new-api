@@ -9,28 +9,6 @@ import (
 	"testing"
 )
 
-func TestKlingOfficialPluginExposesPrices(t *testing.T) {
-	var prices map[string]struct {
-		Key        string `json:"plugin_key"`
-		Expression string `json:"billing_expr"`
-	}
-	raw, err := os.ReadFile("../deploy/task-plugins/tokenmart-kling/prices.json")
-	require.NoError(t, err)
-	require.NoError(t, json.Unmarshal(raw, &prices))
-	source, err := os.ReadFile("../deploy/task-plugins/tokenmart-kling/plugin.js")
-	require.NoError(t, err)
-	plugin, err := jsplugin.CompilePlugin(string(source), jsplugin.Options{Key: "tokenmart-kling"})
-	require.NoError(t, err)
-	require.ElementsMatch(t, []string{"kling-3.0", "kling-3.0-omni", "kling-4.0", "kling-4.0-flash", "kling-image-4.0"}, plugin.Meta.Models)
-	require.Len(t, prices, len(plugin.Meta.Models))
-	for model, price := range prices {
-		require.Equal(t, "tokenmart-kling", price.Key)
-		require.Contains(t, plugin.Meta.Models, model)
-		schema, _ := plugin.Meta.UsageForModel(model)
-		require.NoError(t, billing_setting.SmokeTestTaskExpr(price.Expression, schema), model)
-	}
-}
-
 func TestOfficialVideoPluginsExposePricesAndNormalizeProviderUsage(t *testing.T) {
 	var prices map[string]struct {
 		Key        string `json:"plugin_key"`
@@ -39,7 +17,7 @@ func TestOfficialVideoPluginsExposePricesAndNormalizeProviderUsage(t *testing.T)
 	raw, err := os.ReadFile("../deploy/task-plugins/official-video-prices.json")
 	require.NoError(t, err)
 	require.NoError(t, json.Unmarshal(raw, &prices))
-	require.Len(t, prices, 9)
+	require.Len(t, prices, 10)
 	plugins := map[string]*jsplugin.LoadedPlugin{}
 	for model, price := range prices {
 		plugin := plugins[price.Key]
