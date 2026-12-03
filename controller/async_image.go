@@ -277,11 +277,6 @@ func prepareAsyncBilling(c *gin.Context, userId int, group string, channelId int
 				types.ErrOptionWithStatusCode(http.StatusBadRequest),
 			)
 		}
-		// 预估 token（异步提交时无法精确知道，用保守估算）
-		estimatedPrompt := 1000
-		if common.PreConsumedQuota > 0 {
-			estimatedPrompt = common.PreConsumedQuota
-		}
 		billingInput := billingexpr.RequestInput{}
 		if len(requestInput) > 0 {
 			billingInput = requestInput[0]
@@ -290,29 +285,30 @@ func prepareAsyncBilling(c *gin.Context, userId int, group string, channelId int
 		if err != nil {
 			return nil, types.PriceData{}, types.NewError(err, types.ErrorCodeModelPriceError, types.ErrOptionWithStatusCode(http.StatusBadRequest), types.ErrOptionWithSkipRetry())
 		}
+		var quantity struct {
+			N      *uint      `json:"n"`
+			Image  []struct{} `json:"image"`
+			Images []struct{} `json:"images"`
+		}
+		if len(billingInput.Body) > 0 {
+			if err := common.Unmarshal(billingInput.Body, &quantity); err != nil {
+				return nil, types.PriceData{}, types.NewError(err, types.ErrorCodeInvalidRequest, types.ErrOptionWithStatusCode(http.StatusBadRequest), types.ErrOptionWithSkipRetry())
+			}
+		}
+		count := 1
+		if quantity.N != nil && *quantity.N > 0 {
+			if *quantity.N > dto.MaxImageN {
+				return nil, types.PriceData{}, types.NewError(fmt.Errorf("n must be between 1 and %d", dto.MaxImageN), types.ErrorCodeInvalidRequest, types.ErrOptionWithStatusCode(http.StatusBadRequest), types.ErrOptionWithSkipRetry())
+			}
+			count = int(*quantity.N)
+		}
 		if billingexpr.UsedVars(exprStr)["image_count"] {
-			var quantity struct {
-				N *uint `json:"n"`
-			}
-			if len(billingInput.Body) > 0 {
-				if err := common.Unmarshal(billingInput.Body, &quantity); err != nil {
-					return nil, types.PriceData{}, types.NewError(err, types.ErrorCodeInvalidRequest, types.ErrOptionWithStatusCode(http.StatusBadRequest), types.ErrOptionWithSkipRetry())
-				}
-			}
-			count := 1
-			if quantity.N != nil && *quantity.N > 0 {
-				if *quantity.N > dto.MaxImageN {
-					return nil, types.PriceData{}, types.NewError(fmt.Errorf("n must be between 1 and %d", dto.MaxImageN), types.ErrorCodeInvalidRequest, types.ErrOptionWithStatusCode(http.StatusBadRequest), types.ErrOptionWithSkipRetry())
-				}
-				count = int(*quantity.N)
-			}
 			billingInput.ImageCount = &count
 		}
-		rawCost, trace, err := billingexpr.RunExprWithRequest(exprStr, billingexpr.TokenParams{
-			P:   float64(estimatedPrompt),
-			C:   0,
-			Len: float64(estimatedPrompt),
-		}, billingInput)
+		// The unified image request sends the same references as image and images.
+		references := max(len(quantity.Image), len(quantity.Images))
+		estimate := service.EstimateAsyncImageUsage(exprStr, count, references)
+		rawCost, trace, err := billingexpr.RunExprWithRequest(exprStr, estimate.Params, billingInput)
 		if err != nil {
 			return nil, types.PriceData{}, types.NewError(
 				fmt.Errorf("tiered_expr 计算失败: %v", err),
@@ -333,8 +329,8 @@ func prepareAsyncBilling(c *gin.Context, userId int, group string, channelId int
 			ExprString:                exprStr,
 			ExprHash:                  billingexpr.ExprHashString(exprStr),
 			GroupRatio:                groupRatioInfo.GroupRatio,
-			EstimatedPromptTokens:     estimatedPrompt,
-			EstimatedCompletionTokens: 0,
+			EstimatedPromptTokens:     estimate.PromptTokens,
+			EstimatedCompletionTokens: estimate.CompletionTokens,
 			EstimatedQuotaBeforeGroup: quotaBeforeGroup,
 			EstimatedQuotaAfterGroup:  preConsumedQuota,
 			EstimatedTier:             trace.MatchedTier,

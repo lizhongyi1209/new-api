@@ -551,6 +551,8 @@ When a request arrives and the model uses `tiered_expr` billing:
 
 For unified asynchronous image tasks, settlement may add trusted, response-derived fields to the frozen request body before re-evaluating the expression: `_generated_image_count`, `_generated_image_standard_count`, and `_generated_image_high_resolution_count`. These names are reserved for gateway-generated values and must not be copied from client input. Expressions that use them must provide a conservative pre-consume fallback because the fields do not exist until the upstream response is complete.
 
+Unified asynchronous image submissions (`prepareAsyncBilling` in `controller/async_image.go`) reserve against `service.EstimateAsyncImageUsage`. The estimate assumes 1,000 text tokens, 2,000 input tokens per reference image and 2,000 image output tokens per requested image (`n`). It is normalized like real usage, so `img`/`img_o` receive their share only when the expression prices them. Token-priced image models therefore reserve close to the settled charge instead of a 1,000-token prompt. Expressions that read `param()` keep the 1,000-token text-only estimate, so conditions such as Seedream's `img_o > 0 && ...` still take their conservative pre-consume branch. Expressions priced through `image_count` estimate output for one image, because the count already multiplies the price. An insufficient balance is rejected at submission by the ordinary pre-consume check.
+
 ### 4. Settlement (Actual Billing)
 
 **Files**: `service/tiered_settle.go`, `pkg/billingexpr/settle.go`
