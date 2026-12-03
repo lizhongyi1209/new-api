@@ -2,8 +2,10 @@
 // (AccessKey|SecretKey or an api-key-kling- Bearer key) and relays such as
 // TokenMart (one Bearer key). The channel's built-in Kling adaptor validates
 // the request and builds the official body; this plugin sends it, polls and
-// settles. A model's upstream picks the deducted units when it reports them;
-// otherwise the task settles on Kling's published unit price per second.
+// settles. Every model is priced from the request and the delivered output,
+// never from the deduction an upstream reports: credit models at Kling's
+// published unit price per second, Kling 4.0 by billed seconds, Image 4.0 by
+// delivered images.
 const credits = ["kling-v2-6", "kling-v3", "kling-v3-omni", "kling-3.0", "kling-3.0-omni"];
 const standard = "kling-4.0";
 const flash = "kling-4.0-flash";
@@ -14,7 +16,7 @@ const imageKinds = ["image", "webpage", "ecommerce_short", "ecommerce_medium", "
 const seconds = { type: "number", unit: "second", description: { zh: "计费秒数", en: "Billable seconds" } };
 const source = {
   enum: ["estimated", "reported"],
-  enumLabels: { estimated: { zh: "提交预留", en: "Reservation" }, reported: { zh: "官方实扣", en: "Reported" } },
+  enumLabels: { estimated: { zh: "提交预扣", en: "Reservation" }, reported: { zh: "按实际秒数", en: "Delivered seconds" } },
 };
 const videoInput = {
   enum: ["none", "video"],
@@ -34,7 +36,7 @@ export const meta = {
   apiVersion: 1,
   key: "kling-official-video",
   name: "O1KEY 可灵（官方格式）",
-  version: "1.2.0",
+  version: "1.3.0",
   icon: "Kling.Color",
   author: { name: "O1Key" },
   fetchMode: "per_task",
@@ -43,10 +45,10 @@ export const meta = {
   usageProfiles: [
     {
       models: credits,
-      schema: { units: { type: "number", unit: "credit", description: { zh: "官方扣减单位", en: "Provider credit units" } }, units_source: source },
+      schema: { units: { type: "number", unit: "credit", description: { zh: "可灵单价 × 秒数", en: "Kling unit price × seconds" } }, units_source: source },
       examples: [
-        { label: "提交预留", facts: { units: 0, units_source: "estimated" } },
-        { label: "官方扣减 3.6 单位", facts: { units: 3.6, units_source: "reported" } },
+        { label: "5 秒 720p 无声预扣", facts: { units: 3, units_source: "estimated" } },
+        { label: "5 秒 1080p 有声实扣", facts: { units: 6, units_source: "reported" } },
       ],
     },
     timedProfile(standard, ["720p", "1080p", "4k"]),
@@ -160,6 +162,22 @@ function creditRate(ctx) {
   }
   return readNumber(rates[column]);
 }
+// The seconds a credit task is reserved for at submission: the requested
+// duration, else Kling's default of 5 seconds. Motion Control has no
+// duration; its output follows the motion video, up to 10 seconds facing the
+// image and 30 seconds facing the video.
+function requestedSeconds(ctx) {
+  const body = ctx.officialRequest || {},
+    settings = body.settings || {};
+  const explicit = readNumber(settings.duration) || readNumber(body.duration);
+  if (explicit) return explicit;
+  if (ctx.action === "motionControl" || ctx.action === "motionControl30") {
+    return (settings.character_orientation || body.character_orientation) === "video" ? 30 : 10;
+  }
+  return 5;
+}
+// Credit models settle on Kling's published unit price per second of the
+// delivered video, whatever the upstream reports it deducted.
 function retailUnits(ctx, item) {
   const state = ctx.state || {};
   const mediaSeconds = readNumber(video(item).duration);
@@ -167,40 +185,6 @@ function retailUnits(ctx, item) {
   const rate = readNumber(state.creditRate);
   return rate !== null && seconds > 0 ? Number((rate * seconds).toFixed(6)) : null;
 }
-function completedCredits(ctx, item) {
-  const fallback = () => retailUnits(ctx, item);
-  if (Array.isArray(item.billing)) {
-    let total = 0;
-    if (!item.billing.length) return fallback();
-    for (const line of item.billing) {
-      if (!line) return fallback();
-      const amount = readNumber(line.amount);
-      if (line.charge_type === "unit" && amount !== null) {
-        total += amount;
-      } else if (line.charge_type === "cash") {
-        const list = readNumber(line.list_price);
-        if (amount === 0 && (list === 0 || line.list_price == null)) continue;
-        if (String(line.currency || "").toUpperCase() !== "CNY" || list === null) return fallback();
-        total += list;
-      } else if (amount !== 0 || line.charge_type) {
-        return fallback();
-      }
-    }
-    return Number(total.toFixed(6));
-  }
-  const units = readNumber(item.final_unit_deduction);
-  const balance = item.final_balance_deduction;
-  if (balance && (readNumber(balance.quota) > 0 || readNumber(balance.list_price) > 0)) {
-    // Legacy balances have no reliable currency tag. Quote the delivered SKU
-    // once for mixed or cash payments, independently of the merchant wallet.
-    const list = readNumber(balance.list_price);
-    const domestic = (ctx.state || {}).domesticCash === true || String(balance.currency || "").toUpperCase() === "CNY";
-    if (domestic && list !== null && list > 0) return Number(((units || 0) + list).toFixed(6));
-    return fallback();
-  }
-  return units !== null ? units : fallback();
-}
-
 function limit(model) {
   return model === flash ? 20 : 30;
 }
@@ -223,7 +207,10 @@ function imageEstimate(ctx) {
 function estimate(ctx) {
   const model = modelOf(ctx);
   if (model === image) return imageEstimate(ctx);
-  if (credits.indexOf(model) >= 0) return { units: 0, units_source: "estimated" };
+  if (credits.indexOf(model) >= 0) {
+    const rate = creditRate(ctx);
+    return { units: rate === null ? 0 : Number((rate * requestedSeconds(ctx)).toFixed(6)), units_source: "estimated" };
+  }
   const body = ctx.officialRequest,
     settings = body.settings || {},
     max = limit(model);
@@ -253,11 +240,11 @@ export function parseSubmitResponse(ctx, resp) {
   if (model === image) return { taskId: id, taskData: body, state };
   if (credits.indexOf(model) >= 0) {
     state.creditRate = creditRate(ctx);
-    state.domesticCash = /^https:\/\/api-beijing\.klingai\.com(?:[/:]|$)/i.test(ctx.baseUrl || "");
+    state.requestedSeconds = requestedSeconds(ctx);
   } else {
     state.knownVideo = (request.contents || []).some((v) => v.type === "base_video" || v.type === "feature_video");
+    state.requestedSeconds = readNumber((request.settings || {}).duration || request.duration);
   }
-  state.requestedSeconds = readNumber((request.settings || {}).duration || request.duration);
   return { taskId: id, taskData: body, state };
 }
 export function buildQueryRequest(ctx) {
@@ -324,7 +311,7 @@ export function extractUsageOnComplete(ctx, _result, body) {
     return count > 0 ? { images: count, reference_images: submitted.reference_images || 0, kind: submitted.kind || "image", resolution: submitted.resolution || "2k" } : null;
   }
   if (credits.indexOf(model) >= 0) {
-    const units = completedCredits(ctx, item);
+    const units = retailUnits(ctx, item);
     return units === null ? null : { units, units_source: "reported" };
   }
   const usage = item.usage || {};

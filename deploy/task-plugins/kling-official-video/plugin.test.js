@@ -72,37 +72,28 @@ test("timestamps are normalized even at the duration limit", () => {
     video_input: "none",
   });
 });
-test("domestic listed amounts and mixed payments settle once, preserving explicit zeros", () => {
-  const ctx = task("kling-v3", "textGenerate", { mode: "std", duration: "5", sound: "off" });
-  const row = {
-    task_id: "test",
-    task_status: "succeed",
-    task_result: { videos: [{ duration: "5.041" }] },
-  };
-  const units = (receipt) =>
-    extractUsageOnComplete(ctx, null, { data: { ...row, ...receipt } }).units;
-  expect(
-    units({
-      final_unit_deduction: "0.5",
-      final_balance_deduction: { quota: "0.2", list_price: "2.5" },
-    }),
-  ).toBe(3);
-  expect(
-    units({ final_unit_deduction: "0", final_balance_deduction: { quota: "0", list_price: "0" } }),
-  ).toBe(0);
-  const newctx = task("kling-3.0-omni", "omniVideo30", {
-    settings: { resolution: "1080p", audio: "native", duration: 5 },
-  });
-  const check = (lines) =>
-    extractUsageOnComplete(newctx, null, modern(newctx, { billing: lines })).units;
-  expect(check([{ charge_type: "cash", currency: "USD", amount: "0.50" }])).toBe(5);
-  expect(check([{ charge_type: "cash", currency: "USD", amount: "0", list_price: "0" }])).toBe(0);
-  expect(
-    check([
-      { charge_type: "unit", amount: 2 },
-      { charge_type: "cash", currency: "CNY", amount: 0.1, list_price: 3 },
-    ]),
-  ).toBe(5);
+test("credit models reserve from the request and settle on delivered seconds, ignoring upstream deductions", () => {
+  const legacy = task("kling-v3", "textGenerate", { mode: "std", duration: "5", sound: "off" });
+  expect(legacy.state).toMatchObject({ units: 3, units_source: "estimated" });
+  const row = { task_id: "test", task_status: "succeed", task_result: { videos: [{ duration: "5.041" }] } };
+  const receipt = { final_unit_deduction: "0.5", final_balance_deduction: { quota: "0.2", list_price: "2.5" } };
+  expect(extractUsageOnComplete(legacy, null, { data: { ...row, ...receipt } })).toEqual({ units: 3, units_source: "reported" });
+
+  const omni = task("kling-3.0-omni", "omniVideo30", { settings: { resolution: "1080p", audio: "native", duration: 5 } });
+  expect(omni.state.units).toBe(5);
+  const billed = modern(omni, { billing: [{ charge_type: "unit", amount: 2 }, { charge_type: "cash", currency: "CNY", amount: 0.1, list_price: 3 }] });
+  expect(extractUsageOnComplete(omni, null, billed).units).toBe(5);
+
+  const defaultDuration = task("kling-3.0-omni", "kling40Omni", { contents: [{ type: "prompt", text: "p" }], settings: { aspect_ratio: "16:9" } });
+  expect(defaultDuration.state.units).toBe(3);
+});
+test("Motion Control reserves its longest output and settles on the rounded video length", () => {
+  const facingImage = task("kling-3.0", "motionControl30", { settings: { character_orientation: "image", resolution: "720p" } });
+  expect(facingImage.state).toMatchObject({ units: 9, units_source: "estimated" });
+  const facingVideo = task("kling-3.0", "motionControl30", { settings: { character_orientation: "video", resolution: "1080p" } });
+  expect(facingVideo.state.units).toBe(36);
+  const delivered = { data: [{ id: "test", status: "succeeded", outputs: [{ type: "video", duration: "2.933" }] }] };
+  expect(extractUsageOnComplete(facingImage, null, delivered)).toEqual({ units: 2.7, units_source: "reported" });
 });
 test("kling-3.0 on the unified routes is priced as video generation, not Motion Control", () => {
   const unified = task("kling-3.0", "kling40Text", { prompt: "p", settings: { resolution: "720p", duration: 5 } });

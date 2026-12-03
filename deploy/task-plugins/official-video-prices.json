@@ -1,23 +1,23 @@
 {
   "kling-v2-6": {
     "plugin_key": "kling-official-video",
-    "billing_expr": "u(\"units_source\") == \"estimated\" ? tier(\"estimated\", 0.5 + u(\"units\") * 0) : tier(\"reported\", u(\"units\") * 1)"
+    "billing_expr": "u(\"units_source\") == \"estimated\" ? tier(\"estimated\", u(\"units\") * 1) : tier(\"reported\", u(\"units\") * 1)"
   },
   "kling-v3": {
     "plugin_key": "kling-official-video",
-    "billing_expr": "u(\"units_source\") == \"estimated\" ? tier(\"estimated\", 0.5 + u(\"units\") * 0) : tier(\"reported\", u(\"units\") * 1)"
+    "billing_expr": "u(\"units_source\") == \"estimated\" ? tier(\"estimated\", u(\"units\") * 1) : tier(\"reported\", u(\"units\") * 1)"
   },
   "kling-v3-omni": {
     "plugin_key": "kling-official-video",
-    "billing_expr": "u(\"units_source\") == \"estimated\" ? tier(\"estimated\", 0.5 + u(\"units\") * 0) : tier(\"reported\", u(\"units\") * 1)"
+    "billing_expr": "u(\"units_source\") == \"estimated\" ? tier(\"estimated\", u(\"units\") * 1) : tier(\"reported\", u(\"units\") * 1)"
   },
   "kling-3.0": {
     "plugin_key": "kling-official-video",
-    "billing_expr": "u(\"units_source\") == \"estimated\" ? tier(\"estimated\", 0.5 + u(\"units\") * 0) : tier(\"reported\", u(\"units\") * 1)"
+    "billing_expr": "u(\"units_source\") == \"estimated\" ? tier(\"estimated\", u(\"units\") * 1) : tier(\"reported\", u(\"units\") * 1)"
   },
   "kling-3.0-omni": {
     "plugin_key": "kling-official-video",
-    "billing_expr": "u(\"units_source\") == \"estimated\" ? tier(\"estimated\", 0.5 + u(\"units\") * 0) : tier(\"reported\", u(\"units\") * 1)"
+    "billing_expr": "u(\"units_source\") == \"estimated\" ? tier(\"estimated\", u(\"units\") * 1) : tier(\"reported\", u(\"units\") * 1)"
   },
   "kling-4.0": {
     "plugin_key": "kling-official-video",

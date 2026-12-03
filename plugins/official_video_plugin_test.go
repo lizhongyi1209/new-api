@@ -33,15 +33,11 @@ func TestOfficialVideoPluginsExposePricesAndNormalizeProviderUsage(t *testing.T)
 		require.NoError(t, billing_setting.SmokeTestTaskExpr(price.Expression, schema))
 	}
 	tests := []struct{ name, model, state, body, want string }{
-		{"zero releases credit reservation", "kling-v3", "{}", `{"data":{"final_unit_deduction":"0"}}`, `{"units":0,"units_source":"reported"}`},
-		{"missing credits retain reservation", "kling-v3", "{}", `{"data":{}}`, "null"},
-		// Cash lines count their CNY list price, so the customer charge never
-		// depends on Kling's discounted amount or the merchant's wallet.
-		{"unit and CNY cash list price", "kling-3.0", "{}", `{"data":[{"id":"t","billing":[{"charge_type":"unit","amount":"1.5"},{"charge_type":"cash","amount":"1.8","list_price":"2.1","currency":"CNY"}]}]}`, `{"units":3.6,"units_source":"reported"}`},
-		// A charge line the plugin cannot price falls back to the retail estimate,
-		// which keeps the reservation when the task has none.
-		{"unknown charge type retains reservation", "kling-3.0", "{}", `{"data":[{"id":"t","billing":[{"charge_type":"unit","amount":"1.5"},{"charge_type":"voucher","amount":"7"}]}]}`, "null"},
-		{"cash without list price retains reservation", "kling-3.0", "{}", `{"data":[{"id":"t","billing":[{"charge_type":"cash","amount":"2.1"}]}]}`, "null"},
+		// Credit models are priced from the rate card and the delivered length;
+		// the deduction an upstream reports never sets the customer charge.
+		{"upstream deductions are ignored", "kling-3.0", `{"creditRate":0.8}`, `{"data":[{"id":"t","outputs":[{"type":"video","duration":"5.041"}],"billing":[{"charge_type":"unit","amount":"1.5"},{"charge_type":"cash","amount":"1.8","list_price":"2.1","currency":"CNY"}]}]}`, `{"units":4,"units_source":"reported"}`},
+		{"requested seconds when the length is missing", "kling-v3", `{"creditRate":0.6,"requestedSeconds":5}`, `{"data":{"final_unit_deduction":"0"}}`, `{"units":3,"units_source":"reported"}`},
+		{"unknown rate retains reservation", "kling-3.0", "{}", `{"data":[{"id":"t","outputs":[{"type":"video","duration":"5.041"}]}]}`, "null"},
 		{"official input and output durations", "kling-4.0", `{"video_input":"video"}`, `{"data":[{"id":"t","usage":{"input_duration":3,"output_duration":5},"outputs":[{"type":"video","duration":"5.041"}]}]}`, `{"video_input":"video","billed_seconds":10,"hdr_seconds":0}`},
 		{"HDR output seconds", "kling-4.0", `{"hdr_seconds":5}`, `{"data":[{"id":"t","usage":{"output_duration":5}}]}`, `{"video_input":"none","billed_seconds":5,"hdr_seconds":5}`},
 		{"unknown reference duration retains price", "kling-4.0-flash", `{"video_input":"video"}`, `{"data":[{"id":"t","usage":{"output_duration":5}}]}`, "null"},
