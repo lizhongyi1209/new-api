@@ -1,19 +1,19 @@
 # Kling 4.0 / 4.0 Flash 视频接口
 
-下游调用时保留 `/kling` 前缀，其余路径、请求体、状态和查询方式与可灵官方一致。客户说明见 `docs/api-site/pages/kling-4.html`（线上 `/docs/kling-4`）。
+下游直接使用可灵官方的根路径，路径、请求体、状态和查询方式与可灵官方一致，只需把 Base URL 换成本站、密钥换成本站令牌。旧的 `/kling` 前缀路径仍可用，仅为兼容老客户保留，新接入不要使用。客户说明见 `docs/api-site/pages/kling-4.html`（线上 `/docs/kling-4`）。
 
 | 操作 | 提交 | 单任务查询 |
 | --- | --- | --- |
-| 文生视频 | `POST /kling/text-to-video/kling-4.0` | `GET /kling/text-to-video/kling-4.0/{task_id}` |
-| 图生视频 | `POST /kling/image-to-video/kling-4.0` | `GET /kling/image-to-video/kling-4.0/{task_id}` |
-| Omni | `POST /kling/omni-video/kling-4.0` | `GET /kling/omni-video/kling-4.0/{task_id}` |
-| Flash 文生视频 | `POST /kling/text-to-video/kling-4.0-flash` | `GET /kling/text-to-video/kling-4.0-flash/{task_id}` |
-| Flash 图生视频 | `POST /kling/image-to-video/kling-4.0-flash` | `GET /kling/image-to-video/kling-4.0-flash/{task_id}` |
-| Flash Omni | `POST /kling/omni-video/kling-4.0-flash` | `GET /kling/omni-video/kling-4.0-flash/{task_id}` |
+| 文生视频 | `POST /text-to-video/kling-4.0` | `GET /text-to-video/kling-4.0/{task_id}` |
+| 图生视频 | `POST /image-to-video/kling-4.0` | `GET /image-to-video/kling-4.0/{task_id}` |
+| Omni | `POST /omni-video/kling-4.0` | `GET /omni-video/kling-4.0/{task_id}` |
+| Flash 文生视频 | `POST /text-to-video/kling-4.0-flash` | `GET /text-to-video/kling-4.0-flash/{task_id}` |
+| Flash 图生视频 | `POST /image-to-video/kling-4.0-flash` | `GET /image-to-video/kling-4.0-flash/{task_id}` |
+| Flash Omni | `POST /omni-video/kling-4.0-flash` | `GET /omni-video/kling-4.0-flash/{task_id}` |
 
 客户端使用任务 ID 轮询。提交带有回调地址的请求会返回 HTTP 400。
 
-批量查询：`GET /kling/tasks?task_ids=` 或 `external_task_ids=`。游标查询：`POST /kling/tasks`。
+批量查询：`GET /tasks?task_ids=` 或 `external_task_ids=`。游标查询：`POST /tasks`。
 
 创建响应为 `{code,message,request_id,data:{id,status,create_time,update_time,external_id}}`。查询响应的 `data` 为任务数组（游标查询为 `data.result`），状态为 `submitted`、`processing`、`succeeded`、`failed`。计费秒数使用 `usage.output_duration`，输入视频时长使用 `usage.input_duration`。可灵返回的上游扣费字段（`billing`、`final_unit_deduction`、`final_balance_deduction`）不会返回给下游。
 

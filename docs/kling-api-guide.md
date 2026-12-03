@@ -1,4 +1,6 @@
-# 可灵 (Kling) AI 视频生成接口开发指南
+# 可灵 (Kling) AI 视频生成接口开发指南（旧版接口）
+
+> **旧版接口，仅为兼容老客户保留，新接入不要使用。** 本文的 `/kling/v1/videos/*` 和 `/kling/...` 路径只在 `/kling` 前缀下提供。新接入请使用可灵官方根路径：Kling 3.0 见 `docs/api-site/pages/kling-3.html`（线上 `/docs/kling-3`），Kling 4.0 见 `docs/kling-4-video.md` 和 `/docs/kling-4`，图片见 `/docs/image-kling`。
 
 ## 概述
 
