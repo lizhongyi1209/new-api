@@ -14,7 +14,7 @@
 </dl></section>
 <section class="needs"><h3>怎么拿到结果</h3><dl class="fields">
 <div><dt>状态</dt><dd><code>submitted</code>、<code>processing</code> 继续等待；<code>succeeded</code> 成功；<code>failed</code> 失败。</dd></div>
-<div><dt>视频地址</dt><dd><code>data[].outputs[].url</code>。计费时长见 <code>usage.output_duration</code>。</dd></div>
+<div><dt>视频地址</dt><dd><code>data[].outputs[].url</code>。成片时长见 <code>outputs[].duration</code>，按它四舍五入到整秒计费。</dd></div>
 </dl></section>
 </doc-simple>
 <doc-agent>
@@ -45,7 +45,13 @@
         </ul>
         <p>可灵说明：<a href="https://kling.ai/document-api/api/video/3-0-omni/text-to-video">文生视频</a>、<a href="https://kling.ai/document-api/api/video/3-0-omni/image-to-video">图生视频</a>、<a href="https://kling.ai/document-api/api/video/3-0-omni/video-omni">Omni</a>、<a href="https://kling.ai/document-api/api/video/motion-control">动作模仿</a>。</p>
         <h3 id="h-kling3-price" class="sub">价格</h3>
-        <p>打开<a href="/pricing">模型定价</a>，选择模型和分组即可查看当前售价。实际扣费以你所在分组的倍率为准。</p>
+        <p>按秒计费：<strong>单价 × 计费秒数</strong>。单价由分辨率、是否开启原生音频决定；Omni 还看是否有参考视频（<code>feature_video</code> / <code>base_video</code>），动作模仿单独定价。</p>
+        <ul>
+          <li><strong>提交时预扣</strong>：按单价 × 请求时长预扣。没传 <code>settings.duration</code> 按 5 秒；动作模仿没有时长参数，<code>character_orientation</code> 为 <code>image</code> 时按 10 秒、为 <code>video</code> 时按 30 秒预扣。余额不足时直接拒绝提交。</li>
+          <li><strong>完成后结算</strong>：按成片实际时长四舍五入到整秒（5.04 秒按 5 秒，2.93 秒按 3 秒）重新计算，多退少补。</li>
+          <li><strong>失败不收费</strong>：任务失败时预扣全额退回。</li>
+        </ul>
+        <p>打开<a href="/pricing">模型定价</a>，选择模型和分组即可查看当前单价。实际扣费以你所在分组的倍率为准。</p>
 </doc-main>
 <doc-examples>
 <h3>查询任务</h3>
