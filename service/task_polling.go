@@ -735,6 +735,11 @@ func ApplyVideoOutputStrategy(ctx context.Context, ch *model.Channel, task *mode
 	if taskResult.Status != model.TaskStatusSuccess {
 		return nil
 	}
+	// Kling Image 4.0 tasks deliver images, which this video cache rejects;
+	// they keep the provider URLs their query responses already list.
+	if task.Action == constant.TaskActionKlingImage40 || task.Action == constant.TaskActionKlingLongImage40 {
+		return nil
+	}
 
 	strategy := kitdto.EffectiveImageOutputStrategy(task.PrivateData.OutputStorage, ch.GetOtherSettings().ImageOutputStrategy)
 	if strategy == "" || strategy == taskdto.ImageOutputStrategyPassthrough {
