@@ -205,7 +205,13 @@ func OpenaiImageStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp 
 			if service.ValidUsage(&chunk.Usage) {
 				usage = &chunk.Usage
 			}
-			if chunk.Type == "image_generation.completed" || chunk.Type == "image_edit.completed" {
+			// OpenAI sends each finished image as *.completed. MiniMax H3 sends
+			// each image as *.partial_succeeded and ends with a *.completed
+			// summary that carries usage but no image, so only events that
+			// carry an image count as delivered.
+			deliveredImage := chunk.Type == "image_generation.completed" || chunk.Type == "image_edit.completed" ||
+				chunk.Type == "image_generation.partial_succeeded" || chunk.Type == "image_edit.partial_succeeded"
+			if deliveredImage && (gjson.GetBytes(raw, "url").String() != "" || gjson.GetBytes(raw, "b64_json").String() != "") {
 				completedImages++
 				if dto.IsImageOutputStorageStrategy(info.ChannelOtherSettings.ImageOutputStrategy) {
 					rewritten, err := uploadOpenAIStreamImageToStorage(c, raw, info.ChannelOtherSettings.ImageOutputStrategy)

@@ -479,3 +479,45 @@ func TestOpenaiImageStreamHandlerRecordsUpstreamErrorEvent(t *testing.T) {
 	require.Contains(t, recorder.Body.String(), `event: upstream_error`)
 	require.Contains(t, recorder.Body.String(), `stream ID 77`)
 }
+
+// MiniMax H3 streams each finished image as *.partial_succeeded and closes with
+// a *.completed summary that carries usage but no image. Only the image events
+// are billable, and the summary must reach the client instead of stopping the
+// stream at the storage rewrite.
+func TestOpenaiImageStreamHandlerCountsMiniMaxPartialSucceededImages(t *testing.T) {
+	oldMode := gin.Mode()
+	gin.SetMode(gin.TestMode)
+	t.Cleanup(func() { gin.SetMode(oldMode) })
+
+	oldTimeout := constant.StreamingTimeout
+	constant.StreamingTimeout = 30
+	t.Cleanup(func() { constant.StreamingTimeout = oldTimeout })
+
+	body := strings.Join([]string{
+		`event: image_generation.partial_succeeded`,
+		`data: {"type":"image_generation.partial_succeeded","image_index":1,"url":"https://cdn.example/b.jpeg","size":"1024x1024"}`,
+		``,
+		`event: image_generation.partial_failed`,
+		`data: {"type":"image_generation.partial_failed","image_index":2,"code":"1027","message":"output image failed safety check"}`,
+		``,
+		`event: image_generation.partial_succeeded`,
+		`data: {"type":"image_generation.partial_succeeded","image_index":0,"url":"https://cdn.example/a.jpeg","size":"1024x1024"}`,
+		``,
+		`event: image_generation.completed`,
+		`data: {"type":"image_generation.completed","model":"MiniMax-H3-Image","usage":{"generated_images":2,"total_tokens":13000,"input_tokens":4808,"output_tokens":8192,"input_tokens_details":{"text_tokens":4808,"image_tokens":0},"output_tokens_details":{"image_tokens":8192}}}`,
+		``,
+	}, "\n")
+
+	c, recorder, resp, info := newImageTestContext(t, body, "text/event-stream", true)
+	info.PriceData.UsePrice = true
+	info.PriceData.AddOtherRatio("n", 3)
+
+	usage, err := OpenaiImageStreamHandler(c, info, resp)
+
+	require.Nil(t, err)
+	require.Equal(t, 4808, usage.PromptTokens)
+	require.Equal(t, 8192, usage.CompletionTokens)
+	require.Equal(t, 2.0, info.PriceData.OtherRatios()["n"])
+	require.Equal(t, 2, strings.Count(recorder.Body.String(), `event: image_generation.partial_succeeded`))
+	require.Contains(t, recorder.Body.String(), `event: image_generation.completed`)
+}
