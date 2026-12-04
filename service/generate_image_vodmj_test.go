@@ -49,13 +49,17 @@ func TestValidateGenerateImageVodMJRejectsUnsupportedParameters(t *testing.T) {
 			wantErr: "不支持 quality 参数",
 		},
 		{
-			name:    "mask is rejected",
-			mutate:  func(r *dto.GenerateImageRequest) { r.Mask = &dto.ImageReference{ImageURL: vodMJStringPtr("https://example.com/m.png")} },
+			name: "mask is rejected",
+			mutate: func(r *dto.GenerateImageRequest) {
+				r.Mask = &dto.ImageReference{ImageURL: vodMJStringPtr("https://example.com/m.png")}
+			},
 			wantErr: "不支持 mask 参数",
 		},
 		{
-			name:    "markup is rejected",
-			mutate:  func(r *dto.GenerateImageRequest) { r.Markup = &dto.ImageReference{ImageURL: vodMJStringPtr("https://example.com/m.png")} },
+			name: "markup is rejected",
+			mutate: func(r *dto.GenerateImageRequest) {
+				r.Markup = &dto.ImageReference{ImageURL: vodMJStringPtr("https://example.com/m.png")}
+			},
 			wantErr: "不支持 markup 参数",
 		},
 		{

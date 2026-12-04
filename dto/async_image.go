@@ -32,6 +32,8 @@ type AsyncImageRequest struct {
 	Mask            *ImageReference `json:"mask,omitempty"`
 	Markup          *ImageReference `json:"markup,omitempty"`
 	InputFidelity   *string         `json:"input_fidelity,omitempty"`
+	// MiniMax H3 only.
+	DisablePromptEnhanced *bool `json:"disable_prompt_enhanced,omitempty"`
 }
 
 type AsyncTaskResponse struct {

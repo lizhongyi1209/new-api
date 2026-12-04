@@ -288,3 +288,29 @@ func TestImageTaskV2ReportsTokensAndTheSettledCharge(t *testing.T) {
 	general.QuotaDisplayType = operation_setting.QuotaDisplayTypeUSD
 	assert.Equal(t, "USD", buildImageTaskV2(succeeded).Billing.Currency)
 }
+
+func TestImageTaskV2MapsMiniMaxH3Options(t *testing.T) {
+	v2Req, apiErr := decodeImageTaskV2Request([]byte(`{"model":"MiniMax-H3-Image","prompt":"p","resolution":"4K","aspect_ratio":"16:9","n":3,"provider_options":{"minimax":{"watermark":false,"disable_prompt_enhanced":true}}}`))
+	require.Nil(t, apiErr)
+	req, apiErr := imageTaskV2ToGenerateImageRequest(v2Req)
+	require.Nil(t, apiErr)
+	assert.Equal(t, "4K", req.Size)
+	assert.Equal(t, "16:9", req.AspectRatio)
+	require.NotNil(t, req.Watermark)
+	assert.False(t, *req.Watermark, "explicit false must reach the upstream")
+	require.NotNil(t, req.DisablePromptEnhanced)
+	assert.True(t, *req.DisablePromptEnhanced)
+
+	v2Req, apiErr = decodeImageTaskV2Request([]byte(`{"model":"MiniMax-H3-Image-Highspeed","prompt":"p","provider_options":{"seedream":{"watermark":true}}}`))
+	require.Nil(t, apiErr)
+	_, apiErr = imageTaskV2ToGenerateImageRequest(v2Req)
+	require.NotNil(t, apiErr)
+	assert.Equal(t, "provider_options.seedream", apiErr.Param)
+
+	capability, ok := imageModelCapability("MiniMax-H3-Image-Highspeed")
+	require.True(t, ok)
+	assert.Equal(t, "minimax", capability.Family)
+	assert.Equal(t, 10, capability.MaxImages)
+	assert.Equal(t, 16, capability.MaxReferences)
+	assert.Equal(t, []string{"1K", "2K", "4K"}, capability.Resolutions)
+}

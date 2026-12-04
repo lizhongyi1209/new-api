@@ -35,6 +35,7 @@ type ImageTaskV2ProviderOption struct {
 	Gemini   *ImageTaskV2GeminiOptions   `json:"gemini,omitempty"`
 	OpenAI   *ImageTaskV2OpenAIOptions   `json:"openai,omitempty"`
 	Seedream *ImageTaskV2SeedreamOptions `json:"seedream,omitempty"`
+	MiniMax  *ImageTaskV2MiniMaxOptions  `json:"minimax,omitempty"`
 }
 
 type ImageTaskV2GeminiOptions struct {
@@ -53,6 +54,13 @@ type ImageTaskV2OpenAIOptions struct {
 	Markup          *ImageReference `json:"markup,omitempty"`
 	FrameCount      *int            `json:"frame_count,omitempty"`
 	FrameDurationMs *int            `json:"frame_duration_ms,omitempty"`
+}
+
+// ImageTaskV2MiniMaxOptions maps to MiniMax H3's aigc_watermark and
+// disable_prompt_enhanced.
+type ImageTaskV2MiniMaxOptions struct {
+	Watermark             *bool `json:"watermark,omitempty"`
+	DisablePromptEnhanced *bool `json:"disable_prompt_enhanced,omitempty"`
 }
 
 type ImageTaskV2SeedreamOptions struct {

@@ -274,6 +274,12 @@ func ValidateGenerateImageRequest(req *dto.GenerateImageRequest) error {
 	if isTencentVodMJModelName(req.Model) {
 		return validateGenerateImageVodMJ(req)
 	}
+	if IsMiniMaxH3ImageModelName(req.Model) {
+		return validateGenerateImageMiniMaxH3(req)
+	}
+	if req.DisablePromptEnhanced != nil {
+		return fmt.Errorf("disable_prompt_enhanced is only supported by MiniMax H3 image models")
+	}
 
 	// Seedream names its resolution presets 1K, 1.5K and 2K; a lowercase k
 	// is accepted from clients and sent upstream in the documented spelling.
@@ -1597,7 +1603,12 @@ func processGenerateImageOpenAI(ctx context.Context, c *gin.Context, task *model
 	var imageReq *dto.ImageRequest
 	var err error
 	seedreamRequest := task.Action == "seedreamGenerate" || isSeedreamModelName(task.Properties.OriginModelName)
-	if seedreamRequest {
+	miniMaxRequest := IsMiniMaxH3ImageModelName(task.Properties.OriginModelName)
+	if miniMaxRequest {
+		// MiniMax H3 takes references as image_url values on its JSON edits
+		// endpoint; the body is built from asyncReq for each attempt.
+		imageReq = newAsyncOpenAIImageRequest(&asyncReq, nil, nil)
+	} else if seedreamRequest {
 		// Seedream accepts text-to-image and image-to-image on the same JSON
 		// generations endpoint. Keep public URLs intact and map images -> image.
 		imageReq, err = newAsyncSeedreamImageRequest(&asyncReq)
@@ -1618,6 +1629,12 @@ func processGenerateImageOpenAI(ctx context.Context, c *gin.Context, task *model
 	relayMode := asyncOpenAIImageRelayMode(imageReq)
 	if seedreamRequest {
 		relayMode = relayconstant.RelayModeImagesGenerations
+	}
+	if miniMaxRequest {
+		relayMode = relayconstant.RelayModeImagesGenerations
+		if len(asyncReq.Images) > 0 {
+			relayMode = relayconstant.RelayModeImagesEdits
+		}
 	}
 	relayInfo, err := buildGenerateImageRelayInfo(c, task, relayMode)
 	if err != nil {
@@ -1640,7 +1657,14 @@ func processGenerateImageOpenAI(ctx context.Context, c *gin.Context, task *model
 	upstreamImageReq := prepareAsyncOpenAIImageRequest(imageReq, relayInfo)
 	relayInfo.Request = upstreamImageReq
 
-	requestBody, requestBodyLen, err := buildAsyncOpenAIImageRequestBody(c, adaptor, relayInfo, upstreamImageReq)
+	buildRequestBody := func() (io.Reader, int, error) {
+		if miniMaxRequest {
+			body, err := buildMiniMaxH3ImageBody(&asyncReq, relayInfo.UpstreamModelName)
+			return bytes.NewReader(body), len(body), err
+		}
+		return buildAsyncOpenAIImageRequestBody(c, adaptor, relayInfo, upstreamImageReq)
+	}
+	requestBody, requestBodyLen, err := buildRequestBody()
 	if err != nil {
 		failGenerateImageTask(task, fmt.Sprintf("转换请求失败: %v", err))
 		return
@@ -1683,7 +1707,7 @@ func processGenerateImageOpenAI(ctx context.Context, c *gin.Context, task *model
 				return adaptor.DoRequest(c, relayInfo, body)
 			})
 		}
-		requestBody, rebuiltRequestBodyLen, buildErr := buildAsyncOpenAIImageRequestBody(c, adaptor, relayInfo, upstreamImageReq)
+		requestBody, rebuiltRequestBodyLen, buildErr := buildRequestBody()
 		if buildErr != nil {
 			return nil, buildErr
 		}

@@ -1,9 +1,9 @@
 package dto
 
 import (
+	relaydto "github.com/QuantumNous/new-api/relaykit/dto"
 	"strconv"
 	"strings"
-	relaydto "github.com/QuantumNous/new-api/relaykit/dto"
 )
 
 const (

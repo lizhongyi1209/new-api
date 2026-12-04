@@ -54,6 +54,9 @@ type GenerateImageRequest struct {
 	// Seedream 5.0 Pro：将单张输入图拆解为底图和最多 16 个透明图层。
 	LayerDecomposition *bool           `json:"layer_decomposition,omitempty"`
 	Mask               *ImageReference `json:"mask,omitempty"`
+	// MiniMax H3: skip the upstream prompt enhancement. The aspect ratio then
+	// has to come from size or aspect_ratio.
+	DisablePromptEnhanced *bool `json:"disable_prompt_enhanced,omitempty"`
 
 	// 参考图（img2img），统一使用 images；单张图也传单元素数组。
 	// 兼容历史字符串以及 Gemini inlineData/fileData 显式对象。

@@ -40,6 +40,7 @@ const (
 	imageFamilyOpenAI     = "openai"
 	imageFamilySeedream   = "seedream"
 	imageFamilyMidjourney = "midjourney"
+	imageFamilyMiniMax    = "minimax"
 )
 
 // imageTaskV2Fields lists the members each object of a v2 request may carry;
@@ -48,10 +49,11 @@ var imageTaskV2Fields = map[string][]string{
 	"":                          {"model", "prompt", "n", "images", "resolution", "aspect_ratio", "size", "quality", "output", "provider_options", "metadata"},
 	"images[]":                  {"url", "data", "mime_type"},
 	"output":                    {"format", "compression", "background"},
-	"provider_options":          {imageFamilyGemini, imageFamilyOpenAI, imageFamilySeedream},
+	"provider_options":          {imageFamilyGemini, imageFamilyOpenAI, imageFamilySeedream, imageFamilyMiniMax},
 	"provider_options.gemini":   {"response_modalities", "media_resolution", "thinking_level", "include_thoughts", "google_search"},
 	"provider_options.openai":   {"moderation", "input_fidelity", "complexity", "mask", "markup", "frame_count", "frame_duration_ms"},
 	"provider_options.seedream": {"watermark", "layer_decomposition"},
+	"provider_options.minimax":  {"watermark", "disable_prompt_enhanced"},
 }
 
 func imageModelFamily(modelName string) string {
@@ -67,6 +69,8 @@ func imageModelFamily(modelName string) string {
 		return imageFamilySeedream
 	case strings.HasPrefix(name, "mj-"):
 		return imageFamilyMidjourney
+	case service.IsMiniMaxH3ImageModelName(name):
+		return imageFamilyMiniMax
 	}
 	return ""
 }
@@ -346,6 +350,7 @@ func imageTaskV2ToGenerateImageRequest(v2 *dto.ImageTaskV2Request) (*dto.Generat
 			imageFamilyGemini:   options.Gemini != nil,
 			imageFamilyOpenAI:   options.OpenAI != nil,
 			imageFamilySeedream: options.Seedream != nil,
+			imageFamilyMiniMax:  options.MiniMax != nil,
 		} {
 			if present && name != family {
 				return nil, invalidImageTaskV2("provider_options."+name,
@@ -371,6 +376,10 @@ func imageTaskV2ToGenerateImageRequest(v2 *dto.ImageTaskV2Request) (*dto.Generat
 		if seedream := options.Seedream; seedream != nil {
 			req.Watermark = seedream.Watermark
 			req.LayerDecomposition = seedream.LayerDecomposition
+		}
+		if miniMax := options.MiniMax; miniMax != nil {
+			req.Watermark = miniMax.Watermark
+			req.DisablePromptEnhanced = miniMax.DisablePromptEnhanced
 		}
 	}
 	return req, nil
@@ -640,6 +649,15 @@ func imageModelCapability(name string) (dto.ImageModelV2, bool) {
 	case imageFamilyMidjourney:
 		capability.MaxImages = 1
 		capability.MaxReferences = 1
+	case imageFamilyMiniMax:
+		capability.MaxImages = 10
+		capability.MaxReferences = 16
+		capability.Resolutions = service.MiniMaxH3ImageResolutions
+		capability.AspectRatios = service.MiniMaxH3ImageAspectRatios
+		capability.AcceptsPixelSize = true
+		capability.OutputFormats = []string{"png", "jpeg", "webp"}
+		capability.ProviderOptionKey = imageFamilyMiniMax
+		capability.ProviderOptions = imageTaskV2Fields["provider_options.minimax"]
 	default:
 		return dto.ImageModelV2{}, false
 	}
