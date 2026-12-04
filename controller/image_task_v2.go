@@ -630,8 +630,11 @@ func imageModelCapability(name string) (dto.ImageModelV2, bool) {
 		capability.OutputFormats = []string{"png", "jpeg"}
 		capability.ProviderOptionKey = imageFamilySeedream
 		capability.ProviderOptions = []string{"watermark"}
+		// The upstream accepts the 1K, 1.5K and 2K presets on both models.
+		// Seedream 5.5 has no 4K preset; 4K-class output is a pixel size of
+		// at most 8,294,400 pixels (for example 3840x2160).
+		capability.Resolutions = []string{"1K", "1.5K", "2K"}
 		if strings.HasPrefix(lower, "dola-seedream-5-0-pro") {
-			capability.Resolutions = []string{"1K", "2K"}
 			capability.ProviderOptions = imageTaskV2Fields["provider_options.seedream"]
 		}
 	case imageFamilyMidjourney:

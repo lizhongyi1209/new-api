@@ -245,6 +245,10 @@ func TestImageModelCapabilities(t *testing.T) {
 	seedream, ok := imageModelCapability("dola-seedream-5-5-261028-ep")
 	require.True(t, ok)
 	assert.Equal(t, []string{"watermark"}, seedream.ProviderOptions, "layer decomposition is 5.0 Pro only")
+	assert.Equal(t, []string{"1K", "1.5K", "2K"}, seedream.Resolutions, "the upstream rejects a 4K preset")
+	seedreamPro, ok := imageModelCapability("dola-seedream-5-0-pro-260628-ep")
+	require.True(t, ok)
+	assert.Equal(t, []string{"1K", "1.5K", "2K"}, seedreamPro.Resolutions)
 
 	for _, name := range []string{"gpt-5", "gemini-3.1-pro-preview", "gemini-omni-flash-preview"} {
 		_, ok = imageModelCapability(name)

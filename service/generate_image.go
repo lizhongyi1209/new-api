@@ -275,6 +275,12 @@ func ValidateGenerateImageRequest(req *dto.GenerateImageRequest) error {
 		return validateGenerateImageVodMJ(req)
 	}
 
+	// Seedream names its resolution presets 1K, 1.5K and 2K; a lowercase k
+	// is accepted from clients and sent upstream in the documented spelling.
+	if isSeedreamModelName(req.Model) && strings.HasSuffix(req.Size, "k") {
+		req.Size = strings.ToUpper(req.Size)
+	}
+
 	if isSeedream5ProModelName(req.Model) {
 		if req.N != nil && *req.N != 1 {
 			return fmt.Errorf("n must be 1 for Seedream 5.0 Pro")
@@ -370,17 +376,17 @@ func validateGenerateImageMarkup(markup *dto.ImageReference) error {
 }
 
 func validateSeedream5ProSize(size string) error {
-	if size == "" || size == "1K" || size == "2K" {
+	if size == "" || size == "1K" || size == "1.5K" || size == "2K" {
 		return nil
 	}
 	parts := strings.Split(size, "x")
 	if len(parts) != 2 {
-		return fmt.Errorf("size must be 1K, 2K, or WIDTHxHEIGHT for Seedream 5.0 Pro")
+		return fmt.Errorf("size must be 1K, 1.5K, 2K, or WIDTHxHEIGHT for Seedream 5.0 Pro")
 	}
 	width, widthErr := strconv.Atoi(parts[0])
 	height, heightErr := strconv.Atoi(parts[1])
 	if widthErr != nil || heightErr != nil || width <= 0 || height <= 0 {
-		return fmt.Errorf("size must be 1K, 2K, or WIDTHxHEIGHT for Seedream 5.0 Pro")
+		return fmt.Errorf("size must be 1K, 1.5K, 2K, or WIDTHxHEIGHT for Seedream 5.0 Pro")
 	}
 	pixels := int64(width) * int64(height)
 	if pixels < 921600 || pixels > 4624220 {

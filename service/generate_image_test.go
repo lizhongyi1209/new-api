@@ -375,6 +375,14 @@ func TestValidateGenerateImageRequestEnforcesSeedreamContract(t *testing.T) {
 		},
 	}
 	require.NoError(t, ValidateGenerateImageRequest(layerRequest))
+	for _, size := range []string{"1K", "1.5k", "2K"} {
+		tierRequest := &dto.GenerateImageRequest{Model: "dola-seedream-5-0-pro-260628-ep", Prompt: "draw", Size: size}
+		require.NoError(t, ValidateGenerateImageRequest(tierRequest), size)
+		assert.Equal(t, strings.ToUpper(size), tierRequest.Size, "Seedream receives the documented tier spelling")
+	}
+	seedream55 := &dto.GenerateImageRequest{Model: "dola-seedream-5-5-261028-ep", Prompt: "draw", Size: "2k"}
+	require.NoError(t, ValidateGenerateImageRequest(seedream55))
+	assert.Equal(t, "2K", seedream55.Size)
 
 	tests := []struct {
 		name    string
