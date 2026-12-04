@@ -80,6 +80,12 @@ func validateGenerateImageMiniMaxH3(req *dto.GenerateImageRequest) error {
 		}
 	}
 
+	if req.DisablePromptEnhanced != nil && *req.DisablePromptEnhanced &&
+		(req.Size == "" || req.Size == "auto" || req.Size == "1K" || req.Size == "2K" || req.Size == "4K") &&
+		(req.AspectRatio == "" || req.AspectRatio == "auto") {
+		return fmt.Errorf("aspect_ratio or a WIDTHxHEIGHT size is required when disable_prompt_enhanced is true")
+	}
+
 	if req.OutputFormat != nil {
 		switch *req.OutputFormat {
 		case "png", "jpeg", "webp":

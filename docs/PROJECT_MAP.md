@@ -471,6 +471,15 @@ Aliases: Seedream 5.0 Pro, Seedream 5.5, Seedream 5.0 Flash, `dola-seedream-5-0-
 - Public examples and parameter reference: `docs/api-site/pages/image-seedream.html`.
 - Regression coverage: `service/generate_image_test.go`, `controller/generate_image_test.go`, `service/task_billing_test.go`.
 
+## MiniMax H3 image generation
+
+Aliases: MiniMax-H3-Image, MiniMax-H3-Image-Highspeed, H3 生图, TokenMart MiniMax 图片, `provider_options.minimax`.
+
+- Served on `/v2/images` and `/async/v1/generateImage` (family `minimax` in `controller/image_task_v2.go`) and synchronously on `/v1/images/generations` / `/v1/images/edits` through an OpenAI-type channel (TokenMart `https://model.service-inference.ai`).
+- Validation, resolution/size mapping and the upstream body (`area`, `size`, `aspect_ratio`, `images[].image_url`, `aigc_watermark`, `disable_prompt_enhanced`): `service/generate_image_minimax.go`; worker branch in `processGenerateImageOpenAI` (`service/generate_image.go`), which posts references to the JSON edits endpoint.
+- Streaming sync calls emit `*.partial_succeeded` per image and an image-less `*.completed` summary; counting lives in `OpenaiImageStreamHandler` (`relay/channel/openai/relay_image.go`).
+- Priced by token expressions (RMB per 1M tokens); public docs `docs/api-site/pages/image-minimax.html`. Regression coverage: `service/generate_image_minimax_test.go`, `controller/image_task_v2_test.go`, `relay/channel/openai/image_stream_test.go`.
+
 ## Tencent VOD Midjourney image generation
 
 Aliases: MJ, Midjourney, 腾讯云 MJ, VOD 生图, `mj-v8.2`, `/async/v1/generateImage`, VOD AIGC, `CreateAigcImageTask`, `DescribeTaskDetail`.

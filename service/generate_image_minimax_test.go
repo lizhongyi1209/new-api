@@ -32,6 +32,8 @@ func TestValidateGenerateImageMiniMaxH3(t *testing.T) {
 		{name: "gif output", req: dto.GenerateImageRequest{OutputFormat: format("gif")}, wantErr: "output_format must be png, jpeg, or webp"},
 		{name: "compression out of range", req: dto.GenerateImageRequest{OutputCompression: &compression}, wantErr: "output_compression must be between 0 and 100"},
 		{name: "quality is not a MiniMax parameter", req: dto.GenerateImageRequest{Quality: "high"}, wantErr: "only support"},
+		{name: "unenhanced prompt needs a ratio", req: dto.GenerateImageRequest{Size: "1K", DisablePromptEnhanced: &enabled}, wantErr: "aspect_ratio or a WIDTHxHEIGHT size is required"},
+		{name: "unenhanced prompt with a ratio", req: dto.GenerateImageRequest{Size: "1K", AspectRatio: "16:9", DisablePromptEnhanced: &enabled}},
 		{name: "edits always enhance the prompt", req: dto.GenerateImageRequest{DisablePromptEnhanced: &enabled, Images: []dto.GenerateImageInput{{Value: &url}}}, wantErr: "disable_prompt_enhanced is not supported with reference images"},
 	}
 	for _, test := range tests {

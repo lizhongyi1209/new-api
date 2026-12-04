@@ -27,7 +27,7 @@
   <tr><td><code>size</code></td><td class="opt">否</td><td>像素尺寸 <code>WIDTHxHEIGHT</code>。与 <code>resolution</code> 二选一。</td></tr>
   <tr><td><code>quality</code></td><td class="opt">否</td><td>画质，仅 GPT Image。</td></tr>
   <tr><td><code>output</code></td><td class="opt">否</td><td><code>format</code>、<code>compression</code>、<code>background</code>。</td></tr>
-  <tr><td><code>provider_options</code></td><td class="opt">否</td><td>模型专属参数，键为 <code>gemini</code>、<code>openai</code> 或 <code>seedream</code>，见各模型页。</td></tr>
+  <tr><td><code>provider_options</code></td><td class="opt">否</td><td>模型专属参数，键为 <code>gemini</code>、<code>openai</code>、<code>seedream</code> 或 <code>minimax</code>，见各模型页。</td></tr>
   <tr><td><code>metadata</code></td><td class="opt">否</td><td>自定义字符串键值，最多 16 个，原样返回。</td></tr>
 </table>
 <p>请求头 <code>Idempotency-Key</code>（可选）：24 小时内同一个值重复提交，返回同一个任务，不重复扣费。</p>
