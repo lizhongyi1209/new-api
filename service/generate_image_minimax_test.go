@@ -83,4 +83,34 @@ func TestBuildMiniMaxH3ImageBody(t *testing.T) {
 	got = nil
 	require.NoError(t, common.Unmarshal(body, &got))
 	assert.Equal(t, map[string]any{"model": "MiniMax-H3-Image", "prompt": "a cat", "response_format": "url", "size": "2720x1536"}, got)
+
+	// Without a size the upstream would render 4K; the gateway asks for 1K.
+	body, err = buildMiniMaxH3ImageBody(&dto.AsyncImageRequest{Prompt: "a cat", AspectRatio: "16:9"}, "MiniMax-H3-Image")
+	require.NoError(t, err)
+	got = nil
+	require.NoError(t, common.Unmarshal(body, &got))
+	assert.Equal(t, "1K", got["area"])
+	assert.Equal(t, "16:9", got["aspect_ratio"])
+}
+
+func TestApplyMiniMaxH3ImageDefaultArea(t *testing.T) {
+	tests := []struct {
+		name  string
+		model string
+		body  string
+		want  string
+	}{
+		{name: "no size", model: "MiniMax-H3-Image", body: `{"prompt":"a"}`, want: `{"prompt":"a","area":"1K"}`},
+		{name: "auto size", model: "MiniMax-H3-Image-Highspeed", body: `{"size":"auto"}`, want: `{"size":"auto","area":"1K"}`},
+		{name: "explicit area", model: "MiniMax-H3-Image", body: `{"area":"4K"}`, want: `{"area":"4K"}`},
+		{name: "pixel size", model: "MiniMax-H3-Image", body: `{"size":"2048x2048"}`, want: `{"size":"2048x2048"}`},
+		{name: "other model", model: "gpt-image-2", body: `{"prompt":"a"}`, want: `{"prompt":"a"}`},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, err := ApplyMiniMaxH3ImageDefaultArea(test.model, []byte(test.body))
+			require.NoError(t, err)
+			assert.JSONEq(t, test.want, string(got))
+		})
+	}
 }

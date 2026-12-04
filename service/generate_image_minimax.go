@@ -7,6 +7,8 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/dto"
+	"github.com/tidwall/gjson"
+	"github.com/tidwall/sjson"
 )
 
 // MiniMax H3 image limits from the official API reference
@@ -137,6 +139,9 @@ func buildMiniMaxH3ImageBody(req *dto.AsyncImageRequest, upstreamModel string) (
 	}
 	switch req.Size {
 	case "", "auto":
+		// The upstream defaults to 4K, about three times the 1K/2K price;
+		// requests without a size get 1K.
+		body["area"] = "1K"
 	case "1K", "2K", "4K":
 		body["area"] = req.Size
 	default:
@@ -165,4 +170,18 @@ func buildMiniMaxH3ImageBody(req *dto.AsyncImageRequest, upstreamModel string) (
 		body["images"] = images
 	}
 	return common.Marshal(body)
+}
+
+// ApplyMiniMaxH3ImageDefaultArea sets area to 1K on a pass-through JSON
+// request for a MiniMax H3 image model that names neither size nor area, so
+// the synchronous endpoints share the async default instead of the
+// upstream's 4K.
+func ApplyMiniMaxH3ImageDefaultArea(modelName string, body []byte) ([]byte, error) {
+	if !IsMiniMaxH3ImageModelName(modelName) || gjson.GetBytes(body, "area").Exists() {
+		return body, nil
+	}
+	if size := strings.TrimSpace(gjson.GetBytes(body, "size").String()); size != "" && !strings.EqualFold(size, "auto") {
+		return body, nil
+	}
+	return sjson.SetBytes(body, "area", "1K")
 }
