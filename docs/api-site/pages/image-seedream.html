@@ -1,5 +1,5 @@
 <doc-page slug="image-seedream" nav="Seedream" title="Seedream" kind="async">
-<doc-summary>单图生成、参考图编辑与多图融合；5.0 Pro 还支持图层拆分。</doc-summary>
+<doc-summary>单图生成、参考图编辑与多图融合；提供 5.0 Pro、5.5 和 5.0 Flash 三个模型，5.0 Pro 还支持图层拆分。</doc-summary>
 
 <doc-endpoint id="async-generate-image-seedream" title="提交 Seedream 任务" returns="任务对象（202）">
 <doc-route method="POST" path="/v2/images"></doc-route>
@@ -10,15 +10,17 @@
   <tr><th>系列</th><th>模型名称</th></tr>
   <tr><td>Seedream 5.0 Pro</td><td><code>dola-seedream-5-0-pro-260628-ep</code></td></tr>
   <tr><td>Seedream 5.5</td><td><code>dola-seedream-5-5-261028-ep</code></td></tr>
+  <tr><td>Seedream 5.0 Flash</td><td><code>dola-seedream-5-0-flash-260915-ep</code></td></tr>
 </table>
+<p>三个模型均不做 NSFW 过滤；涉及版权的内容仍会被拦截，拦截的任务失败且不计费。</p>
 
 <h3 id="sd-h-params" class="sub">参数</h3>
 <table>
   <tr><th>字段</th><th>说明</th></tr>
   <tr><td><code>n</code></td><td>只能为 1。</td></tr>
-  <tr><td><code>images</code></td><td>最多 10 张；JPEG、PNG、WebP、BMP、TIFF、GIF、HEIC、HEIF，每张 ≤ 30MB。</td></tr>
-  <tr><td><code>resolution</code></td><td>仅 5.0 Pro：<code>1K</code> 或 <code>2K</code>。</td></tr>
-  <tr><td><code>size</code></td><td><code>WIDTHxHEIGHT</code>，总像素 921,600–4,624,220，宽高比 1:16–16:1。5.5 只用像素尺寸，例如 <code>2048x2048</code>、<code>2688x1512</code>。</td></tr>
+  <tr><td><code>images</code></td><td>参考图，最多 10 张；每项为 <code>{"url"}</code> 或 <code>{"data", "mime_type"}</code>（Base64）。JPEG、PNG、WebP、BMP、TIFF、GIF、HEIC、HEIF，每张 ≤ 30MB。URL 由服务端从境外下载，国内存储（如部分国内对象存储、内网地址）可能下载超时，建议用境外可访问的地址或直接传 Base64。</td></tr>
+  <tr><td><code>resolution</code></td><td>三个模型都支持 <code>1K</code>、<code>1.5K</code>、<code>2K</code>。5.5 没有 <code>4K</code> 档，需要更高分辨率时用 <code>size</code> 传像素值。<code>resolution</code> 与 <code>size</code> 二选一。</td></tr>
+  <tr><td><code>size</code></td><td><code>WIDTHxHEIGHT</code> 像素值。5.0 Pro：总像素 921,600–4,624,220，宽高比 1:16–16:1。5.5：总像素最多约 8,294,400（如 <code>3840x2160</code>）。超出范围时任务失败，原样返回上游错误。</td></tr>
   <tr><td><code>output.format</code></td><td><code>png</code> 或 <code>jpeg</code>。</td></tr>
   <tr><td><code>provider_options.seedream.watermark</code></td><td><code>true</code> 添加“AI 生成”水印。</td></tr>
   <tr><td><code>provider_options.seedream.layer_decomposition</code></td><td>仅 5.0 Pro：把 1 张输入图拆成 1 张底图和最多 16 个透明图层；<code>images</code> 必须正好 1 张，<code>prompt</code> 可省略，尺寸限 <code>auto</code>、<code>1K</code>、<code>1.5K</code>、<code>2K</code>。图层带 <code>z_index</code>、<code>bounding_box</code>、<code>name</code>、<code>description</code>；任一图层失败则整个任务失败。</td></tr>
@@ -39,13 +41,15 @@
 <p>可直接用 <code>size</code> 传上表像素值。</p>
 
 <h3 id="sd-h-billing" class="sub">计费</h3>
+<p>按实际生成的图片张数计费。5.0 Pro 和 5.5 以 261 万像素为界分两档：<code>1K</code>、<code>1.5K</code> 为低档，<code>2K</code> 为高档；用 <code>size</code> 传像素值时按输出像素判断。</p>
 <table>
   <tr><th>模型</th><th>≤ 261 万像素</th><th>&gt; 261 万像素</th><th>参考图</th></tr>
-  <tr><td>5.0 Pro</td><td>¥0.30 / 张</td><td>¥0.60 / 张</td><td>第 2 张起每张 ¥0.02</td></tr>
+  <tr><td>5.0 Pro</td><td>¥0.30 / 张</td><td>¥0.60 / 张</td><td>第 1 张免费，第 2 张起每张 ¥0.02</td></tr>
   <tr><td>5.0 Pro 图层拆分</td><td>¥0.15 / 张</td><td>¥0.30 / 张</td><td>按返回的每张图（含底图）计费</td></tr>
   <tr><td>5.5</td><td>¥0.14 / 张</td><td>¥0.245 / 张</td><td>每张 ¥0.056</td></tr>
+  <tr><td>5.0 Flash</td><td colspan="2">¥0.126 / 张，不分档</td><td>免费</td></tr>
 </table>
-<p>最终价格乘以令牌所属分组的倍率。</p>
+<p>最终价格乘以令牌所属分组的倍率。被拦截或失败的任务不计费。</p>
 </doc-main>
 <doc-examples>
 <h3>请求示例</h3>
@@ -55,6 +59,7 @@
 <button type="button" class="example-tab" id="seedream-image-tab" role="tab" aria-selected="false" aria-controls="seedream-image">多图融合</button>
 <button type="button" class="example-tab" id="seedream-layer-tab" role="tab" aria-selected="false" aria-controls="seedream-layer">图层拆分</button>
 <button type="button" class="example-tab" id="seedream-v55-tab" role="tab" aria-selected="false" aria-controls="seedream-v55">5.5 图生图</button>
+<button type="button" class="example-tab" id="seedream-flash-tab" role="tab" aria-selected="false" aria-controls="seedream-flash">5.0 Flash</button>
 </div>
 <div class="example-panels">
 <div class="example-tab-panel is-active" id="seedream-text" role="tabpanel" aria-labelledby="seedream-text-tab" aria-hidden="false">
@@ -132,6 +137,19 @@
       }
     ],
     "size": "2688x1512"
+  }'</code></pre>
+</div>
+<div class="example-tab-panel" id="seedream-flash" role="tabpanel" aria-labelledby="seedream-flash-tab" aria-hidden="true">
+<pre><code>curl -X POST https://api.o1key.com/v2/images \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "dola-seedream-5-0-flash-260915-ep",
+    "prompt": "一只橘猫坐在窗台上，午后阳光，胶片质感",
+    "resolution": "1.5K",
+    "output": {
+      "format": "jpeg"
+    }
   }'</code></pre>
 </div>
 </div>

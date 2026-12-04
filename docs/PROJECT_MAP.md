@@ -458,7 +458,7 @@ Aliases: 异步生图 v2, 新版生图接口, `/v2/images`, `/v2/image/models`, 
 
 ## Seedream unified asynchronous image generation
 
-Aliases: Seedream 5.0 Pro, Seedream 5.5, `dola-seedream-5-0-pro-260628-ep`, `dola-seedream-5-5-261028-ep`, `/async/v1/generateImage`, Seedream 图生图, TokenMart image.
+Aliases: Seedream 5.0 Pro, Seedream 5.5, Seedream 5.0 Flash, `dola-seedream-5-0-pro-260628-ep`, `dola-seedream-5-5-261028-ep`, `dola-seedream-5-0-flash-260915-ep`, `/async/v1/generateImage`, Seedream 图生图, TokenMart image.
 
 - Every `dola-seedream*` model routes through the Seedream request path (`isSeedreamModelName` in `service/generate_image.go`); 5.0 Pro-only validation and `layer_decomposition` stay behind `isSeedream5ProModelName`.
 
