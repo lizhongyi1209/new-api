@@ -196,7 +196,7 @@ export function useModelsColumns(
                   }
                 )}
                 options={{ tokenUnit: 'M' }}
-                showExpression={false}
+                showDescription={false}
               />
             </Button>
           )

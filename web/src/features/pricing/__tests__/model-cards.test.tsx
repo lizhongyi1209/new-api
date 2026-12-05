@@ -38,6 +38,7 @@ import {
 import { CachedPriceCell } from '../components/cached-price-cell'
 import { ModelCard } from '../components/model-card'
 import { ModelCardGrid } from '../components/model-card-grid'
+import { ModelPriceCell } from '../components/model-price-cell'
 import type { PricingModel } from '../types'
 
 function pricingModel(overrides: Partial<PricingModel> = {}): PricingModel {
@@ -577,21 +578,44 @@ describe('model cards', () => {
     expect(screen.getByText(/480p · 5s ≈/)).toBeVisible()
   })
 
-  it('keeps an unrecognized expression visible with the special billing message', () => {
+  it('points customers to the description instead of an unrecognized expression', () => {
     const expression =
       'u("seconds") > 30 ? tier("long", u("seconds") * 0.3) : tier("short", u("seconds") * 0.4)'
-    render(
-      <ModelCard
+    const description = 'Billed per image: ¥0.13 standard, ¥0.23 HD.'
+    const special = pricingModel({
+      billing_mode: 'tiered_expr',
+      billing_expr: expression,
+      billing_usage_schema: { seconds: { type: 'number', unit: 'second' } },
+    })
+    const { container, rerender } = render(
+      <ModelCard model={{ ...special, description }} onClick={vi.fn()} />
+    )
+    expect(screen.getByText('See the description for prices')).toBeVisible()
+    expect(screen.getByText(description)).toBeVisible()
+    expect(container).not.toHaveTextContent(expression)
+
+    rerender(<ModelCard model={special} onClick={vi.fn()} />)
+    expect(
+      screen.queryByText('See the description for prices')
+    ).not.toBeInTheDocument()
+    expect(container).not.toHaveTextContent(expression)
+  })
+
+  it('shows the description in the price column for an unrecognized expression', () => {
+    const expression = 'tier("custom", max(p * 2 + c * 8, 100))'
+    const description = 'Billed per run: ¥0.40 standard.'
+    const { container } = render(
+      <ModelPriceCell
         model={pricingModel({
           billing_mode: 'tiered_expr',
           billing_expr: expression,
-          billing_usage_schema: { seconds: { type: 'number', unit: 'second' } },
+          description,
         })}
-        onClick={vi.fn()}
       />
     )
-    expect(screen.getByText('Special billing expression')).toBeVisible()
-    expect(screen.getByText(expression)).toBeVisible()
+    expect(screen.getByText('See the description for prices')).toBeVisible()
+    expect(screen.getByText(description)).toBeVisible()
+    expect(container).not.toHaveTextContent(expression)
   })
 
   it('keeps browsing and missing metric values available after the metrics request fails', async () => {

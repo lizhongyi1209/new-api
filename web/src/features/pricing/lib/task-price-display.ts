@@ -115,6 +115,18 @@ export function taskTierConditions(
   return [usage, time].filter(Boolean).join(' · ')
 }
 
+/**
+ * Label for a price that the catalog cannot summarize from its expression.
+ * Customers read the model description instead of the raw expression.
+ */
+export function specialBillingLabelKey(
+  description: string | null | undefined
+): string {
+  return description?.trim()
+    ? 'See the description for prices'
+    : 'Dynamic Pricing'
+}
+
 export function pricingDisplayFallbackKey(
   expression: string,
   schema: BillingUsageSchema | null | undefined

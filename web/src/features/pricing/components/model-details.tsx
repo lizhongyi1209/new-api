@@ -80,6 +80,7 @@ import {
   taskUsageUnitLabel,
   taskTierConditions,
   pricingDisplayFallbackKey,
+  specialBillingLabelKey,
 } from '../lib/task-price-display'
 import type {
   ModelCapability,
@@ -725,24 +726,22 @@ function PriceSection(props: {
           <SectionTitle>{t('Base Price')}</SectionTitle>
           <div className='rounded-lg border border-amber-200/70 bg-amber-50/70 p-3 dark:border-amber-500/20 dark:bg-amber-500/10'>
             <div className='text-sm font-medium text-amber-800 dark:text-amber-200'>
-              {t('Special billing expression')}
+              {t(specialBillingLabelKey(props.model.description))}
             </div>
-            <p className='text-muted-foreground mt-1 text-xs'>
-              {t(
-                pricingDisplayFallbackKey(
-                  dynamicSummary.rawExpression,
-                  props.model.billing_usage_schema
-                )
-              )}
-            </p>
-            <div className='mt-3'>
-              <div className='text-muted-foreground mb-1 text-[10px] font-medium tracking-wider uppercase'>
-                {t('Raw expression')}
-              </div>
-              <code className='text-muted-foreground bg-background/80 block max-h-28 overflow-auto rounded-md border px-2 py-1.5 font-mono text-xs break-all'>
-                {dynamicSummary.rawExpression}
-              </code>
-            </div>
+            {props.model.description?.trim() ? (
+              <p className='text-foreground mt-1 text-sm leading-relaxed break-words whitespace-pre-line'>
+                {props.model.description}
+              </p>
+            ) : (
+              <p className='text-muted-foreground mt-1 text-xs'>
+                {t(
+                  pricingDisplayFallbackKey(
+                    dynamicSummary.rawExpression,
+                    props.model.billing_usage_schema
+                  )
+                )}
+              </p>
+            )}
           </div>
         </section>
       )
@@ -1165,24 +1164,18 @@ function ProviderGroupPricingSection(
           <AutoGroupChain model={props.model} autoGroups={props.autoGroups} />
           <div className='rounded-lg border border-amber-200/70 bg-amber-50/70 p-3 dark:border-amber-500/20 dark:bg-amber-500/10'>
             <div className='text-sm font-medium text-amber-800 dark:text-amber-200'>
-              {t('Special billing expression')}
+              {t(specialBillingLabelKey(props.model.description))}
             </div>
-            <p className='text-muted-foreground mt-1 text-xs'>
-              {t(
-                pricingDisplayFallbackKey(
-                  props.model.billing_expr || '',
-                  props.model.billing_usage_schema
-                )
-              )}
-            </p>
-            <div className='mt-3'>
-              <div className='text-muted-foreground mb-1 text-[10px] font-medium tracking-wider uppercase'>
-                {t('Raw expression')}
-              </div>
-              <code className='text-muted-foreground bg-background/80 block max-h-28 overflow-auto rounded-md border px-2 py-1.5 font-mono text-xs break-all'>
-                {props.model.billing_expr}
-              </code>
-            </div>
+            {!props.model.description?.trim() && (
+              <p className='text-muted-foreground mt-1 text-xs'>
+                {t(
+                  pricingDisplayFallbackKey(
+                    props.model.billing_expr || '',
+                    props.model.billing_usage_schema
+                  )
+                )}
+              </p>
+            )}
           </div>
         </section>
       )

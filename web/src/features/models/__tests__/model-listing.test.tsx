@@ -710,7 +710,7 @@ it('shows an unrecognized expression as special and retains its full source in p
   const button = screen.getByRole('button', {
     name: 'View pricing for channel-only',
   })
-  expect(button).toHaveTextContent('Special billing expression')
+  expect(button).toHaveTextContent('Dynamic Pricing')
   expect(button).not.toHaveTextContent('$2')
   expect(button).not.toHaveTextContent(expression)
   await userEvent.click(button)

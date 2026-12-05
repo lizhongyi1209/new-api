@@ -357,7 +357,7 @@ export function DynamicPricingBreakdown({
             </span>
             <div>
               <div className='text-foreground text-base font-medium'>
-                {t('Special billing expression')}
+                {t('Dynamic Pricing')}
               </div>
               <div className='text-muted-foreground text-xs'>
                 {t(pricingDisplayFallbackKey(expr, usageSchema))}
@@ -365,12 +365,25 @@ export function DynamicPricingBreakdown({
             </div>
           </div>
         )}
-        <div className='text-muted-foreground mb-1 text-[10px] font-medium tracking-wider uppercase'>
-          {t('Raw expression')}
-        </div>
-        <code className='text-muted-foreground block text-xs break-all'>
-          {expr}
-        </code>
+        {compact ? (
+          <>
+            <div className='text-muted-foreground mb-1 text-[10px] font-medium tracking-wider uppercase'>
+              {t('Raw expression')}
+            </div>
+            <code className='text-muted-foreground block text-xs break-all'>
+              {expr}
+            </code>
+          </>
+        ) : (
+          <details className='group'>
+            <summary className='text-muted-foreground hover:text-foreground cursor-pointer text-[10px] font-medium tracking-wider uppercase'>
+              {t('Raw expression')}
+            </summary>
+            <code className='text-muted-foreground mt-1 block text-xs break-all'>
+              {expr}
+            </code>
+          </details>
+        )}
       </section>
     )
   }

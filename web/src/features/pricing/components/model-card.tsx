@@ -126,16 +126,12 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       (entry) => entry.field === 'cacheReadPrice' && entry.unit === 'token'
     )
     if (dynamicSummary.isSpecialExpression) {
-      priceSummary = (
-        <div className='col-span-full min-w-0'>
-          <span className='text-warning'>
-            {t('Special billing expression')}
-          </span>
-          <code className='text-muted-foreground mt-1 line-clamp-2 block font-mono text-xs break-all'>
-            {dynamicSummary.rawExpression}
-          </code>
-        </div>
-      )
+      // The billing mode badge already reads "Dynamic Pricing".
+      priceSummary = props.model.description?.trim() ? (
+        <span className='text-muted-foreground col-span-full text-xs'>
+          {t('See the description for prices')}
+        </span>
+      ) : null
     } else if (
       dynamicSummary.primaryEntries.length > 0 ||
       cacheReadEntries.length > 0
@@ -318,7 +314,12 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       </CardHeader>
       <CardContent className='flex flex-1 flex-col gap-3'>
         <div className='flex min-w-0 flex-col gap-1.5'>
-          <p className='text-muted-foreground line-clamp-2 text-[13px] leading-5 break-words'>
+          <p
+            className={cn(
+              'text-muted-foreground text-[13px] leading-5 break-words',
+              !dynamicSummary?.isSpecialExpression && 'line-clamp-2'
+            )}
+          >
             {props.model.description || t('No description available.')}
           </p>
           {tags.length > 0 && (

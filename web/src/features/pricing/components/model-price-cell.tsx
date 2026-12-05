@@ -15,7 +15,10 @@ import {
 import { isTokenBasedModel } from '../lib/model-helpers'
 import { withBasePricing } from '../lib/plugin-pricing'
 import { formatPrice, formatRequestPrice } from '../lib/price'
-import { taskUsageUnitLabel } from '../lib/task-price-display'
+import {
+  specialBillingLabelKey,
+  taskUsageUnitLabel,
+} from '../lib/task-price-display'
 import type { PricingModel, TokenUnit } from '../types'
 /*
 Copyright (C) 2023-2026 QuantumNous
@@ -48,7 +51,7 @@ export type ModelPriceCellOptions = {
 export function ModelPriceCell(props: {
   model: PricingModel
   options?: ModelPriceCellOptions
-  showExpression?: boolean
+  showDescription?: boolean
 }) {
   const { t, i18n } = useTranslation()
   const model = useMemo(() => withBasePricing(props.model), [props.model])
@@ -114,7 +117,7 @@ export function ModelPriceCell(props: {
       return (
         <span className='block max-w-full min-w-0'>
           <span className='text-muted-foreground block truncate text-sm'>
-            {t('Special billing expression')}
+            {t(specialBillingLabelKey(props.model.description))}
           </span>
           {providerCaption && (
             <span className='text-muted-foreground block text-xs'>
@@ -123,11 +126,15 @@ export function ModelPriceCell(props: {
                 .join(' · ')}
             </span>
           )}
-          {props.showExpression !== false && (
-            <code className='text-muted-foreground mt-1 line-clamp-2 block text-xs break-all whitespace-normal'>
-              {dynamic.rawExpression}
-            </code>
-          )}
+          {props.showDescription !== false &&
+            props.model.description?.trim() && (
+              <span
+                className='text-muted-foreground mt-1 line-clamp-2 block text-xs break-words whitespace-normal'
+                title={props.model.description}
+              >
+                {props.model.description}
+              </span>
+            )}
         </span>
       )
     }

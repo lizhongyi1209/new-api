@@ -204,9 +204,7 @@ it('shows nested task conditions and prices in detail and group tables without a
       />
     </QueryClientProvider>
   )
-  expect(
-    screen.queryByText('Special billing expression')
-  ).not.toBeInTheDocument()
+  expect(screen.queryByText('Raw expression')).not.toBeInTheDocument()
   expect(
     screen.getAllByText(/resolution: 4K · 18:00–22:00 \(Asia\/Shanghai\)/)
       .length
@@ -219,7 +217,7 @@ it('shows nested task conditions and prices in detail and group tables without a
   expect(screen.queryByText('Matched')).not.toBeInTheDocument()
 })
 
-it('explains missing task metadata while retaining the original expression', () => {
+it('explains missing task metadata and keeps the original expression folded', () => {
   const expression = 'tier("base", u("seconds") * 0.09)'
   render(<DynamicPricingBreakdown billingExpr={expression} />)
   expect(
@@ -227,7 +225,8 @@ it('explains missing task metadata while retaining the original expression', () 
       'Task usage metadata is unavailable. Pricing details cannot be displayed.'
     )
   ).toBeVisible()
-  expect(screen.getByText(expression)).toBeVisible()
+  expect(screen.getByText('Raw expression')).toBeVisible()
+  expect(screen.getByText(expression)).not.toBeVisible()
 })
 
 it('falls back for omitted count labels and preserves canonical units for other quantities', () => {
