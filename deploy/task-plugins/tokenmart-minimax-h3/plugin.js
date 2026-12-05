@@ -33,7 +33,7 @@ export const meta = {
   key: "tokenmart-minimax-h3",
   name: "TokenMart MiniMax H3",
   description: { en: "MiniMax H3 video on ServiceInference channels", zh: "ServiceInference 渠道的 MiniMax H3 视频" },
-  version: "1.0.0",
+  version: "1.1.0",
   icon: "Minimax.Color",
   author: { name: "O1Key" },
   fetchMode: "per_task",
@@ -200,4 +200,23 @@ export function extractUsageOnComplete(ctx, _result, body) {
     if (images > 0) facts.billed_images = billedImages(model, images);
   }
   return facts;
+}
+
+// The task log previews the stored poll response's video. The URL is the
+// upstream's own link (a signed link expires about a day after completion),
+// so it is fetched without the channel credentials.
+function artifactVideoUrl(task) {
+  if (task.status !== "SUCCESS") return "";
+  const result = parseTaskResult(task, task.data || {});
+  return result.status === "SUCCESS" ? String(result.url || "").trim() : "";
+}
+
+export function listArtifacts(task) {
+  return /^https?:\/\//i.test(artifactVideoUrl(task)) ? [{ key: "video", type: "video", mimeType: "video/mp4" }] : [];
+}
+
+export function buildContentRequest(ctx) {
+  const url = ctx.artifactKey === "video" ? artifactVideoUrl(ctx) : "";
+  if (!/^https?:\/\//i.test(url)) throw new Error("artifact_not_found");
+  return { url: url, method: ctx.clientRequest.method, credentialless: true };
 }

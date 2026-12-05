@@ -13,6 +13,8 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	"github.com/QuantumNous/new-api/relay"
+	relaychannel "github.com/QuantumNous/new-api/relay/channel"
+	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/billing_setting"
@@ -486,6 +488,67 @@ func TestTokenMartSeedancePluginPricesMatchTheLegacyRatios(t *testing.T) {
 			assert.InDelta(t, legacy.charged, plugin.charged, 1, "charged quota")
 			plugin.task.Quota, plugin.charged = legacy.task.Quota, legacy.charged
 			assertSameTokenMartRun(t, legacy, plugin)
+		})
+	}
+}
+
+// The task log's artifact viewer lists what a plugin's listArtifacts names
+// and proxies what its buildContentRequest points at. The ServiceInference
+// plugins expose the stored poll response's video, fetched without the
+// channel key, and nothing before the task succeeds.
+func TestTokenMartPluginsExposeTheVideoArtifact(t *testing.T) {
+	harness := newTokenMartHarness(t)
+	useTokenMartPrices(t)
+	useLegacyRatios(t, `{"MiniMax-H3":1}`, `{"grok-imagine-video-1.5":0.08}`)
+	setModelExpressions(t, map[string]string{
+		"doubao-seedance-2-0-mini": `tier("standard", u("tokens") * 23 / 1000000)`,
+	})
+	signedSeedance := "https://ark.example/v.mp4?X-Tos-Expires=86400&X-Tos-Signature=abc"
+	for _, tc := range []struct {
+		plugin, models, mapping, body, submit, poll, video string
+	}{
+		{constant.TokenMartSeedancePlugin, "doubao-seedance-2-0-mini", `{"doubao-seedance-2-0-mini":"doubao-seedance-2-0-mini-260615-max"}`,
+			`{"model":"doubao-seedance-2-0-mini","content":[{"type":"text","text":"a cat"}],"duration":5}`, seedanceSubmitReply,
+			seedancePollReply("succeeded", `,"outputs":["`+signedSeedance+`"],"metadata":{"content":{"video_url":"`+signedSeedance+`"},"usage":{"completion_tokens":303300}}`), signedSeedance},
+		{constant.TokenMartMiniMaxH3Plugin, "MiniMax-H3", `{"MiniMax-H3":"minimax-h3"}`,
+			`{"model":"MiniMax-H3","content":[{"type":"text","text":"a cat"}],"duration":6,"resolution":"768P","ratio":"16:9"}`, miniMaxSubmitReply,
+			`{"task":{"id":"mvt-9","status":"completed","model":"minimax-h3","metadata":{"content":{"url":"https://cdn.example/m.mp4"}},"usage":{"output_seconds":6}}}`, "https://cdn.example/m.mp4"},
+		{constant.TokenMartGrokVideoPlugin, "grok-imagine-video-1.5", "",
+			`{"model":"grok-imagine-video-1.5","prompt":"a cat","duration":6}`, grokSubmitReply, grokCompleted, "https://cdn.example/g.mp4"},
+	} {
+		t.Run(tc.plugin, func(t *testing.T) {
+			registerDeployedPlugin(t, tc.plugin)
+			channel := tokenMartChannel(harness, tc.models, tc.mapping, tc.plugin)
+			run := runTokenMart(t, harness, channel, tokenMartCase{
+				path: "/v1/video/generations", body: tc.body, submitReply: jsonReply(tc.submit), pollReply: tc.poll,
+			})
+			require.Equal(t, model.TaskStatus(model.TaskStatusSuccess), run.task.Status)
+			adaptor := relay.GetTaskAdaptor(run.task.Platform)
+			require.NotNil(t, adaptor)
+			provider, ok := adaptor.(interface {
+				ListArtifacts(*model.Task) ([]relaychannel.TaskArtifact, error)
+				BuildContentRequest(context.Context, *model.Task, string, relaychannel.TaskArtifactClientRequest) (*relaychannel.TaskContentRequest, error)
+			})
+			require.True(t, ok)
+
+			artifacts, err := provider.ListArtifacts(&run.task)
+			require.NoError(t, err)
+			assert.Equal(t, []relaychannel.TaskArtifact{{Key: "video", Type: "video", MimeType: "video/mp4"}}, artifacts)
+
+			adaptor.Init(&relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{
+				ChannelType: channel.Type, ChannelId: channel.Id, ChannelBaseUrl: channel.GetBaseURL(), ApiKey: channel.Key,
+			}})
+			content, err := provider.BuildContentRequest(context.Background(), &run.task, "video", relaychannel.TaskArtifactClientRequest{Method: http.MethodGet})
+			require.NoError(t, err)
+			assert.Equal(t, &relaychannel.TaskContentRequest{URL: tc.video, Method: http.MethodGet, Credentialless: true}, content)
+			_, err = provider.BuildContentRequest(context.Background(), &run.task, "image-1", relaychannel.TaskArtifactClientRequest{Method: http.MethodGet})
+			assert.Error(t, err)
+
+			running := run.task
+			running.Status = model.TaskStatusInProgress
+			artifacts, err = provider.ListArtifacts(&running)
+			require.NoError(t, err)
+			assert.Empty(t, artifacts)
 		})
 	}
 }
