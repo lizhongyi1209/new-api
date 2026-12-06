@@ -93,6 +93,18 @@ func SetRelayRouter(router *gin.Engine) {
 		// response.create event; each event runs the ordinary request limiter.
 		relayV1Router.GET("/responses", controller.ResponsesWebSocket)
 	}
+
+	// File download relay for files that chat models create with code
+	// execution. Downloads are free and pick their channel from the file id,
+	// so they skip the model rate limit and Distribute(). GET /v1/files/:id
+	// first offers the request to plugin routes (MiniMax's
+	// /v1/files/retrieve), before this relay's token check.
+	fileRelayRouter := router.Group("/v1")
+	fileRelayRouter.GET("/files/:id", defaultPluginDispatcher.dispatch,
+		middleware.RouteTag("relay"), middleware.SystemPerformanceCheck(), middleware.TokenAuth(),
+		controller.RelayAnthropicFileMetadata)
+	relayV1Router.GET("/files/:id/content", controller.RelayAnthropicFileContent)
+	relayV1Router.GET("/containers/:container_id/files/:file_id/content", controller.RelayOpenAIContainerFileContent)
 	relayV1Router.Use(middleware.ModelRequestRateLimit())
 	{
 		// WebSocket 路由（统一到 Relay）
@@ -204,7 +216,6 @@ func SetRelayRouter(router *gin.Engine) {
 		httpRouter.GET("/files", controller.RelayNotImplemented)
 		httpRouter.POST("/files", controller.RelayNotImplemented)
 		httpRouter.DELETE("/files/:id", controller.RelayNotImplemented)
-		httpRouter.GET("/files/:id/content", controller.RelayNotImplemented)
 		httpRouter.POST("/fine-tunes", controller.RelayNotImplemented)
 		httpRouter.GET("/fine-tunes", controller.RelayNotImplemented)
 		httpRouter.GET("/fine-tunes/:id", controller.RelayNotImplemented)

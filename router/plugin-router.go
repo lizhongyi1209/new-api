@@ -63,10 +63,13 @@ var defaultPluginDispatcher = &pluginRouteDispatcher{registry: jsplugin.DefaultR
 // pluginHandoffRoutes are the host routes that offer matching requests to the
 // plugin routes before their own handlers run, so a plugin route may overlap
 // them: GET /v1/videos/:task_id offers a task to its own plugin's query route
-// (handOffNativeTaskQuery) and the Gemini relay offers :predictLongRunning.
+// (handOffNativeTaskQuery), the Gemini relay offers :predictLongRunning and
+// the file download relay offers GET /v1/files/:id (MiniMax's
+// /v1/files/retrieve).
 var pluginHandoffRoutes = map[string]struct{}{
 	http.MethodGet + " /v1/videos/:task_id":   {},
 	http.MethodPost + " /v1beta/models/*path": {},
+	http.MethodGet + " /v1/files/:id":         {},
 }
 
 func SetPluginRouter(outer *gin.Engine) gin.HandlerFunc {

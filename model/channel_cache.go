@@ -313,3 +313,67 @@ func CacheUpdateChannel(channel *Channel) {
 	channelSyncLock.Unlock()
 	InvalidatePricingCache()
 }
+
+// GetEnabledChannelIdsForGroup lists the enabled channels of a group, highest
+// priority first. A non-empty modelName narrows the list to channels that
+// serve that model. Used where a request has no model to select by (for
+// example a file download relayed to the account that created the file).
+func GetEnabledChannelIdsForGroup(group string, modelName string) []int {
+	if group == "" {
+		return nil
+	}
+	if !common.MemoryCacheEnabled {
+		var abilities []Ability
+		query := DB.Model(&Ability{}).Where(commonGroupCol+" = ? AND enabled = ?", group, true)
+		if modelName != "" {
+			query = query.Where("model = ?", modelName)
+		}
+		if err := query.Order("priority DESC").Find(&abilities).Error; err != nil {
+			return nil
+		}
+		seen := make(map[int]struct{}, len(abilities))
+		ids := make([]int, 0, len(abilities))
+		for _, ability := range abilities {
+			if _, ok := seen[ability.ChannelId]; ok {
+				continue
+			}
+			seen[ability.ChannelId] = struct{}{}
+			ids = append(ids, ability.ChannelId)
+		}
+		return ids
+	}
+	channelSyncLock.RLock()
+	defer channelSyncLock.RUnlock()
+	model2channels := group2model2channels[group]
+	seen := make(map[int]struct{})
+	ids := make([]int, 0)
+	appendIds := func(channelIds []int) {
+		for _, id := range channelIds {
+			if _, ok := seen[id]; ok {
+				continue
+			}
+			seen[id] = struct{}{}
+			ids = append(ids, id)
+		}
+	}
+	if modelName != "" {
+		appendIds(model2channels[modelName])
+		return ids
+	}
+	for _, channelIds := range model2channels {
+		appendIds(channelIds)
+	}
+	priority := func(id int) int64 {
+		if channel := channelsIDM[id]; channel != nil {
+			return channel.GetPriority()
+		}
+		return 0
+	}
+	sort.Slice(ids, func(i, j int) bool {
+		if pi, pj := priority(ids[i]), priority(ids[j]); pi != pj {
+			return pi > pj
+		}
+		return ids[i] < ids[j]
+	})
+	return ids
+}

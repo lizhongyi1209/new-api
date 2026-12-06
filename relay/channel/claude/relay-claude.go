@@ -241,6 +241,9 @@ func countClaudeStreamBillableTools(info *relaycommon.RelayInfo, claudeResponse 
 // bills one search: usage.server_tool_use replaces that count when reported,
 // and it stands when a stream ends before message_delta.
 func countClaudeContentBlockTools(info *relaycommon.RelayInfo, block *dto.ClaudeMediaMessage) {
+	// Files that code execution creates live in the Files API of this
+	// channel's account; remember the channel for the download relay.
+	service.ObserveClaudeCodeExecutionFiles(info, block.Type, block.Content)
 	switch block.Type {
 	case "tool_use":
 		info.CountBillableToolCall(dto.BuildInCallToolUse, block.Name)

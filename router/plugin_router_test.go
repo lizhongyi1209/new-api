@@ -548,6 +548,11 @@ func TestBuiltInPluginRoutesAreServedBesideHostRoutes(t *testing.T) {
 	))
 	require.NoError(t, registry.SetGenerationPreparer(builder.prepare))
 	outer.NoRoute((&pluginRouteDispatcher{registry: registry}).dispatch, controller.RelayNotFound)
+	// Host routes that hand requests to plugins (GET /v1/files/:id) use the
+	// default dispatcher.
+	previousRegistry := defaultPluginDispatcher.registry
+	defaultPluginDispatcher.registry = registry
+	t.Cleanup(func() { defaultPluginDispatcher.registry = previousRegistry })
 
 	// This deployment serves /kling/..., /jimeng/..., the Doubao-compatible task
 	// facade and the Kling root task paths itself, so the built-in plugins'
@@ -612,16 +617,19 @@ func TestBuiltInPluginRoutesAreServedBesideHostRoutes(t *testing.T) {
 		recorder := performPluginRequest(outer, request.method, request.path)
 		assert.Equal(t, request.plugin, recorder.Body.String(), request.method+" "+request.path)
 	}
-	// A prefix is never doubled, and GET /v1/files/:id is no longer a host route.
+	// A prefix is never doubled.
 	for _, request := range []struct{ method, path string }{
 		{http.MethodPost, "/sunoapi/suno/fetch"},
 		{http.MethodPost, "/alibaba/ali/api/v1/services/aigc/video-generation/video-synthesis"},
-		{http.MethodGet, "/v1/files/file_sample"},
 	} {
 		recorder := performPluginRequest(outer, request.method, request.path)
 		assert.Equal(t, http.StatusNotFound, recorder.Code, request.method+" "+request.path)
 		assert.Contains(t, recorder.Body.String(), "Invalid URL", request.method+" "+request.path)
 	}
+	// Other GET /v1/files/:id requests reach the file download relay, which
+	// authenticates them (hailuo's /v1/files/retrieve is served above).
+	recorder := performPluginRequest(outer, http.MethodGet, "/v1/files/file_sample")
+	assert.Equal(t, http.StatusUnauthorized, recorder.Code)
 }
 func TestPluginRouteOwnershipCanSwapWithinOneGeneration(t *testing.T) {
 	alphaV1 := compileRouterPlugin(t, "route-swap-alpha", "1.0.0", `[
