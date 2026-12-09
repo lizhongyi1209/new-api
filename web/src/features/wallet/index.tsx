@@ -290,6 +290,18 @@ export function Wallet(props: WalletProps) {
     []
   )
 
+  const walletTabs = (
+    <Tabs
+      value={activeTab}
+      onValueChange={(value) => setActiveTab(value as WalletTab)}
+    >
+      <TabsList>
+        <TabsTrigger value='topup'>{t('Recharge')}</TabsTrigger>
+        <TabsTrigger value='bill'>{t('Bill')}</TabsTrigger>
+      </TabsList>
+    </Tabs>
+  )
+
   return (
     <>
       <SectionPageLayout>
@@ -298,20 +310,11 @@ export function Wallet(props: WalletProps) {
           <div className='mx-auto flex w-full max-w-7xl flex-col gap-4 sm:gap-5'>
             <WalletStatsCard user={user} loading={userLoading} />
 
-            <Tabs
-              value={activeTab}
-              onValueChange={(value) => setActiveTab(value as WalletTab)}
-            >
-              <TabsList>
-                <TabsTrigger value='topup'>{t('Recharge')}</TabsTrigger>
-                <TabsTrigger value='bill'>{t('Bill')}</TabsTrigger>
-              </TabsList>
-            </Tabs>
-
             {activeTab === 'bill' ? (
-              <UserBill />
+              <UserBill leading={walletTabs} />
             ) : (
               <>
+                {walletTabs}
             <div
               className={
                 showSubscriptionPanel

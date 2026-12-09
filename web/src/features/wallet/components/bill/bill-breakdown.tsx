@@ -20,8 +20,6 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { toIntlLocale } from '@/i18n/languages'
-import { formatNumber } from '@/lib/format'
 
 import { formatBillAmount } from '../../lib/bill'
 import type { BillShare } from '../../types'
@@ -38,8 +36,7 @@ const COLLAPSED_ROWS = 8
 
 /** Net spending of the range split by model, API key or group. */
 export function BillBreakdown(props: BillBreakdownProps) {
-  const { t, i18n } = useTranslation()
-  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const { t } = useTranslation()
   const [dimension, setDimension] = useState<BreakdownDimension>('model')
   const [expanded, setExpanded] = useState(false)
   const sources: Record<BreakdownDimension, BillShare[]> = {
@@ -78,7 +75,7 @@ export function BillBreakdown(props: BillBreakdownProps) {
           {shown.map((item) => (
             <div
               key={item.name}
-              className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 text-xs sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_4.5rem_6rem]'
+              className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 text-xs sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_6rem]'
             >
               <span
                 className='text-muted-foreground truncate font-mono'
@@ -91,11 +88,6 @@ export function BillBreakdown(props: BillBreakdownProps) {
                   className='bg-primary block h-full rounded-[5px]'
                   style={{ width: `${max > 0 ? (item.quota / max) * 100 : 0}%` }}
                 />
-              </span>
-              <span className='text-muted-foreground hidden text-right tabular-nums sm:block'>
-                {t('{{value}} requests', {
-                  value: formatNumber(item.count, locale),
-                })}
               </span>
               <span className='text-right font-mono font-semibold tabular-nums'>
                 {formatBillAmount(item.quota)}
