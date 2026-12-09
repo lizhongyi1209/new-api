@@ -17,7 +17,7 @@ func TestOfficialVideoPluginsExposePricesAndNormalizeProviderUsage(t *testing.T)
 	raw, err := os.ReadFile("../deploy/task-plugins/official-video-prices.json")
 	require.NoError(t, err)
 	require.NoError(t, json.Unmarshal(raw, &prices))
-	require.Len(t, prices, 10)
+	require.Len(t, prices, 12)
 	plugins := map[string]*jsplugin.LoadedPlugin{}
 	for model, price := range prices {
 		plugin := plugins[price.Key]
@@ -43,6 +43,9 @@ func TestOfficialVideoPluginsExposePricesAndNormalizeProviderUsage(t *testing.T)
 		{"unknown reference duration retains price", "kling-4.0-flash", `{"video_input":"video"}`, `{"data":[{"id":"t","usage":{"output_duration":5}}]}`, "null"},
 		{"missing wan reference duration", "wan3.0-video", `{"reference":true}`, `{"usage":{"output_video_duration":5,"SR":720}}`, "null"},
 		{"wan prime actual resolution and duration", "wan3.0-video-prime", `{"reference":true}`, `{"usage":{"output_video_duration":5,"input_video_duration":3,"SR":1080}}`, `{"billed_seconds":8,"resolution":"1080P"}`},
+		{"happywan output without reference video", "happywan", "{}", `{"usage":{"output_video_duration":2,"input_video_duration":0,"SR":480}}`, `{"output_seconds":2,"input_seconds":0,"resolution":"480P"}`},
+		{"happywan prime fractional edit durations", "happywan-prime", "{}", `{"usage":{"output_video_duration":4.8,"input_video_duration":5,"SR":720}}`, `{"output_seconds":4.8,"input_seconds":5,"resolution":"720P"}`},
+		{"happywan missing output duration retains reservation", "happywan", "{}", `{"usage":{"SR":480}}`, "null"},
 	}
 	for _, v := range tests {
 		t.Run(v.name, func(t *testing.T) {

@@ -85,9 +85,14 @@ func IsNativeChannelVideoPlugin(platform TaskPlatform) bool {
 // OmniFlashVideoPlugin serves the omni_flash models on OpenAI-type channels.
 const OmniFlashVideoPlugin = "omni-flash-video"
 
+// HappyWanVideoPlugin serves HappyWan on a Task Plugin channel at the
+// DashScope paths, answering queries with the provider's own task reply.
+const HappyWanVideoPlugin = "happywan-video"
+
 // PluginKeepsPollResponse reports an uploaded plugin whose public query
 // renders the provider's latest poll response, as the built-in adaptor it
-// replaced did, so polling stores that response as the task data.
+// replaced did or as its vendor-format query route does, so polling stores
+// that response as the task data.
 func PluginKeepsPollResponse(platform TaskPlatform) bool {
-	return IsNativeChannelVideoPlugin(platform)
+	return IsNativeChannelVideoPlugin(platform) || platform == HappyWanVideoPlugin
 }

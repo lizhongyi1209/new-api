@@ -1,0 +1,255 @@
+<doc-page slug="video-happywan" nav="HappyWan" title="HappyWan 视频生成（阿里百炼官方格式）" kind="async">
+<doc-summary>阿里 HappyWan 全能视频模型：文生视频、首帧 / 尾帧 / 首尾帧生视频、参考生视频、视频编辑与视频延长，最长 45 秒。接口与阿里百炼官方格式一致，把 Base URL 和 API Key 换成本站即可。</doc-summary>
+<doc-flow>
+<step title="提交任务">POST <code>/api/v1/services/aigc/video-generation/video-synthesis</code>，带 <code>X-DashScope-Async: enable</code>，返回 <code>output.task_id</code></step>
+<step title="轮询状态">每 15 秒左右 GET <code>/api/v1/tasks/{task_id}</code></step>
+<step title="获取视频"><code>SUCCEEDED</code> 后读取 <code>output.video_url</code></step>
+</doc-flow>
+<doc-simple>
+<section class="what"><h3>这个接口做什么？</h3><p>用 HappyWan 生成视频：文生视频、首帧或尾帧生视频、参考图 / 视频 / 音频生视频，也可以编辑或延长一段已有视频，最长 45 秒。请求和返回与阿里百炼官方接口完全一致，已经按官方文档写好的代码只需换 Base URL 和 API Key。接口先返回<b>任务编号</b>，之后用编号查询。</p></section>
+<section class="needs"><h3>你需要提供的信息</h3><dl class="fields">
+<div><dt>用哪个模型</dt><dd><code>model</code>：<code>happywan</code>（标准版）或 <code>happywan-prime</code>（高速版）。</dd></div>
+<div><dt>想要什么画面</dt><dd><code>input.prompt</code>。用「Image 1」「Video 1」「Audio 1」引用素材。</dd></div>
+<div><dt>素材（可选）</dt><dd><code>input.media</code>：首帧、尾帧，或参考图片 / 视频 / 音频。</dd></div>
+<div><dt>分辨率（建议填）</dt><dd><code>parameters.resolution</code>：<code>480P</code>、<code>720P</code>、<code>1080P</code>。不传按 1080P 生成和计费。</dd></div>
+<div><dt>时长（建议填）</dt><dd><code>parameters.duration</code>：2–45 秒，或 <code>-1</code> 由模型决定。不传为 <code>-1</code>。</dd></div>
+</dl></section>
+<section class="needs"><h3>怎么拿到结果</h3><dl class="fields">
+<div><dt>状态</dt><dd><code>output.task_status</code>：<code>PENDING</code>、<code>RUNNING</code> 继续等待；<code>SUCCEEDED</code> 成功；<code>FAILED</code> 失败。</dd></div>
+<div><dt>视频地址</dt><dd><code>output.video_url</code> 是阿里云的原始链接，<b>24 小时内有效</b>，请及时下载转存。</dd></div>
+</dl></section>
+</doc-simple>
+<doc-agent>
+<ol>
+<li>POST <code>/api/v1/services/aigc/video-generation/video-synthesis</code>，请求头必须有 <code>X-DashScope-Async: enable</code>，<code>model</code> 为 <code>happywan</code> 或 <code>happywan-prime</code>，记录返回的 <code>output.task_id</code>。</li>
+<li>显式传 <code>parameters.resolution</code> 和 <code>parameters.duration</code>：不传会按 1080P、智能时长生成，并按 45 秒预留费用。</li>
+<li>每 15 秒左右 GET <code>/api/v1/tasks/{task_id}</code>，<code>PENDING</code> 或 <code>RUNNING</code> 时继续查询。</li>
+<li><code>SUCCEEDED</code>：把 <code>output.video_url</code> 返回给用户，提醒链接 24 小时内有效。</li>
+<li><code>FAILED</code>：把 <code>output.code</code> 和 <code>output.message</code> 告诉用户，不要自动重试。</li>
+</ol>
+</doc-agent>
+
+<doc-endpoint id="happywan-create" title="创建 HappyWan 视频任务" returns="任务 ID（异步）">
+<doc-route method="POST" path="/api/v1/services/aigc/video-generation/video-synthesis"></doc-route>
+<doc-main>
+<p>请求体与阿里百炼官方 HappyWan 接口相同。创建成功后立即返回任务 ID，视频在后台生成，2–3 秒的视频通常 2–3 分钟完成。</p>
+
+        <h3 id="h-happywan-headers" class="sub">请求头</h3>
+        <table>
+          <tr><th>请求头</th><th>必填</th><th>说明</th></tr>
+          <tr><td><code>Authorization</code></td><td>是</td><td><code>Bearer &lt;API Key&gt;</code>。</td></tr>
+          <tr><td><code>Content-Type</code></td><td>是</td><td><code>application/json</code>。</td></tr>
+          <tr><td><code>X-DashScope-Async</code></td><td>是</td><td>固定为 <code>enable</code>。缺少时返回 <code>current user api does not support synchronous calls</code>。</td></tr>
+        </table>
+
+        <h3 id="h-happywan-models" class="sub">模型</h3>
+        <table>
+          <tr><th>模型</th><th>说明</th></tr>
+          <tr><td><code>happywan</code></td><td>标准版。</td></tr>
+          <tr><td><code>happywan-prime</code></td><td>高速版，能力和参数与标准版相同，出片更快，单价更高。</td></tr>
+          <tr><td><code>happywan-prime-us</code></td><td>暂未开放。</td></tr>
+        </table>
+
+        <h3 id="h-happywan-params" class="sub">请求参数</h3>
+        <table>
+          <tr><th>字段</th><th>类型</th><th>必填</th><th>说明</th></tr>
+          <tr><td><code>model</code></td><td>string</td><td>是</td><td><code>happywan</code> 或 <code>happywan-prime</code>。</td></tr>
+          <tr><td><code>input.prompt</code></td><td>string</td><td>见说明</td><td>提示词，支持中英文，最长 25000 字符，超出部分自动截断。用「Image 1」「Video 1」「Audio 1」引用素材，序号为该类型在 <code>media</code> 中出现的顺序。<code>prompt</code> 和 <code>media</code> 至少传一个。</td></tr>
+          <tr><td><code>input.media</code></td><td>array</td><td>见说明</td><td>素材数组，每项 <code>{"type": "...", "url": "..."}</code>，见下表。</td></tr>
+          <tr><td><code>parameters.reference_task_type</code></td><td>string</td><td>否</td><td>任务类型，默认 <code>auto</code>：<code>auto</code> 由模型判断；<code>reference</code> 参考生视频；<code>edit</code> 视频编辑；<code>extend</code> 视频延长。文生视频和首尾帧生视频只能用 <code>auto</code>。</td></tr>
+          <tr><td><code>parameters.resolution</code></td><td>string</td><td>否</td><td><code>480P</code>、<code>720P</code> 或 <code>1080P</code>。<b>默认 <code>1080P</code></b>，建议显式传。</td></tr>
+          <tr><td><code>parameters.ratio</code></td><td>string</td><td>否</td><td><code>adaptive</code>、<code>21:9</code>、<code>16:9</code>、<code>4:3</code>、<code>1:1</code>、<code>3:4</code>、<code>9:16</code>，默认 <code>adaptive</code>（按素材和意图选择）。视频编辑和视频延长只能用 <code>adaptive</code>。</td></tr>
+          <tr><td><code>parameters.duration</code></td><td>integer</td><td>否</td><td>2–45 的整数，或 <code>-1</code> 由模型在 2–45 秒内决定，默认 <code>-1</code>。视频编辑必须为 <code>-1</code>，输出长度接近输入视频。单向延长时为延长部分的秒数；双向延长时为输出的完整视频秒数。</td></tr>
+          <tr><td><code>parameters.audio</code></td><td>boolean</td><td>否</td><td>是否带音轨，默认 <code>true</code>。开关不影响价格。</td></tr>
+          <tr><td><code>parameters.return_last_frame</code></td><td>boolean</td><td>否</td><td>是否同时返回最后一帧 JPEG（<code>output.last_frame_url</code>），默认 <code>false</code>。</td></tr>
+          <tr><td><code>parameters.output_format</code></td><td>string</td><td>否</td><td><code>mp4</code> 或 <code>mov</code>，默认 <code>mp4</code>。</td></tr>
+          <tr><td><code>parameters.watermark</code></td><td>boolean</td><td>否</td><td>是否加水印，默认 <code>false</code>。</td></tr>
+        </table>
+
+        <h3 id="h-happywan-media" class="sub"><code>media</code> 素材类型</h3>
+        <table>
+          <tr><th><code>type</code></th><th>含义</th><th>数量</th></tr>
+          <tr><td><code>first_frame</code></td><td>视频第一帧</td><td>最多 1 张</td></tr>
+          <tr><td><code>last_frame</code></td><td>视频最后一帧，可单独使用，也可和 <code>first_frame</code> 一起用</td><td>最多 1 张</td></tr>
+          <tr><td><code>reference_image</code></td><td>参考图</td><td>最多 50 张</td></tr>
+          <tr><td><code>reference_video</code></td><td>参考视频；也用于视频编辑、视频延长</td><td>最多 10 段，总时长不超过 45 秒</td></tr>
+          <tr><td><code>reference_audio</code></td><td>参考音频</td><td>最多 10 段，总时长不超过 45 秒</td></tr>
+        </table>
+        <ul>
+          <li>首尾帧与参考素材互斥：有 <code>first_frame</code>/<code>last_frame</code> 就不能再有 <code>reference_*</code>。参考图、参考视频、参考音频之间可以自由组合。</li>
+          <li>视频编辑（<code>edit</code>）需要 <code>reference_video</code>；视频延长（<code>extend</code>）只接受 <code>reference_video</code>。</li>
+          <li>素材 URL 必须是公网可直接下载的 HTTP/HTTPS 地址，不依赖登录态、Cookie 或 Referer；图片和音频也可以用 Base64（<code>data:{MIME_type};base64,{base64_data}</code>），大文件不建议用 Base64。阿里云 <code>oss://</code> 临时地址不可用，可先用<a href="#temporary-upload">素材上传</a>得到 URL。</li>
+          <li>图片：JPEG/JPG/PNG/BMP/WEBP/HEIC/HEIF/TIFF/GIF（GIF 作首尾帧只取第一帧），单边 240–8000 像素，宽高比不超过 8:1，单张不超过 30MB。</li>
+          <li>参考视频：MP4/MOV（H.264 或 H.265），单段 2–45 秒，帧率 24–60fps，单边 240–4096 像素，宽高比不超过 8:1，单个不超过 200MB。</li>
+          <li>参考音频：WAV/MP3，单段 2–45 秒，单个不超过 15MB。</li>
+        </ul>
+
+        <h3 id="h-happywan-price" class="sub">计费</h3>
+        <p>按秒计费：输出视频秒数 × 输出单价 + 输入视频（<code>reference_video</code>）秒数 × 输入单价，单价按输出分辨率（480P / 720P / 1080P）区分。音频开关不影响价格。具体价格以控制台<a href="/pricing">模型广场</a>为准，实际扣费再乘以所在分组的倍率。</p>
+        <p>提交时按请求参数预留费用：<code>duration</code> 为 <code>-1</code> 时输出按 45 秒预留，带参考视频时输入按 45 秒预留。任务完成后按返回的 <code>usage.output_video_duration</code> 和 <code>usage.input_video_duration</code> 结算，多退少补；任务失败不收费。参数不合法的请求直接返回错误，不创建任务、不扣费。</p>
+
+</doc-main>
+<doc-examples>
+<h3>请求示例</h3>
+        <div class="example-switcher" data-example-switcher>
+          <div class="example-tabs" role="tablist" aria-label="HappyWan 请求类型">
+            <button type="button" class="example-tab" id="happywan-text-tab" role="tab" aria-selected="true" aria-controls="happywan-text">文生视频</button>
+            <button type="button" class="example-tab" id="happywan-frame-tab" role="tab" aria-selected="false" aria-controls="happywan-frame">首帧生视频</button>
+            <button type="button" class="example-tab" id="happywan-ref-tab" role="tab" aria-selected="false" aria-controls="happywan-ref">参考生视频</button>
+            <button type="button" class="example-tab" id="happywan-edit-tab" role="tab" aria-selected="false" aria-controls="happywan-edit">视频编辑</button>
+          </div>
+          <div class="example-panels">
+            <div class="example-tab-panel is-active" id="happywan-text" role="tabpanel" aria-labelledby="happywan-text-tab" aria-hidden="false">
+              <pre><code>curl -X POST https://api.o1key.com/api/v1/services/aigc/video-generation/video-synthesis \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "X-DashScope-Async: enable" \
+  -d '{
+    "model": "happywan",
+    "input": {
+      "prompt": "一只小猫在月光下的屋顶上奔跑，城市的霓虹灯在远处闪烁"
+    },
+    "parameters": {
+      "resolution": "720P",
+      "ratio": "16:9",
+      "duration": 5
+    }
+  }'</code></pre>
+            </div>
+            <div class="example-tab-panel" id="happywan-frame" role="tabpanel" aria-labelledby="happywan-frame-tab" aria-hidden="true">
+              <pre><code>curl -X POST https://api.o1key.com/api/v1/services/aigc/video-generation/video-synthesis \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "X-DashScope-Async: enable" \
+  -d '{
+    "model": "happywan",
+    "input": {
+      "prompt": "涂鸦少年从墙上活过来，开始说唱",
+      "media": [
+        { "type": "first_frame", "url": "https://example.com/first.png" }
+      ]
+    },
+    "parameters": {
+      "resolution": "720P",
+      "ratio": "adaptive",
+      "duration": 5
+    }
+  }'</code></pre>
+            </div>
+            <div class="example-tab-panel" id="happywan-ref" role="tabpanel" aria-labelledby="happywan-ref-tab" aria-hidden="true">
+              <pre><code>curl -X POST https://api.o1key.com/api/v1/services/aigc/video-generation/video-synthesis \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "X-DashScope-Async: enable" \
+  -d '{
+    "model": "happywan-prime",
+    "input": {
+      "prompt": "Image 1 中的女孩在海边奔跑，用 Audio 1 的声音说：今天的阳光真好",
+      "media": [
+        { "type": "reference_image", "url": "https://example.com/girl.jpg" },
+        { "type": "reference_audio", "url": "https://example.com/voice.mp3" }
+      ]
+    },
+    "parameters": {
+      "reference_task_type": "reference",
+      "resolution": "720P",
+      "ratio": "16:9",
+      "duration": 5
+    }
+  }'</code></pre>
+            </div>
+            <div class="example-tab-panel" id="happywan-edit" role="tabpanel" aria-labelledby="happywan-edit-tab" aria-hidden="true">
+              <pre><code>curl -X POST https://api.o1key.com/api/v1/services/aigc/video-generation/video-synthesis \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "X-DashScope-Async: enable" \
+  -d '{
+    "model": "happywan",
+    "input": {
+      "prompt": "将整个画面转换为黏土风格",
+      "media": [
+        { "type": "reference_video", "url": "https://example.com/source.mp4" }
+      ]
+    },
+    "parameters": {
+      "reference_task_type": "edit",
+      "resolution": "720P",
+      "ratio": "adaptive",
+      "duration": -1
+    }
+  }'</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <h3>创建响应</h3>
+        <pre data-sim="submit"><code>{
+  "output": {
+    "task_id": "task_xxxxxxxxxx",
+    "task_status": "PENDING"
+  },
+  "request_id": "42c8999f-7d2f-9f84-a10b-08ebd1a3e5d2"
+}</code></pre>
+
+        <h3>参数错误响应</h3>
+        <pre><code>{
+  "code": "InvalidParameter",
+  "message": "parameters.duration must be -1 or an integer between 2 and 45",
+  "request_id": "2026120916145853617859..."
+}</code></pre>
+
+</doc-examples>
+</doc-endpoint>
+
+<doc-endpoint id="happywan-result" title="查询 HappyWan 视频任务" returns="任务状态与结果">
+<doc-route method="GET" path="/api/v1/tasks/{task_id}"></doc-route>
+<doc-main>
+<p><code>output.task_status</code>：<code>PENDING</code> 排队中、<code>RUNNING</code> 处理中、<code>SUCCEEDED</code> 成功、<code>FAILED</code> 失败、<code>UNKNOWN</code> 任务不存在或已过期。建议每 15 秒左右查询一次。</p>
+        <p><code>SUCCEEDED</code> 后从 <code>output.video_url</code> 下载视频；请求了 <code>return_last_frame</code> 时还有 <code>output.last_frame_url</code>。两个链接都是阿里云的原始链接，<b>24 小时内有效</b>，请及时下载转存。</p>
+        <p><code>usage</code> 为实际用量：<code>output_video_duration</code> 输出秒数，<code>input_video_duration</code> 输入视频秒数（无视频输入为 0），<code>duration</code> 为两者之和，<code>SR</code> 为分辨率，<code>ratio</code> 为实际宽高比，<code>fps</code> 为帧率。</p>
+        <p><code>FAILED</code> 时读取 <code>output.code</code> 和 <code>output.message</code>，例如 <code>InvalidParameter</code>（参数或素材不被接受，如素材 URL 无法下载）、<code>DataInspectionFailed</code>（内容审核未通过）。</p>
+
+</doc-main>
+<doc-examples>
+<h3>查询状态</h3>
+        <pre><code>curl https://api.o1key.com/api/v1/tasks/&lt;task_id&gt; \
+  -H "Authorization: Bearer $API_KEY"</code></pre>
+
+        <h3>完成响应</h3>
+        <pre data-sim="done"><code>{
+  "request_id": "c8d5a7be-fbe8-9163-89d5-46c53ed60aeb",
+  "output": {
+    "task_id": "task_xxxxxxxxxx",
+    "task_status": "SUCCEEDED",
+    "submit_time": "2026-12-09 23:34:54.400",
+    "scheduled_time": "2026-12-09 23:34:54.465",
+    "end_time": "2026-12-09 23:37:47.644",
+    "output_format": "mp4",
+    "video_url": "https://dashscope-xxxx.oss-accelerate.aliyuncs.com/xxx.mp4?Expires=...",
+    "last_frame_url": "https://dashscope-xxxx.oss-accelerate.aliyuncs.com/xxx.jpg?Expires=..."
+  },
+  "usage": {
+    "video_count": 1,
+    "duration": 2,
+    "input_video_duration": 0,
+    "output_video_duration": 2,
+    "fps": 24,
+    "SR": 480,
+    "ratio": "16:9"
+  }
+}</code></pre>
+
+        <h3>失败响应</h3>
+        <pre><code>{
+  "request_id": "f728e677-edff-90c9-893b-800013931fc4",
+  "output": {
+    "task_id": "task_xxxxxxxxxx",
+    "task_status": "FAILED",
+    "code": "InvalidParameter",
+    "message": "Unable to inspect media[0]"
+  }
+}</code></pre>
+
+</doc-examples>
+</doc-endpoint>
+</doc-page>

@@ -38,5 +38,13 @@
   "wan3.0-video-prime": {
     "plugin_key": "wan-official-video",
     "billing_expr": "u(\"resolution\") == \"480P\" ? tier(\"480P\", u(\"billed_seconds\") * 0.45) : u(\"resolution\") == \"720P\" ? tier(\"720P\", u(\"billed_seconds\") * 0.9) : tier(\"1080P\", u(\"billed_seconds\") * 1.8)"
+  },
+  "happywan": {
+    "plugin_key": "happywan-video",
+    "billing_expr": "u(\"resolution\") == \"480P\" ? tier(\"480P\", u(\"input_seconds\") * 0.3 + u(\"output_seconds\") * 0.3) : u(\"resolution\") == \"720P\" ? tier(\"720P\", u(\"input_seconds\") * 0.6 + u(\"output_seconds\") * 0.6) : tier(\"1080P\", u(\"input_seconds\") * 1.2 + u(\"output_seconds\") * 1.2)"
+  },
+  "happywan-prime": {
+    "plugin_key": "happywan-video",
+    "billing_expr": "u(\"resolution\") == \"480P\" ? tier(\"480P\", u(\"input_seconds\") * 0.27 + u(\"output_seconds\") * 0.45) : u(\"resolution\") == \"720P\" ? tier(\"720P\", u(\"input_seconds\") * 0.54 + u(\"output_seconds\") * 0.9) : tier(\"1080P\", u(\"input_seconds\") * 1.08 + u(\"output_seconds\") * 1.8)"
   }
 }

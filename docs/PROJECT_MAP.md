@@ -584,6 +584,15 @@ Aliases: 万相 3.0, Wan 3.0, wan3.0-video, wan3.0-video-prime, 百炼视频, Da
 - Public downstream reference: `docs/api-site/pages/wan3.html`; upstream TokenMart reference copy: `docs/wan-dashscope.md`.
 - Regression coverage: `relay/channel/task/ali/wan30_test.go`, `pkg/videoexpr/usage_test.go`, `relay/relay_task_test.go`.
 
+## HappyWan video generation
+
+Aliases: HappyWan, happywan, happywan-prime, 阿里 HappyWan, Wan 4.0, happywan-video, 百炼官方格式视频, `/api/v1/services/aigc/video-generation/video-synthesis`, `/api/v1/tasks/:task_id`.
+
+- Served entirely by the uploaded task plugin `deploy/task-plugins/happywan-video/plugin.js` on a type-62 Task Plugin channel (`setting.task_plugin_key = happywan-video`, TokenMart base URL `https://model.service-inference.ai`). No Go adaptor: the plugin declares the DashScope native routes, validates the official limits locally (400 `InvalidParameter`, no task, no charge), and its presenters answer in DashScope's own envelopes, passing the provider's `video_url` / `last_frame_url` through.
+- Billing: usage schema `output_seconds` + `input_seconds` (reference video) by `resolution`; automatic duration (-1) and any reference video reserve 45 seconds; completion settles on `usage.output_video_duration` / `input_video_duration` / `SR`, and a succeeded task stays in progress until that usage arrives. CNY expressions: `deploy/task-plugins/official-video-prices.json` (`happywan`, `happywan-prime`).
+- Checks: `node deploy/task-plugins/happywan-video/verify.mjs`; price/usage cases in `plugins/official_video_plugin_test.go`.
+- Public reference draft: `docs/api-site/pages/video-happywan.html`.
+
 ## Seedance video generation
 
 Aliases: Seedance 视频, Seedance task, 查询视频任务, `/v1/video/generations`, TokenMartSeedance, ServiceInference video, Seedance MAX, `/v2/video/generate`.
