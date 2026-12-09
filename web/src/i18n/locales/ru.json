@@ -7819,6 +7819,23 @@
     "Zhipu V4": "Zhipu V4",
     "Zoom": "Zoom",
     "Plugin routes": "Маршруты плагина",
-    "{{on}} of {{total}} on": "Включено {{on}} из {{total}}"
+    "{{on}} of {{total}} on": "Включено {{on}} из {{total}}",
+    "Bill": "Счёт",
+    "Daily Cost": "Расходы по дням",
+    "Daily Details": "Детали по дням",
+    "Cost Breakdown": "Структура расходов",
+    "By Model": "По моделям",
+    "By API Key": "По API-ключам",
+    "By Group": "По группам",
+    "Highest": "Максимум",
+    "Daily Average": "В среднем за день",
+    "{{value}} requests": "{{value}} запросов",
+    "Show less": "Свернуть",
+    "Show all {{count}} items": "Показать все ({{count}})",
+    "Show all {{count}} days": "Показать все дни ({{count}})",
+    "{{count}} days": "{{count}} дн.",
+    "Export CSV": "Экспорт CSV",
+    "Date": "Дата",
+    "Failed to load data": "Не удалось загрузить данные"
   }
 }

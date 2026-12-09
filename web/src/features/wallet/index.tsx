@@ -20,11 +20,13 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { getSelf } from '@/lib/api'
 
 import { AffiliateRewardsCard } from './components/affiliate-rewards-card'
+import { UserBill } from './components/bill/user-bill'
 import { BillingHistoryDialog } from './components/dialogs/billing-history-dialog'
 import { CreemConfirmDialog } from './components/dialogs/creem-confirm-dialog'
 import { PaymentConfirmDialog } from './components/dialogs/payment-confirm-dialog'
@@ -55,12 +57,18 @@ import type {
   WaffoPayMethod,
 } from './types'
 
+export type WalletTab = 'topup' | 'bill'
+
 interface WalletProps {
   initialShowHistory?: boolean
+  initialTab?: WalletTab
 }
 
 export function Wallet(props: WalletProps) {
   const { t } = useTranslation()
+  const [activeTab, setActiveTab] = useState<WalletTab>(
+    props.initialTab ?? 'topup'
+  )
   const [user, setUser] = useState<UserWalletData | null>(null)
   const [userLoading, setUserLoading] = useState(true)
   const [topupAmount, setTopupAmount] = useState(0)
@@ -290,6 +298,20 @@ export function Wallet(props: WalletProps) {
           <div className='mx-auto flex w-full max-w-7xl flex-col gap-4 sm:gap-5'>
             <WalletStatsCard user={user} loading={userLoading} />
 
+            <Tabs
+              value={activeTab}
+              onValueChange={(value) => setActiveTab(value as WalletTab)}
+            >
+              <TabsList>
+                <TabsTrigger value='topup'>{t('Recharge')}</TabsTrigger>
+                <TabsTrigger value='bill'>{t('Bill')}</TabsTrigger>
+              </TabsList>
+            </Tabs>
+
+            {activeTab === 'bill' ? (
+              <UserBill />
+            ) : (
+              <>
             <div
               className={
                 showSubscriptionPanel
@@ -348,6 +370,8 @@ export function Wallet(props: WalletProps) {
               }
               loading={affiliateLoading}
             />
+              </>
+            )}
           </div>
         </SectionPageLayout.Content>
       </SectionPageLayout>

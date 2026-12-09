@@ -558,3 +558,18 @@ func BatchUpdateTokensGroup(ids []int, userId int, group string, autoGroups stri
 
 	return len(tokens), nil
 }
+
+// GetUserTokenNames returns the names of a user's tokens, deleted ones
+// included, so usage summaries can still label spending of removed tokens.
+func GetUserTokenNames(userId int, ids []int) (map[int]string, error) {
+	names := make(map[int]string, len(ids))
+	if len(ids) == 0 {
+		return names, nil
+	}
+	var tokens []Token
+	err := DB.Unscoped().Select("id", "name").Where("user_id = ? and id in ?", userId, ids).Find(&tokens).Error
+	for _, token := range tokens {
+		names[token.Id] = token.Name
+	}
+	return names, err
+}

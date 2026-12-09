@@ -7819,6 +7819,23 @@
     "Zhipu V4": "Zhipu V4",
     "Zoom": "Zoom",
     "Plugin routes": "Tuyến của plugin",
-    "{{on}} of {{total}} on": "Đã bật {{on}}/{{total}}"
+    "{{on}} of {{total}} on": "Đã bật {{on}}/{{total}}",
+    "Bill": "Hóa đơn",
+    "Daily Cost": "Chi phí hằng ngày",
+    "Daily Details": "Chi tiết theo ngày",
+    "Cost Breakdown": "Cơ cấu chi phí",
+    "By Model": "Theo mô hình",
+    "By API Key": "Theo khóa API",
+    "By Group": "Theo nhóm",
+    "Highest": "Cao nhất",
+    "Daily Average": "Trung bình ngày",
+    "{{value}} requests": "{{value}} yêu cầu",
+    "Show less": "Thu gọn",
+    "Show all {{count}} items": "Hiện tất cả {{count}} mục",
+    "Show all {{count}} days": "Hiện tất cả {{count}} ngày",
+    "{{count}} days": "{{count}} ngày",
+    "Export CSV": "Xuất CSV",
+    "Date": "Ngày",
+    "Failed to load data": "Không tải được dữ liệu"
   }
 }

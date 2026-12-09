@@ -498,6 +498,8 @@ func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams)
 			Quota:               params.Quota,
 			CreatedAt:           createdAt,
 			TokenUsed:           params.PromptTokens + params.CompletionTokens,
+			PromptTokens:        int64(params.PromptTokens),
+			CompletionTokens:    int64(params.CompletionTokens),
 			CacheReadTokens:     int64(cacheReadTokens),
 			CacheCreationTokens: int64(cacheCreationTokens),
 			UseGroup:            params.Group,
@@ -547,7 +549,36 @@ func UpdateConsumeLogOnComplete(logId int, useTimeSeconds int, promptTokens int,
 
 	if err := LOG_DB.Model(&Log{}).Where("id = ?", logId).Updates(updates).Error; err != nil {
 		common.SysLog(fmt.Sprintf("UpdateConsumeLogOnComplete: failed to update log %d: %v", logId, err))
+		return
 	}
+	adjustQuotaDataForLog(&log, 0, promptTokens-log.PromptTokens, completionTokens-log.CompletionTokens)
+}
+
+// adjustQuotaDataForLog carries a later correction of a consume log (task
+// settlement, completion token counts) into the hourly usage summary, in the
+// hour the request was made, so summaries keep matching the logs.
+func adjustQuotaDataForLog(log *Log, quotaDelta int, promptDelta int, completionDelta int) {
+	if log.Type != LogTypeConsume || !common.DataExportEnabled {
+		return
+	}
+	if quotaDelta == 0 && promptDelta == 0 && completionDelta == 0 {
+		return
+	}
+	LogQuotaData(QuotaDataLogParams{
+		UserID:           log.UserId,
+		Username:         log.Username,
+		ModelName:        log.ModelName,
+		Quota:            quotaDelta,
+		CreatedAt:        log.CreatedAt,
+		TokenUsed:        promptDelta + completionDelta,
+		PromptTokens:     int64(promptDelta),
+		CompletionTokens: int64(completionDelta),
+		UseGroup:         log.Group,
+		TokenID:          log.TokenId,
+		ChannelID:        log.ChannelId,
+		NodeName:         common.NodeName,
+		Adjustment:       true,
+	})
 }
 
 // mergeLogAdminInfo keeps audit facts when later task updates add admin metadata.
@@ -628,7 +659,14 @@ func UpdateConsumeLogQuotaAndOther(logId int, quota int, otherUpdates map[string
 
 	if err := LOG_DB.Model(&Log{}).Where("id = ?", logId).Updates(updates).Error; err != nil {
 		common.SysLog(fmt.Sprintf("UpdateConsumeLogQuotaAndOther: failed to update log %d: %v", logId, err))
+		return
 	}
+	promptDelta, completionDelta := 0, 0
+	if prompt, ok := updates["prompt_tokens"].(int); ok {
+		promptDelta = prompt - log.PromptTokens
+		completionDelta = updates["completion_tokens"].(int) - log.CompletionTokens
+	}
+	adjustQuotaDataForLog(&log, quota-log.Quota, promptDelta, completionDelta)
 }
 
 // UpdateConsumeLogOther 更新消费日志的 other 字段（合并方式）
@@ -759,6 +797,20 @@ func RecordTaskBillingLog(params RecordTaskBillingLogParams) {
 			TokenID:   params.TokenId,
 			ChannelID: params.ChannelId,
 			NodeName:  nodeName,
+		})
+	}
+	if params.LogType == LogTypeRefund && common.DataExportEnabled {
+		LogQuotaData(QuotaDataLogParams{
+			UserID:      params.UserId,
+			Username:    username,
+			ModelName:   params.ModelName,
+			RefundQuota: params.Quota,
+			CreatedAt:   createdAt,
+			UseGroup:    params.Group,
+			TokenID:     params.TokenId,
+			ChannelID:   params.ChannelId,
+			NodeName:    common.NodeName,
+			Adjustment:  true,
 		})
 	}
 }

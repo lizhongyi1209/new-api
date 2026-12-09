@@ -8017,6 +8017,23 @@
     "Domestic acceleration": "国内加速",
     "Keep upstream result": "原样输出",
     "Where generated images and videos are delivered from. Overrides the channel setting unless set to Follow channel.": "生成的图片和视频从哪里返回。除「跟随渠道」外，此设置优先于渠道配置。",
-    "Invalid result storage option": "结果存储选项无效"
+    "Invalid result storage option": "结果存储选项无效",
+    "Bill": "账单",
+    "Daily Cost": "每日消费",
+    "Daily Details": "每日明细",
+    "Cost Breakdown": "消费构成",
+    "By Model": "按模型",
+    "By API Key": "按 API 密钥",
+    "By Group": "按分组",
+    "Highest": "最高",
+    "Daily Average": "日均",
+    "{{value}} requests": "{{value}} 次",
+    "Show less": "收起",
+    "Show all {{count}} items": "显示全部 {{count}} 项",
+    "Show all {{count}} days": "显示全部 {{count}} 天",
+    "{{count}} days": "{{count}} 天",
+    "Export CSV": "导出 CSV",
+    "Date": "日期",
+    "Failed to load data": "数据加载失败"
   }
 }

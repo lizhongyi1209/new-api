@@ -7819,6 +7819,23 @@
     "Zhipu V4": "Zhipu V 4",
     "Zoom": "ズーム",
     "Plugin routes": "プラグインルート",
-    "{{on}} of {{total}} on": "{{total}} 件中 {{on}} 件オン"
+    "{{on}} of {{total}} on": "{{total}} 件中 {{on}} 件オン",
+    "Bill": "請求",
+    "Daily Cost": "日別コスト",
+    "Daily Details": "日別明細",
+    "Cost Breakdown": "コスト内訳",
+    "By Model": "モデル別",
+    "By API Key": "API キー別",
+    "By Group": "グループ別",
+    "Highest": "最高",
+    "Daily Average": "日平均",
+    "{{value}} requests": "{{value}} 回",
+    "Show less": "折りたたむ",
+    "Show all {{count}} items": "全 {{count}} 件を表示",
+    "Show all {{count}} days": "全 {{count}} 日を表示",
+    "{{count}} days": "{{count}} 日",
+    "Export CSV": "CSV をエクスポート",
+    "Date": "日付",
+    "Failed to load data": "データの読み込みに失敗しました"
   }
 }

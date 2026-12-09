@@ -39,6 +39,7 @@ import type {
   WaffoPaymentResponse,
   WaffoPancakePaymentRequest,
   WaffoPancakePaymentResponse,
+  UserBill,
 } from './types'
 
 // ============================================================================
@@ -244,5 +245,19 @@ export async function completeOrder(
   request: CompleteOrderRequest
 ): Promise<ApiResponse> {
   const res = await api.post('/api/user/topup/complete', request)
+  return res.data
+}
+
+// ============================================================================
+// User Bill
+// ============================================================================
+
+/** Net daily spending of the signed-in user. tz_offset is minutes east of UTC. */
+export async function getUserBill(params: {
+  start_timestamp: number
+  end_timestamp: number
+  tz_offset: number
+}): Promise<ApiResponse<UserBill>> {
+  const res = await api.get('/api/data/self/bill', { params })
   return res.data
 }

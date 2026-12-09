@@ -7819,6 +7819,23 @@
     "Zhipu V4": "Zhipu V4",
     "Zoom": "Zoom",
     "Plugin routes": "Routes du plugin",
-    "{{on}} of {{total}} on": "{{on}} sur {{total}} activées"
+    "{{on}} of {{total}} on": "{{on}} sur {{total}} activées",
+    "Bill": "Facture",
+    "Daily Cost": "Coût quotidien",
+    "Daily Details": "Détail par jour",
+    "Cost Breakdown": "Répartition des coûts",
+    "By Model": "Par modèle",
+    "By API Key": "Par clé API",
+    "By Group": "Par groupe",
+    "Highest": "Maximum",
+    "Daily Average": "Moyenne quotidienne",
+    "{{value}} requests": "{{value}} requêtes",
+    "Show less": "Afficher moins",
+    "Show all {{count}} items": "Afficher les {{count}} éléments",
+    "Show all {{count}} days": "Afficher les {{count}} jours",
+    "{{count}} days": "{{count}} jours",
+    "Export CSV": "Exporter en CSV",
+    "Date": "Date",
+    "Failed to load data": "Échec du chargement des données"
   }
 }

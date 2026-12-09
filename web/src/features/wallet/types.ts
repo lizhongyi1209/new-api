@@ -287,3 +287,40 @@ export interface BillingHistoryResponse {
 export interface CompleteOrderRequest {
   trade_no: string
 }
+
+// ============================================================================
+// User Bill
+// ============================================================================
+
+export type BillModelKind = 'text' | 'image' | 'video'
+
+/** One model's net spending (refunds deducted) on one local day */
+export interface BillModelUsage {
+  model_name: string
+  kind: BillModelKind
+  count: number
+  quota: number
+  prompt_tokens: number
+  completion_tokens: number
+  cache_read_tokens: number
+  cache_creation_tokens: number
+}
+
+export interface BillDay {
+  /** Local date, YYYY-MM-DD */
+  date: string
+  models: BillModelUsage[]
+}
+
+/** Net spending of one API key or group over the whole range */
+export interface BillShare {
+  name: string
+  count: number
+  quota: number
+}
+
+export interface UserBill {
+  days: BillDay[]
+  tokens: BillShare[]
+  groups: BillShare[]
+}

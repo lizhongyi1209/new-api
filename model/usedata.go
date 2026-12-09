@@ -25,6 +25,12 @@ type QuotaData struct {
 	Quota               int    `json:"quota" gorm:"default:0"`
 	CacheReadTokens     int64  `json:"cache_read_tokens" gorm:"default:0"`
 	CacheCreationTokens int64  `json:"cache_creation_tokens" gorm:"default:0"`
+	PromptTokens        int64  `json:"prompt_tokens" gorm:"default:0"`
+	CompletionTokens    int64  `json:"completion_tokens" gorm:"default:0"`
+	// RefundQuota is quota returned to the user (failed async tasks). It is
+	// kept apart from Quota so usage dashboards still show what was consumed,
+	// while the user bill reports Quota - RefundQuota.
+	RefundQuota int `json:"refund_quota" gorm:"default:0"`
 }
 
 type QuotaDataLogParams struct {
@@ -36,10 +42,16 @@ type QuotaDataLogParams struct {
 	TokenUsed           int
 	CacheReadTokens     int64
 	CacheCreationTokens int64
-	UseGroup            string
-	TokenID             int
-	ChannelID           int
-	NodeName            string
+	PromptTokens        int64
+	CompletionTokens    int64
+	RefundQuota         int
+	// Adjustment marks a correction of an earlier request (settlement delta or
+	// refund); it changes amounts without counting another request.
+	Adjustment bool
+	UseGroup   string
+	TokenID    int
+	ChannelID  int
+	NodeName   string
 }
 
 func UpdateQuotaData() {
@@ -76,6 +88,9 @@ func logQuotaDataCache(quotaData *QuotaData) {
 		cachedQuotaData.TokenUsed += tokenUsed
 		cachedQuotaData.CacheReadTokens += quotaData.CacheReadTokens
 		cachedQuotaData.CacheCreationTokens += quotaData.CacheCreationTokens
+		cachedQuotaData.PromptTokens += quotaData.PromptTokens
+		cachedQuotaData.CompletionTokens += quotaData.CompletionTokens
+		cachedQuotaData.RefundQuota += quotaData.RefundQuota
 		quotaData = cachedQuotaData
 	}
 	CacheQuotaData[key] = quotaData
@@ -98,6 +113,12 @@ func LogQuotaData(params QuotaDataLogParams) {
 		TokenUsed:           params.TokenUsed,
 		CacheReadTokens:     max(0, params.CacheReadTokens),
 		CacheCreationTokens: max(0, params.CacheCreationTokens),
+		PromptTokens:        params.PromptTokens,
+		CompletionTokens:    params.CompletionTokens,
+		RefundQuota:         params.RefundQuota,
+	}
+	if params.Adjustment {
+		quotaData.Count = 0
 	}
 
 	CacheQuotaDataLock.Lock()
@@ -142,6 +163,9 @@ func increaseQuotaData(quotaData *QuotaData) {
 			"token_used":            gorm.Expr("token_used + ?", quotaData.TokenUsed),
 			"cache_read_tokens":     gorm.Expr("cache_read_tokens + ?", quotaData.CacheReadTokens),
 			"cache_creation_tokens": gorm.Expr("cache_creation_tokens + ?", quotaData.CacheCreationTokens),
+			"prompt_tokens":         gorm.Expr("prompt_tokens + ?", quotaData.PromptTokens),
+			"completion_tokens":     gorm.Expr("completion_tokens + ?", quotaData.CompletionTokens),
+			"refund_quota":          gorm.Expr("refund_quota + ?", quotaData.RefundQuota),
 		}).Error
 	if err != nil {
 		common.SysLog(common.LogText("increaseQuotaData error: %s", err))
@@ -190,4 +214,18 @@ func GetAllQuotaDates(startTime int64, endTime int64, username string) (quotaDat
 	//err = DB.Table("quota_data").Where("created_at >= ? and created_at <= ?", startTime, endTime).Find(&quotaDatas).Error
 	err = DB.Table("quota_data").Select("model_name, sum(count) as count, sum(quota) as quota, sum(token_used) as token_used, sum(cache_read_tokens) as cache_read_tokens, sum(cache_creation_tokens) as cache_creation_tokens, created_at").Where("created_at >= ? and created_at <= ?", startTime, endTime).Group("model_name, created_at").Find(&quotaDatas).Error
 	return quotaDatas, err
+}
+
+// GetUserBillQuotaData returns one user's hourly usage split by model, token
+// and group. tokenId 0 means every token.
+func GetUserBillQuotaData(userId int, tokenId int, startTime int64, endTime int64) ([]*QuotaData, error) {
+	var rows []*QuotaData
+	tx := DB.Table("quota_data").
+		Select("created_at, model_name, token_id, use_group, sum(count) as count, sum(quota) as quota, sum(refund_quota) as refund_quota, sum(prompt_tokens) as prompt_tokens, sum(completion_tokens) as completion_tokens, sum(cache_read_tokens) as cache_read_tokens, sum(cache_creation_tokens) as cache_creation_tokens").
+		Where("user_id = ? and created_at >= ? and created_at <= ?", userId, startTime, endTime)
+	if tokenId > 0 {
+		tx = tx.Where("token_id = ?", tokenId)
+	}
+	err := tx.Group("created_at, model_name, token_id, use_group").Find(&rows).Error
+	return rows, err
 }

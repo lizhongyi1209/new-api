@@ -8017,6 +8017,23 @@
     "Domestic acceleration": "Domestic acceleration",
     "Keep upstream result": "Keep upstream result",
     "Where generated images and videos are delivered from. Overrides the channel setting unless set to Follow channel.": "Where generated images and videos are delivered from. Overrides the channel setting unless set to Follow channel.",
-    "Invalid result storage option": "Invalid result storage option"
+    "Invalid result storage option": "Invalid result storage option",
+    "Bill": "Bill",
+    "Daily Cost": "Daily Cost",
+    "Daily Details": "Daily Details",
+    "Cost Breakdown": "Cost Breakdown",
+    "By Model": "By Model",
+    "By API Key": "By API Key",
+    "By Group": "By Group",
+    "Highest": "Highest",
+    "Daily Average": "Daily Average",
+    "{{value}} requests": "{{value}} requests",
+    "Show less": "Show less",
+    "Show all {{count}} items": "Show all {{count}} items",
+    "Show all {{count}} days": "Show all {{count}} days",
+    "{{count}} days": "{{count}} days",
+    "Export CSV": "Export CSV",
+    "Date": "Date",
+    "Failed to load data": "Failed to load data"
   }
 }
