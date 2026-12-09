@@ -827,25 +827,22 @@ def head(site: Site, page: Page, title: str) -> str:
 
 
 def header(site: Site, page: Page) -> str:
+    """Narrow-screen bar: brand and the button that opens the sidebar."""
     cfg = site.config
-    guide_on = page.kind == "overview"
-    def tab(label, href, on):
-        cur = ' aria-current="page"' if on else ""
-        return f'<a href="{href}"{cur}>{label}</a>'
     return f"""<header class="topbar">
 <a class="brand" href="./"><img class="brand-mark" src="assets/favicon.png" alt="" width="26" height="26"><span>{esc(cfg['brand'])}</span><span class="brand-sub">对接文档</span></a>
-<nav class="topnav" aria-label="主导航">{tab('对接指南', './', guide_on)}{tab('API 参考', './#endpoints' if guide_on else page.href, not guide_on)}</nav>
-<div class="search" data-search>
-<label class="search-box"><span class="sr-only">搜索文档</span>{SEARCH_ICON}<input type="search" placeholder="搜索接口或参数" autocomplete="off" spellcheck="false" data-search-input aria-controls="search-results" aria-expanded="false" role="combobox"><kbd data-kbd>⌘K</kbd></label>
-<div class="search-results" id="search-results" role="listbox" hidden data-search-results></div>
-</div>
 <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="sidenav" data-nav-toggle>目录</button>
 </header>
 """
 
 
 def sidenav(site: Site, page: Page) -> str:
-    parts = ['<nav class="sidenav" id="sidenav" aria-label="文档目录">']
+    cfg = site.config
+    parts = ['<nav class="sidenav" id="sidenav" aria-label="文档目录">',
+             f'<a class="brand side-brand" href="./"><img class="brand-mark" src="assets/favicon.png" alt="" width="26" height="26"><span>{esc(cfg["brand"])}</span><span class="brand-sub">对接文档</span></a>',
+             '<div class="search" data-search>'
+             f'<label class="search-box"><span class="sr-only">搜索文档</span>{SEARCH_ICON}<input type="search" placeholder="搜索接口或参数" autocomplete="off" spellcheck="false" data-search-input aria-controls="search-results" aria-expanded="false" role="combobox"><kbd data-kbd>⌘K</kbd></label>'
+             '<div class="search-results" id="search-results" role="listbox" hidden data-search-results></div></div>']
     index = site.pages["index"]
     groups = [("对接指南", [index])]
     for label, pages in site.groups:
@@ -853,7 +850,9 @@ def sidenav(site: Site, page: Page) -> str:
             groups[0] = (label, [index, *pages])
         else:
             groups.append((label, pages))
-    for label, pages in groups:
+    for i, (label, pages) in enumerate(groups):
+        if i == 1:
+            parts.append('<div class="nav-section">API 参考</div>')
         parts.append(f'<div class="nav-group"><div class="nav-label">{esc(label)}</div>')
         for p in pages:
             current = p.slug == page.slug
