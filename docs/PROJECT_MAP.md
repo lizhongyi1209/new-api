@@ -309,6 +309,15 @@ Aliases: 活动时间, 最近使用, 最近登录, 密钥手机卡片, 继承用
 - Key mobile cards: `web/src/features/keys/components/api-keys-table.tsx`; restriction details reuse `api-keys-cells.tsx` with click popovers on mobile and hover details on desktop. Disclosure/copy still uses the original ApiKeyCell and API-key provider. Regression: `components/__tests__/api-key-restrictions.test.tsx` under that feature.
 - Inherited group display: `web/src/features/keys/components/api-key-group-cell.tsx`, shared `components/group-badge.tsx` and `components/data-table/core/truncated-cell.tsx` under `web/src/`. Empty/whitespace group displays inherited user group without an explicit multiplier; automatic-group animation remains. Regression: `api-key-group-cell.test.tsx` in the feature's component test directory.
 
+## User bill (wallet Bill tab)
+
+Aliases: 账单, 每日消费, 消费构成, 用户账单, `/wallet?tab=bill`, `/api/data/self/bill`.
+
+- Frontend: `web/src/features/wallet/components/bill/` (summary cards, daily chart, breakdown by model/API key/group, per-day ledger), helpers `web/src/features/wallet/lib/bill.ts`; tab switch in `features/wallet/index.tsx`, `tab` search param in `web/src/routes/_authenticated/wallet/index.tsx`.
+- Backend: `GET /api/data/self/bill` in `router/api-router.go` (access-token scope in `middleware/access_token_routes.go`) → `controller/user_bill.go` → `model.GetUserBillQuotaData` in `model/usedata.go`. Reads only the hourly `quota_data` summary, never `logs`. Net amount = `quota - refund_quota`.
+- Summary upkeep in `model/log.go`: consume logs record input/output tokens; refund logs add `refund_quota` without counting a request; `adjustQuotaDataForLog` writes settlement and completion-token corrections into the original request's hour.
+- Regressions: `controller/user_bill_test.go`, `model/usedata_bill_test.go`, `web/src/features/wallet/lib/__tests__/bill.test.ts`.
+
 ## Wallet order history and subscription preference
 
 Aliases: 钱包, 订单搜索, 充值记录, 订阅偏好, 仅订阅, 订阅优先, `/wallet`.
