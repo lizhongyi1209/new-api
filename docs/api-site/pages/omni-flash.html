@@ -45,12 +45,7 @@
         </table>
 
         <h3 id="h-omni-flash-price" class="sub">计费</h3>
-        <p>按次计费，与时长无关。传入 <code>source_video_url</code> 或 <code>video_url</code> 即按视频编辑计费，否则按视频生成计费。密钥若有分组倍率，再乘该倍率。任务失败不扣费。</p>
-        <table>
-          <tr><th>操作</th><th>720p</th><th>1080p</th><th>4K</th></tr>
-          <tr><td>视频生成</td><td>¥1.00 / 次</td><td>¥1.00 / 次</td><td>¥1.50 / 次</td></tr>
-          <tr><td>视频编辑</td><td>¥1.50 / 次</td><td>¥1.50 / 次</td><td>¥2.00 / 次</td></tr>
-        </table>
+        <p>按次计费，与时长无关，按操作（生成 / 编辑）和分辨率（720p、1080p、4K）分档。传入 <code>source_video_url</code> 或 <code>video_url</code> 即按视频编辑计费，否则按视频生成计费。具体价格以控制台模型广场为准，实际扣费再乘以所在分组的倍率。任务失败不扣费。</p>
 
 </doc-main>
 <doc-examples>
