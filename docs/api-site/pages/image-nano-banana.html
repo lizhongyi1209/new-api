@@ -7,66 +7,90 @@
 <p>提交、查询和错误码见 <a href="#v2-images-create">调用方式</a>。本页只列 Nano Banana 的模型、参数和输出。</p>
 
 <h3 id="nb-h-models" class="sub">模型</h3>
-<p>同一系列的模型能力相同，后缀（<code>-sp</code> / <code>-sd</code> / 无后缀）只决定线路和计费方式，见<a href="#suffix">模型后缀</a>。</p>
+<p>同一系列的模型能力相同，后缀只决定线路和计费方式，见下方<a href="#nb-h-billing">计费</a>。</p>
 <table class="ids">
   <tr><th>系列</th><th>模型名</th></tr>
-  <tr><td>Nano Banana 3</td><td><code>gemini-nano-banana-3-sp</code> <span class="pill">按次</span><br><code>gemini-nano-banana-3-sd</code> <span class="pill">按 token</span><br><code>gemini-nano-banana-3</code> <span class="pill">按 token</span></td></tr>
-  <tr><td>Nano Banana 2.1</td><td><code>gemini-nano-banana-2.1-sp</code> <span class="pill">按次</span><br><code>gemini-nano-banana-2.1-sd</code> <span class="pill">按 token</span><br><code>gemini-nano-banana-2.1</code> <span class="pill">按 token</span></td></tr>
-  <tr><td>Gemini 3.1 Flash Image</td><td><code>gemini-3.1-flash-image-c-sp</code> <span class="pill">按次</span><br><code>gemini-3.1-flash-image-c-sd</code> <span class="pill">按 token</span><br><code>gemini-3.1-flash-image</code> <span class="pill">按 token</span></td></tr>
-  <tr><td>Gemini 3 Pro Image</td><td><code>gemini-3-pro-image-c-sp</code> <span class="pill">按次</span><br><code>gemini-3-pro-image-c-sd</code> <span class="pill">按 token</span><br><code>gemini-3-pro-image</code> <span class="pill">按 token</span></td></tr>
-  <tr><td>Gemini 3.1 Flash Lite Image</td><td><code>gemini-3.1-flash-lite-image</code> <span class="pill">按 token</span></td></tr>
-  <tr><td>Gemini 2.5 Flash Image</td><td><code>gemini-2.5-flash-image</code> <span class="pill">按 token</span></td></tr>
-  <tr><td>Nano Banana 2 / Pro（特价）</td><td><code>nano-banana-2、-1k、-2k、-4k</code> <span class="pill">按次</span><br><code>nano-banana-pro、-2k、-4k</code> <span class="pill">按次</span></td></tr>
+  <tr><td>Nano Banana 3</td><td><code>gemini-nano-banana-3-sp</code><br><code>gemini-nano-banana-3-sd</code><br><code>gemini-nano-banana-3</code></td></tr>
+  <tr><td>Nano Banana 2.1</td><td><code>gemini-nano-banana-2.1-sp</code><br><code>gemini-nano-banana-2.1-sd</code><br><code>gemini-nano-banana-2.1</code></td></tr>
+  <tr><td>Gemini 3.1 Flash Image</td><td><code>gemini-3.1-flash-image-c-sp</code><br><code>gemini-3.1-flash-image-c-sd</code><br><code>gemini-3.1-flash-image</code></td></tr>
+  <tr><td>Gemini 3 Pro Image</td><td><code>gemini-3-pro-image-c-sp</code><br><code>gemini-3-pro-image-c-sd</code><br><code>gemini-3-pro-image</code></td></tr>
 </table>
 <p class="compact-note">3.1 Flash 和 3 Pro 另有不带 <code>-c</code> 的 <code>-sp</code> / <code>-sd</code> 名称 <span class="pending">-c 含义待确认</span>。</p>
 
 <h3 id="nb-h-caps" class="sub">能力对照</h3>
 <table>
-  <tr><th>系列</th><th>分辨率</th><th>长比例</th><th>参考图</th><th>思考</th><th>联网搜索</th></tr>
-  <tr><td>Nano Banana 3</td><td>1K、2K、4K、<b>8K</b></td><td class="yes">支持</td><td>最多 14 张</td><td><code>minimal</code>、<code>medium</code>、<code>high</code></td><td class="yes">支持</td></tr>
-  <tr><td>Nano Banana 2.1</td><td>1K、2K、4K</td><td class="yes">支持</td><td>最多 14 张</td><td><code>minimal</code>、<code>medium</code>、<code>high</code></td><td class="yes">支持</td></tr>
-  <tr><td>Gemini 3.1 Flash Image</td><td>1K、2K、4K</td><td class="yes">支持</td><td>最多 14 张</td><td><code>minimal</code>（默认）、<code>high</code></td><td class="yes">支持</td></tr>
-  <tr><td>Gemini 3 Pro Image</td><td>1K、2K、4K</td><td class="no">—</td><td>最多 14 张</td><td>固定深度思考，不要传 <code>thinking_level</code></td><td class="yes">支持</td></tr>
-  <tr><td>Gemini 3.1 Flash Lite Image</td><td>1K、2K、4K <span class="pending">待确认</span></td><td class="yes">支持</td><td><span class="pending">待确认</span></td><td><span class="pending">待确认</span></td><td class="no">不支持</td></tr>
-  <tr><td>Gemini 2.5 Flash Image</td><td>1K、2K、4K <span class="pending">待确认</span></td><td class="no">—</td><td><span class="pending">待确认</span></td><td class="no">—</td><td><span class="pending">待确认</span></td></tr>
+  <tr><th>系列</th><th>分辨率</th><th>长比例</th><th>参考图</th><th>思考（默认）</th><th>联网搜索</th></tr>
+  <tr><td>Nano Banana 3</td><td>1K、2K、4K、<b>8K</b></td><td class="yes">支持</td><td>物体 10 + 人物 4</td><td><code>minimal</code>、<code>medium</code>（默认）、<code>high</code></td><td class="yes">支持</td></tr>
+  <tr><td>Nano Banana 2.1</td><td>1K、2K、4K</td><td class="yes">支持</td><td>物体 10 + 人物 4</td><td><code>minimal</code>、<code>medium</code>（默认）、<code>high</code></td><td class="yes">支持</td></tr>
+  <tr><td>Gemini 3.1 Flash Image</td><td>1K、2K、4K</td><td class="yes">支持</td><td>物体 10 + 人物 4</td><td><code>minimal</code>（默认）、<code>high</code></td><td class="yes">支持</td></tr>
+  <tr><td>Gemini 3 Pro Image</td><td>1K、2K、4K</td><td class="no">—</td><td>物体 6 + 人物 5 + 风格 3</td><td>始终思考，不要传 <code>thinking_level</code></td><td class="yes">支持</td></tr>
 </table>
+<p class="compact-note">参考图按 Google 官方文档：每次最多 14 张。Nano Banana 3、2.1 和 3.1 Flash 最多 10 张物体图、4 张人物（角色）图，不支持风格参考；3 Pro 最多 6 张物体图、5 张人物图、3 张风格图。长比例指 <code>1:4</code>、<code>4:1</code>、<code>1:8</code>、<code>8:1</code>。</p>
+
+<h4 id="nb-h-new">Nano Banana 3 官方新能力</h4>
+<table>
+  <tr><th>能力</th><th>说明</th><th>本站状态</th></tr>
+  <tr><td>8K 输出</td><td>最高约 6660 万像素，见下方尺寸表</td><td class="yes">已开放</td></tr>
+  <tr><td>透明背景</td><td>直接输出带透明通道的 PNG（不能是 JPEG）</td><td>Gemini 原生格式可用（<code>imageConfig.background</code> 设为 <code>TRANSPARENT</code>）；<code>/v2/images</code> <span class="pending">暂未开放</span></td></tr>
+  <tr><td>放大</td><td>把已有图片放大到 2K / 4K / 8K</td><td><span class="pending">暂未开放</span></td></tr>
+  <tr><td>SVG 分层</td><td>输出可编辑的分层 SVG</td><td><span class="pending">暂未开放</span></td></tr>
+  <tr><td>遮罩编辑</td><td>用遮罩图限定只改哪一块</td><td><span class="pending">暂未开放</span></td></tr>
+  <tr><td>图层拆分</td><td>把一张图拆成多张全画幅 PNG 图层</td><td><span class="pending">暂未开放</span></td></tr>
+  <tr><td>物体分割</td><td>把画面里的物体抠成透明底图片</td><td><span class="pending">暂未开放</span></td></tr>
+</table>
+<div class="callout warn"><p><b>放大、SVG 分层、遮罩编辑、图层拆分、物体分割</b>是 Google 官方为 Nano Banana 3 新增的能力，本站暂未开放，请勿在请求里传对应参数。透明背景目前只能用 Gemini 原生格式调用。</p></div>
 
 <h3 id="nb-h-params" class="sub">参数</h3>
 <table>
   <tr><th>字段</th><th>说明</th></tr>
-  <tr><td><code>n</code></td><td>只能为 1。</td></tr>
   <tr><td><code>resolution</code></td><td><code>1K</code>（默认）、<code>2K</code>、<code>4K</code>；Nano Banana 3 另有 <code>8K</code>。不支持像素 <code>size</code>。</td></tr>
   <tr><td><code>aspect_ratio</code></td><td><code>1:1</code>、<code>2:3</code>、<code>3:2</code>、<code>3:4</code>、<code>4:3</code>、<code>4:5</code>、<code>5:4</code>、<code>9:16</code>、<code>16:9</code>、<code>21:9</code>。支持长比例的系列另有 <code>1:4</code>、<code>4:1</code>、<code>1:8</code>、<code>8:1</code>。省略时有参考图沿用其比例，否则 1:1。</td></tr>
-  <tr><td><code>images</code></td><td>参考图，最多 14 张。URL 须在任务完成前保持公网可访问；Base64 合计不超过 20MiB。</td></tr>
+  <tr><td><code>images</code></td><td>参考图，上限见能力对照。URL 须在任务完成前保持公网可访问；Base64 合计不超过 20MiB。</td></tr>
   <tr><td><code>provider_options.gemini.response_modalities</code></td><td><code>["IMAGE"]</code> 或 <code>["TEXT","IMAGE"]</code>。</td></tr>
-  <tr><td><code>provider_options.gemini.thinking_level</code></td><td>思考深度，取值见上方能力对照。</td></tr>
+  <tr><td><code>provider_options.gemini.thinking_level</code></td><td>思考深度，取值见能力对照。</td></tr>
   <tr><td><code>provider_options.gemini.include_thoughts</code></td><td><code>true</code> 时上游会返回思考文字和中间草图，任务结果仍只返回最终图片。</td></tr>
   <tr><td><code>provider_options.gemini.media_resolution</code></td><td>参考图解析精度，如 <code>MEDIA_RESOLUTION_HIGH</code>；越高越能保留参考图细节，输入 token 也越多。</td></tr>
   <tr><td><code>provider_options.gemini.google_search</code></td><td><code>true</code> 启用 Google 搜索，适合需要实时信息的画面（天气、新闻、赛事）。</td></tr>
 </table>
-<p>传了模型不支持的 <code>resolution</code>、<code>aspect_ratio</code> 或像素 <code>size</code>，提交时返回 400 <code>invalid_request</code>，<code>error.message</code> 列出该模型可用的取值。不会按默认尺寸出图后照常扣费。</p>
+<p>传了模型不支持的 <code>resolution</code>、<code>aspect_ratio</code> 或像素 <code>size</code>，提交时返回 400 <code>invalid_request</code>，<code>error.message</code> 列出该模型可用的取值。</p>
 
 <h3 id="nb-h-output" class="sub">输出</h3>
 <table>
   <tr><th>字段</th><th>说明</th></tr>
-  <tr><td><code>images[]</code></td><td>每次 1 张。<code>url</code> 或 <code>b64_json</code> 由令牌的「结果存储」设置决定；通常为 <code>image/jpeg</code>。</td></tr>
-  <tr><td><code>usage</code></td><td><code>input_tokens</code>（含参考图）、<code>output_tokens</code>（含思考）、<code>image_output_tokens</code>。按次计价的 <code>-sp</code> 模型 token 仅供参考。</td></tr>
+  <tr><td><code>images[]</code></td><td>每次 1 张。<code>url</code> 或 <code>b64_json</code> 由令牌的「结果存储」设置决定。</td></tr>
+  <tr><td><code>usage</code></td><td><code>input_tokens</code>、<code>output_tokens</code>（含思考）、<code>image_output_tokens</code>。</td></tr>
   <tr><td><code>billing</code></td><td>任务结束后的实际扣费，已乘分组倍率；失败为 0。</td></tr>
 </table>
-<p>输出像素由 <code>resolution</code> 和 <code>aspect_ratio</code> 共同决定。Nano Banana 3 实测：</p>
+<p>每张输出图的 token 数由分辨率档位决定，与比例无关（Google 官方数据）：</p>
 <table>
-  <tr><th><code>resolution</code></th><th><code>aspect_ratio</code></th><th>输出像素</th><th>图片输出 token</th></tr>
-  <tr><td><code>1K</code></td><td><code>1:1</code></td><td>1024 × 1024</td><td>1,120</td></tr>
-  <tr><td><code>1K</code></td><td><code>4:1</code></td><td>2048 × 512</td><td>1,120</td></tr>
-  <tr><td><code>1K</code></td><td><code>8:1</code> / <code>1:8</code></td><td>2816 × 352 / 352 × 2816</td><td>1,120</td></tr>
-  <tr><td><code>2K</code></td><td><code>16:9</code></td><td>2720 × 1530</td><td>1,680</td></tr>
-  <tr><td><code>4K</code></td><td><code>1:1</code></td><td>4096 × 4096</td><td>3,780</td></tr>
-  <tr><td><code>8K</code></td><td><code>16:9</code></td><td>10880 × 6120</td><td>11,340</td></tr>
+  <tr><th>系列</th><th>1K</th><th>2K</th><th>4K</th><th>8K</th></tr>
+  <tr><td>Nano Banana 3</td><td>1,120</td><td>1,680</td><td>3,780</td><td>11,340</td></tr>
+  <tr><td>Nano Banana 2.1</td><td>1,120</td><td>1,680</td><td>2,520</td><td>—</td></tr>
+  <tr><td>Gemini 3.1 Flash Image</td><td>1,120</td><td>1,680</td><td>2,520</td><td>—</td></tr>
+  <tr><td>Gemini 3 Pro Image</td><td>1,120</td><td>1,120</td><td>2,000</td><td>—</td></tr>
 </table>
-<p class="compact-note">8K 单张通常 45–60 秒完成，JPEG 文件约 50 MB，请按 <code>Retry-After</code> 轮询并预留下载时间。</p>
+<p>Nano Banana 3 各比例的输出像素（Google 官方数据，宽 × 高）。8K 按面积定档，所以 16:9 是 10880 × 6120，而不是 7680 × 4320。其他系列的像素表见 <a href="https://aistudio.google.com/docs/image-generation">Google 官方文档</a>。</p>
+<table>
+  <tr><th>比例</th><th>1K</th><th>2K</th><th>4K</th><th>8K</th></tr>
+  <tr><td><code>1:1</code></td><td>1024 × 1024</td><td>2048 × 2048</td><td>4096 × 4096</td><td>8192 × 8192</td></tr>
+  <tr><td><code>1:4</code></td><td>512 × 2048</td><td>1024 × 4096</td><td>2048 × 8192</td><td>4096 × 16384</td></tr>
+  <tr><td><code>1:8</code></td><td>352 × 2816</td><td>704 × 5632</td><td>1408 × 11264</td><td>2816 × 22528</td></tr>
+  <tr><td><code>2:3</code></td><td>832 × 1248</td><td>1664 × 2496</td><td>3328 × 4992</td><td>6656 × 9984</td></tr>
+  <tr><td><code>3:2</code></td><td>1248 × 832</td><td>2496 × 1664</td><td>4992 × 3328</td><td>9984 × 6656</td></tr>
+  <tr><td><code>3:4</code></td><td>864 × 1152</td><td>1752 × 2336</td><td>3504 × 4672</td><td>7008 × 9344</td></tr>
+  <tr><td><code>4:1</code></td><td>2048 × 512</td><td>4096 × 1024</td><td>8192 × 2048</td><td>16384 × 4096</td></tr>
+  <tr><td><code>4:3</code></td><td>1152 × 864</td><td>2336 × 1752</td><td>4672 × 3504</td><td>9344 × 7008</td></tr>
+  <tr><td><code>4:5</code></td><td>895 × 1120</td><td>1817 × 2272</td><td>3634 × 4544</td><td>7268 × 9088</td></tr>
+  <tr><td><code>5:4</code></td><td>1120 × 895</td><td>2272 × 1817</td><td>4544 × 3634</td><td>9088 × 7268</td></tr>
+  <tr><td><code>8:1</code></td><td>2816 × 352</td><td>5632 × 704</td><td>11264 × 1408</td><td>22528 × 2816</td></tr>
+  <tr><td><code>9:16</code></td><td>756 × 1344</td><td>1530 × 2720</td><td>3060 × 5440</td><td>6120 × 10880</td></tr>
+  <tr><td><code>16:9</code></td><td>1344 × 756</td><td>2720 × 1530</td><td>5440 × 3060</td><td>10880 × 6120</td></tr>
+  <tr><td><code>21:9</code></td><td>1493 × 640</td><td>3061 × 1312</td><td>6122 × 2624</td><td>12244 × 5248</td></tr>
+</table>
+<p class="compact-note">用 Gemini 原生格式同步调用时，官方建议 4K / 8K 请求的客户端超时不少于 300 秒。</p>
 
 <h3 id="nb-h-billing" class="sub">计费</h3>
-<p><code>-sp</code> 和特价 <code>nano-banana-*</code> 按次计费，不分分辨率。<code>-sd</code> 和无后缀按 token 计费：思考 token 计入 <code>output_tokens</code>，分辨率越高、思考越深，费用越高。价格见模型广场 <span class="pending">写价格还是只写计费方式待确认</span>。</p>
+<p><code>-sp</code> 按次计费，不分分辨率。<code>-sd</code> 和无后缀按 token 计费：思考 token 计入 <code>output_tokens</code>，分辨率越高、思考越深，费用越高。价格见模型广场 <span class="pending">写价格还是只写计费方式待确认</span>。</p>
 </doc-main>
 <doc-examples>
 <h3>请求示例</h3>
