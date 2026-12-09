@@ -9,7 +9,7 @@
 <table>
   <tr><th>模型名称</th><th>说明</th></tr>
   <tr><td><code>MiniMax-H3-Image</code></td><td>标准版。</td></tr>
-  <tr><td><code>MiniMax-H3-Image-Highspeed</code></td><td>极速版，参数和限制与标准版相同，图片 token 单价为标准版的 2 倍。</td></tr>
+  <tr><td><code>MiniMax-H3-Image-Highspeed</code></td><td>极速版，参数和限制与标准版相同，图片 token 计费为标准版的 2 倍。</td></tr>
 </table>
 <p>上游会先把提示词扩写成详细的英文描述再出图，任何语言的短提示词都可以；扩写后的提示词不返回。</p>
 
@@ -39,22 +39,9 @@
 <p>竖版把宽高对调。<code>1K</code> 为 1:1 时输出 <code>1024x1024</code>。</p>
 
 <h3 id="mm-img-h-billing" class="sub">计费</h3>
-<p>按上游返回的 token 用量计费，单位：元 / 百万 token。</p>
-<table>
-  <tr><th>模型</th><th>文本输入</th><th>图片输入</th><th>图片输出</th></tr>
-  <tr><td>MiniMax-H3-Image</td><td>¥15</td><td>¥10</td><td>¥25</td></tr>
-  <tr><td>MiniMax-H3-Image-Highspeed</td><td>¥15</td><td>¥20</td><td>¥50</td></tr>
-</table>
+<p>按上游返回的 token 用量计费，分文本输入、图片输入、图片输出三类；Highspeed 的图片 token 单价是标准版的 2 倍。</p>
 <p>文本输入包含上游扩写提示词产生的 token。每张图的输出 token：1K、2K 约 4,096，4K 约 16,384（约为 宽 × 高 ÷ 1024）。</p>
-<p>每张图的参考价（1:1 实测，未乘分组倍率；随提示词长度略有浮动）：</p>
-<table>
-  <tr><th>场景</th><th>1K</th><th>2K</th><th>4K</th></tr>
-  <tr><td>标准版 文生图</td><td>约 ¥0.13</td><td>约 ¥0.14</td><td>约 ¥0.45</td></tr>
-  <tr><td>标准版 1 张参考图编辑</td><td>约 ¥0.17</td><td>约 ¥0.17</td><td>约 ¥0.48</td></tr>
-  <tr><td>Highspeed 文生图</td><td>约 ¥0.24</td><td>约 ¥0.24</td><td>约 ¥0.86</td></tr>
-  <tr><td>Highspeed 1 张参考图编辑</td><td>约 ¥0.28</td><td>约 ¥0.29</td><td>约 ¥0.90</td></tr>
-</table>
-<p>最终价格乘以令牌所属分组的倍率。失败的图片和失败的任务不计费。</p>
+<p>具体价格以控制台模型广场为准，实际扣费再乘以所在分组的倍率。失败的图片和失败的任务不计费。</p>
 </doc-main>
 <doc-examples>
 <h3>请求示例</h3>

@@ -28,7 +28,7 @@
 </ol>
 </doc-agent>
 
-<doc-endpoint id="image-kling-overview" title="路径、参数与价格" returns="">
+<doc-endpoint id="image-kling-overview" title="路径、参数与计费" returns="">
 <doc-main>
         <h3 id="h-image-kling-paths" class="sub">路径</h3>
         <table>
@@ -50,18 +50,9 @@
           <tr><td><code>options.watermark_info.enabled</code></td><td>boolean</td><td>否</td><td>是否同时生成带水印结果，默认 <code>false</code>。</td></tr>
         </table>
         <div class="callout info">不支持 <code>options.callback_url</code>（传了会返回 400），请轮询查询接口。素材链接由可灵在中国大陆以外下载，需要公网可访问、无需登录。</div>
-        <h3 id="h-image-kling-price" class="sub">价格</h3>
-        <p>按生成的张数计费，另按输入的参考图（每张 <code>refer_image</code>、<code>style_refer_image</code>、<code>subject_refer_image</code>）计费。组图 <code>series_amount</code> 为 <code>auto</code> 时，提交时按 10 张预扣，完成后按实际张数结算。失败的任务不计费。当前售价见<a href="/pricing">模型定价</a>中的 <code>kling-image-4.0</code>。</p>
-        <table>
-          <tr><th>类型</th><th>规格</th><th>官方价（每张）</th></tr>
-          <tr><td>单图 / 组图</td><td>2K / 4K / 8K</td><td>¥0.4 / ¥0.6 / ¥1.0</td></tr>
-          <tr><td>长图 · 网页设计</td><td>1K / 2K</td><td>¥3.5 / ¥3.8</td></tr>
-          <tr><td>长图 · 电商详情页 · 短</td><td>1K / 2K</td><td>¥1.5 / ¥1.8</td></tr>
-          <tr><td>长图 · 电商详情页 · 中</td><td>1K / 2K</td><td>¥3.0 / ¥3.5</td></tr>
-          <tr><td>长图 · 电商详情页 · 长</td><td>1K / 2K</td><td>¥5.0 / ¥5.5</td></tr>
-          <tr><td>参考图</td><td>每张</td><td>¥0.02</td></tr>
-        </table>
-        <p class="compact-note">实际扣费以你所在分组的倍率为准。可灵说明：<a href="https://kling.ai/document-api/api/image/4-0/image-generation">图片生成</a>、<a href="https://kling.ai/document-api/api/image/4-0/long-image-generation">长图生成</a>。</p>
+        <h3 id="h-image-kling-price" class="sub">计费</h3>
+        <p>按生成的张数计费，另按输入的参考图（每张 <code>refer_image</code>、<code>style_refer_image</code>、<code>subject_refer_image</code>）计费。组图 <code>series_amount</code> 为 <code>auto</code> 时，提交时按 10 张预扣，完成后按实际张数结算。失败的任务不计费。单图 / 组图按分辨率（2K / 4K / 8K）分档，长图按类型（网页设计、电商详情页短 / 中 / 长）和分辨率分档。</p>
+        <p>具体价格以控制台模型广场为准，实际扣费再乘以所在分组的倍率。</p>
 </doc-main>
 <doc-examples>
 <h3>创建响应 · 200</h3>

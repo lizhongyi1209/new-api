@@ -7,7 +7,7 @@
 </doc-flow>
 <doc-simple>
 <section class="what"><h3>用一张图生成视频</h3><p>选择分辨率，把图放在可以直接读取的公网网址上，再写下人物动作、拍摄方式和配乐要求。只提供提示词即可做文生视频。</p></section>
-<section class="needs"><h3>5 秒视频多少钱？</h3><p>默认分组里，<code>sd-2-mini-480</code> 生成 5 秒为 ¥0.44，<code>sd-2.5-720P</code> 生成 5 秒为 ¥2.189。其他型号按下表的单价乘以计费秒数。</p></section>
+<section class="needs"><h3>怎么计费？</h3><p>按秒计费：型号单价乘以计费秒数。具体价格以控制台模型广场为准，实际扣费再乘以所在分组的倍率。</p></section>
 </doc-simple>
 <doc-agent><ol>
 <li>向 <code>POST /v1/videos</code> 提交 JSON。按下表填写完整模型 ID，使用 <code>prompt</code> 或 <code>content</code> 传入提示词。</li>
@@ -17,20 +17,20 @@
 <doc-endpoint id="sd-video-create" title="创建视频" returns="视频任务 ID">
 <doc-route method="POST" path="/v1/videos"></doc-route>
 <doc-main>
-<h3>型号、时长和售价</h3>
-<p>默认分组的人民币单价如下。分辨率由型号确定，时长为整数秒，省略时生成 5 秒。</p>
-<table><thead><tr><th>模型 ID</th><th>时长</th><th>元 / 秒</th></tr></thead><tbody>
-<tr><td><code>sd-2-fast-480</code></td><td>4–15 秒</td><td>0.165</td></tr>
-<tr><td><code>sd-2-fast-720</code></td><td>4–15 秒</td><td>0.22</td></tr>
-<tr><td><code>sd-2-mini-480</code></td><td>5–15 秒</td><td>0.088</td></tr>
-<tr><td><code>sd-2-mini-720</code></td><td>4–15 秒</td><td>0.132</td></tr>
-<tr><td><code>sd-2-vip-480</code></td><td>4–15 秒</td><td>0.22</td></tr>
-<tr><td><code>sd-2-vip-720</code></td><td>5–15 秒</td><td>0.264</td></tr>
-<tr><td><code>sd-2.5-480P</code></td><td>4–30 秒</td><td>0.3278</td></tr>
-<tr><td><code>sd-2.5-720P</code></td><td>4–30 秒</td><td>0.4378</td></tr>
-<tr><td><code>sd-2.5-1080P</code></td><td>4–30 秒</td><td>0.968</td></tr>
-<tr><td><code>sd-2.5-flash-480P</code></td><td>4–30 秒</td><td>0.22</td></tr>
-<tr><td><code>sd-2.5-flash-720P</code></td><td>4–30 秒</td><td>0.33</td></tr>
+<h3>型号和时长</h3>
+<p>分辨率由型号确定，时长为整数秒，省略时生成 5 秒。按秒计费，具体价格以控制台模型广场为准，实际扣费再乘以所在分组的倍率。</p>
+<table><thead><tr><th>模型 ID</th><th>时长</th></tr></thead><tbody>
+<tr><td><code>sd-2-fast-480</code></td><td>4–15 秒</td></tr>
+<tr><td><code>sd-2-fast-720</code></td><td>4–15 秒</td></tr>
+<tr><td><code>sd-2-mini-480</code></td><td>5–15 秒</td></tr>
+<tr><td><code>sd-2-mini-720</code></td><td>4–15 秒</td></tr>
+<tr><td><code>sd-2-vip-480</code></td><td>4–15 秒</td></tr>
+<tr><td><code>sd-2-vip-720</code></td><td>5–15 秒</td></tr>
+<tr><td><code>sd-2.5-480P</code></td><td>4–30 秒</td></tr>
+<tr><td><code>sd-2.5-720P</code></td><td>4–30 秒</td></tr>
+<tr><td><code>sd-2.5-1080P</code></td><td>4–30 秒</td></tr>
+<tr><td><code>sd-2.5-flash-480P</code></td><td>4–30 秒</td></tr>
+<tr><td><code>sd-2.5-flash-720P</code></td><td>4–30 秒</td></tr>
 </tbody></table>
 <h3>请求参数</h3>
 <ul>
