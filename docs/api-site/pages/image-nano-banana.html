@@ -7,15 +7,20 @@
 <p>提交、查询和错误码见 <a href="#v2-images-create">调用方式</a>。本页只列 Nano Banana 的模型、参数和输出。</p>
 
 <h3 id="nb-h-models" class="sub">模型</h3>
-<p>同一系列的模型能力相同，后缀只决定线路和计费方式，见下方<a href="#nb-h-billing">计费</a>。</p>
-<table class="ids">
+<table>
   <tr><th>系列</th><th>模型名</th></tr>
-  <tr><td>Nano Banana 3</td><td><code>gemini-nano-banana-3-sp</code><br><code>gemini-nano-banana-3-sd</code><br><code>gemini-nano-banana-3</code></td></tr>
-  <tr><td>Nano Banana 2.1</td><td><code>gemini-nano-banana-2.1-sp</code><br><code>gemini-nano-banana-2.1-sd</code><br><code>gemini-nano-banana-2.1</code></td></tr>
-  <tr><td>Gemini 3.1 Flash Image</td><td><code>gemini-3.1-flash-image-c-sp</code><br><code>gemini-3.1-flash-image-c-sd</code><br><code>gemini-3.1-flash-image</code></td></tr>
-  <tr><td>Gemini 3 Pro Image</td><td><code>gemini-3-pro-image-c-sp</code><br><code>gemini-3-pro-image-c-sd</code><br><code>gemini-3-pro-image</code></td></tr>
+  <tr><td>Nano Banana 3</td><td><code>gemini-nano-banana-3</code></td></tr>
+  <tr><td>Nano Banana 2.1</td><td><code>gemini-nano-banana-2.1</code></td></tr>
+  <tr><td>Gemini 3.1 Flash Image</td><td><code>gemini-3.1-flash-image</code></td></tr>
+  <tr><td>Gemini 3 Pro Image</td><td><code>gemini-3-pro-image</code></td></tr>
 </table>
-<p class="compact-note">3.1 Flash 和 3 Pro 另有不带 <code>-c</code> 的 <code>-sp</code> / <code>-sd</code> 名称 <span class="pending">-c 含义待确认</span>。</p>
+<p>每个模型名可加后缀选择版本，能力相同，只是线路和计费不同（见<a href="#nb-h-billing">计费</a>）：</p>
+<table>
+  <tr><th>后缀</th><th>版本</th><th>例子</th></tr>
+  <tr><td><code>-sp</code></td><td>特价版</td><td><code>gemini-nano-banana-3-sp</code></td></tr>
+  <tr><td><code>-sd</code></td><td>经济版</td><td><code>gemini-nano-banana-3-sd</code></td></tr>
+  <tr><td>无后缀</td><td>标准稳定版</td><td><code>gemini-nano-banana-3</code></td></tr>
+</table>
 
 <h3 id="nb-h-caps" class="sub">能力对照</h3>
 <table>
