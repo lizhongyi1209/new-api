@@ -75,7 +75,14 @@ export function BillDailyTable(props: BillDailyTableProps) {
       : newestFirst.slice(0, COLLAPSED_DAYS)
   const kindLabel = { text: t('Text'), image: t('Image'), video: t('Video') }
 
+  // Bring a day picked on the chart into view, but leave the page where it
+  // is on first render, when today starts open.
+  const mountedRef = useRef(false)
   useEffect(() => {
+    if (!mountedRef.current) {
+      mountedRef.current = true
+      return
+    }
     openRowRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [props.openDate])
 

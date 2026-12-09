@@ -53,3 +53,21 @@ func TestGetUserBillReportsNetSpendPerLocalDay(t *testing.T) {
 	assert.Equal(t, []*userBillShare{{Name: "primary", Count: 3, Quota: 400}, {Name: "#33", Count: 1, Quota: 0}}, bill.Tokens)
 	assert.Equal(t, []*userBillShare{{Name: "vip", Count: 3, Quota: 400}, {Name: "default", Count: 1, Quota: 0}}, bill.Groups)
 }
+
+func TestBillModelKindSeparatesMediaModels(t *testing.T) {
+	cases := map[string]string{
+		"gpt-6.1-sol":                 "text",
+		"claude-opus-5-5":             "text",
+		"gpt-image-2.6-flare":         "image",
+		"dola-seedream-5-5-261028-ep": "image",
+		"nano-banana-pro":             "image",
+		"mj-v8.2":                     "image",
+		"minimax-h3-image":            "image",
+		"dreamina-seedance-2-5-hc":    "video",
+		"kling-4.0":                   "video",
+		"minimax-h3":                  "video",
+	}
+	for name, kind := range cases {
+		assert.Equal(t, kind, billModelKind(name), name)
+	}
+}

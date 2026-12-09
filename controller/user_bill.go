@@ -1,8 +1,10 @@
 package controller
 
 import (
+	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -40,15 +42,26 @@ type userBill struct {
 	Groups []*userBillShare `json:"groups"`
 }
 
-// billModelKind tells text models from image and video ones. Token counts are
-// only meaningful for text models.
+var (
+	billImageModelPattern = regexp.MustCompile(`image|seedream|banana|imagen|flux|dall-e|midjourney|^mj[-_]`)
+	billVideoModelPattern = regexp.MustCompile(`video|seedance|kling|veo|sora|hailuo|vidu|minimax-h3|omni_flash`)
+)
+
+// billModelKind tells text models from image and video ones, so token counts
+// are only summed for text models. Endpoint types come first; many image and
+// video models are served through chat or task routes, so names decide next.
 func billModelKind(modelName string) string {
 	endpoints := model.GetModelSupportEndpointTypes(modelName)
 	if slices.Contains(endpoints, constant.EndpointTypeOpenAIVideo) {
 		return "video"
 	}
-	if slices.Contains(endpoints, constant.EndpointTypeImageGeneration) {
+	name := strings.ToLower(modelName)
+	if slices.Contains(endpoints, constant.EndpointTypeImageGeneration) ||
+		common.IsImageGenerationModel(name) || billImageModelPattern.MatchString(name) {
 		return "image"
+	}
+	if billVideoModelPattern.MatchString(name) {
+		return "video"
 	}
 	return "text"
 }
