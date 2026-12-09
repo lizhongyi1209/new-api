@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -324,6 +325,24 @@ func imageTaskV2ToGenerateImageRequest(v2 *dto.ImageTaskV2Request) (*dto.Generat
 	if family == imageFamilyGemini && v2.N != nil && *v2.N != 1 {
 		return nil, invalidImageTaskV2("n", "n must be 1 for Gemini image models")
 	}
+	// Gemini takes a resolution tier and an aspect ratio. A value the model
+	// does not list is rejected here: the upstream request would otherwise
+	// drop it and bill a default-size image as if it were the one asked for.
+	if family == imageFamilyGemini {
+		capability, _ := imageModelCapability(v2.Model)
+		if size != "" {
+			return nil, invalidImageTaskV2("size", fmt.Sprintf("%s takes resolution (one of %s) and aspect_ratio, not a pixel size", v2.Model, strings.Join(capability.Resolutions, ", ")))
+		}
+		if resolution != "" {
+			req.Size = strings.ToUpper(resolution)
+			if !slices.Contains(capability.Resolutions, req.Size) {
+				return nil, invalidImageTaskV2("resolution", fmt.Sprintf("resolution must be one of %s for %s", strings.Join(capability.Resolutions, ", "), v2.Model))
+			}
+		}
+		if req.AspectRatio != "" && !slices.Contains(capability.AspectRatios, req.AspectRatio) {
+			return nil, invalidImageTaskV2("aspect_ratio", fmt.Sprintf("aspect_ratio must be one of %s for %s", strings.Join(capability.AspectRatios, ", "), v2.Model))
+		}
+	}
 	for i, input := range v2.Images {
 		url, data := strings.TrimSpace(input.URL), strings.TrimSpace(input.Data)
 		switch {
@@ -604,6 +623,10 @@ func ListImageModelsV2(c *gin.Context) {
 
 var geminiImageAspectRatios = []string{"1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"}
 
+// geminiImageLongAspectRatios are the extra ratios of Gemini 3.1 Flash Image,
+// Nano Banana 2.1 and Nano Banana 3.
+var geminiImageLongAspectRatios = []string{"1:4", "1:8", "4:1", "8:1"}
+
 // imageModelCapability states the parameters a model accepts, as the public
 // model documentation and the unified request validator define them.
 func imageModelCapability(name string) (dto.ImageModelV2, bool) {
@@ -613,9 +636,12 @@ func imageModelCapability(name string) (dto.ImageModelV2, bool) {
 	case imageFamilyGemini:
 		capability.MaxImages = 1
 		capability.Resolutions = []string{"1K", "2K", "4K"}
+		if strings.Contains(lower, "nano-banana-3") {
+			capability.Resolutions = append(capability.Resolutions, "8K")
+		}
 		capability.AspectRatios = geminiImageAspectRatios
-		if strings.Contains(lower, "3.1-flash") {
-			capability.AspectRatios = append(append([]string(nil), geminiImageAspectRatios...), "1:4", "1:8", "4:1", "8:1")
+		if strings.Contains(lower, "3.1-flash") || strings.Contains(lower, "nano-banana-2.1") || strings.Contains(lower, "nano-banana-3") {
+			capability.AspectRatios = append(append([]string(nil), geminiImageAspectRatios...), geminiImageLongAspectRatios...)
 		}
 		capability.ProviderOptionKey = imageFamilyGemini
 		capability.ProviderOptions = imageTaskV2Fields["provider_options.gemini"]

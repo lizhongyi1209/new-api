@@ -34,6 +34,10 @@ func TestImageTaskV2RequestValidation(t *testing.T) {
 		{name: "gemini asks for several images", body: `{"model":"nano-banana-pro","prompt":"draw","n":2}`, wantCode: "invalid_request", wantParam: "n"},
 		{name: "image with url and data", body: `{"model":"gpt-image-2","prompt":"draw","images":[{"url":"https://a/b.png","data":"aGk=","mime_type":"image/png"}]}`, wantCode: "invalid_request", wantParam: "images[0]"},
 		{name: "data without mime type", body: `{"model":"gpt-image-2","prompt":"draw","images":[{"data":"aGk="}]}`, wantCode: "invalid_request", wantParam: "images[0].mime_type"},
+		{name: "8K on a model without the 8K tier", body: `{"model":"nano-banana-pro","prompt":"draw","resolution":"8K"}`, wantCode: "invalid_request", wantParam: "resolution"},
+		{name: "unknown gemini resolution", body: `{"model":"gemini-nano-banana-3-sp","prompt":"draw","resolution":"512px"}`, wantCode: "invalid_request", wantParam: "resolution"},
+		{name: "long ratio on a model without it", body: `{"model":"gemini-3-pro-image","prompt":"draw","aspect_ratio":"1:8"}`, wantCode: "invalid_request", wantParam: "aspect_ratio"},
+		{name: "pixel size on a gemini model", body: `{"model":"gemini-nano-banana-3-sp","prompt":"draw","size":"1024x1024"}`, wantCode: "invalid_request", wantParam: "size"},
 		{name: "model outside the image families", body: `{"model":"gpt-5","prompt":"draw"}`, wantCode: "unsupported_model", wantParam: "model"},
 	}
 	for _, test := range tests {
@@ -89,6 +93,13 @@ func TestImageTaskV2RequestMapsOntoTheUnifiedRequest(t *testing.T) {
 	require.Nil(t, apiErr)
 	assert.Equal(t, "2K", mapped.Size, "resolution becomes the unified size tier")
 	assert.Equal(t, "16:9", mapped.AspectRatio)
+
+	banana3Req, apiErr := decodeImageTaskV2Request([]byte(`{"model":"gemini-nano-banana-3-sp","prompt":"p","resolution":"8k","aspect_ratio":"8:1"}`))
+	require.Nil(t, apiErr)
+	mapped, apiErr = imageTaskV2ToGenerateImageRequest(banana3Req)
+	require.Nil(t, apiErr)
+	assert.Equal(t, "8K", mapped.Size, "Nano Banana 3 takes the 8K tier")
+	assert.Equal(t, "8:1", mapped.AspectRatio)
 }
 
 func TestImageTaskV2ValidationMessagesNameTheirParameter(t *testing.T) {
@@ -236,6 +247,15 @@ func TestImageModelCapabilities(t *testing.T) {
 	flash, ok := imageModelCapability("gemini-3.1-flash-image")
 	require.True(t, ok)
 	assert.Contains(t, flash.AspectRatios, "1:8", "3.1 Flash also takes the long ratios")
+	assert.NotContains(t, flash.Resolutions, "8K")
+	banana3, ok := imageModelCapability("gemini-nano-banana-3-sd")
+	require.True(t, ok)
+	assert.Equal(t, []string{"1K", "2K", "4K", "8K"}, banana3.Resolutions)
+	assert.Contains(t, banana3.AspectRatios, "8:1")
+	banana21, ok := imageModelCapability("gemini-nano-banana-2.1-sp")
+	require.True(t, ok)
+	assert.Contains(t, banana21.AspectRatios, "4:1")
+	assert.Equal(t, []string{"1K", "2K", "4K"}, banana21.Resolutions)
 
 	gpt, ok := imageModelCapability("gpt-image-2.6-flare-sd")
 	require.True(t, ok)

@@ -287,8 +287,15 @@ func prepareAsyncBilling(c *gin.Context, userId int, group string, channelId int
 		}
 		var quantity struct {
 			N      *uint      `json:"n"`
+			Size   string     `json:"size"`
 			Image  []struct{} `json:"image"`
 			Images []struct{} `json:"images"`
+			// The native Gemini submission names its resolution tier here.
+			GenerationConfig struct {
+				ImageConfig struct {
+					ImageSize string `json:"imageSize"`
+				} `json:"imageConfig"`
+			} `json:"generationConfig"`
 		}
 		if len(billingInput.Body) > 0 {
 			if err := common.Unmarshal(billingInput.Body, &quantity); err != nil {
@@ -307,7 +314,11 @@ func prepareAsyncBilling(c *gin.Context, userId int, group string, channelId int
 		}
 		// The unified image request sends the same references as image and images.
 		references := max(len(quantity.Image), len(quantity.Images))
-		estimate := service.EstimateAsyncImageUsage(exprStr, count, references)
+		size := quantity.Size
+		if size == "" {
+			size = quantity.GenerationConfig.ImageConfig.ImageSize
+		}
+		estimate := service.EstimateAsyncImageUsage(exprStr, modelName, size, count, references)
 		rawCost, trace, err := billingexpr.RunExprWithRequest(exprStr, estimate.Params, billingInput)
 		if err != nil {
 			return nil, types.PriceData{}, types.NewError(

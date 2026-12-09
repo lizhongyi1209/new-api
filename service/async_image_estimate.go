@@ -1,6 +1,8 @@
 package service
 
 import (
+	"strings"
+
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 )
@@ -17,6 +19,10 @@ const (
 	asyncImageEstimatedOutputTokensPerImage = 2000
 )
 
+// geminiImageOutputTokensBySize is what Gemini image models report per output
+// image at the resolution tiers above the default estimate.
+var geminiImageOutputTokensBySize = map[string]int{"4K": 3780, "8K": 11340}
+
 // AsyncImageUsageEstimate is the usage an async image submission reserves
 // against, in the token variables of its billing expression.
 type AsyncImageUsageEstimate struct {
@@ -32,7 +38,8 @@ type AsyncImageUsageEstimate struct {
 // conditions on image output tokens still select the conservative branch.
 // Expressions priced per image through image_count already scale with the
 // count, so output tokens are estimated for one image only.
-func EstimateAsyncImageUsage(exprStr string, imageCount int, references int) AsyncImageUsageEstimate {
+// Gemini image output is estimated at the requested resolution tier.
+func EstimateAsyncImageUsage(exprStr string, modelName string, size string, imageCount int, references int) AsyncImageUsageEstimate {
 	usedVars := billingexpr.UsedVars(exprStr)
 	usage := &dto.Usage{PromptTokens: asyncImageEstimatedTextTokens}
 	if !usedVars["param"] {
@@ -41,7 +48,11 @@ func EstimateAsyncImageUsage(exprStr string, imageCount int, references int) Asy
 			outputImages = 1
 		}
 		imageInputTokens := max(references, 0) * asyncImageEstimatedTokensPerReference
-		outputTokens := outputImages * asyncImageEstimatedOutputTokensPerImage
+		tokensPerImage := asyncImageEstimatedOutputTokensPerImage
+		if tierTokens, ok := geminiImageOutputTokensBySize[strings.ToUpper(strings.TrimSpace(size))]; ok && isGeminiImageModelName(modelName) {
+			tokensPerImage = tierTokens
+		}
+		outputTokens := outputImages * tokensPerImage
 		usage.PromptTokens += imageInputTokens
 		usage.PromptTokensDetails.ImageTokens = imageInputTokens
 		usage.CompletionTokens = outputTokens

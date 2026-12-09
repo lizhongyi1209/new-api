@@ -21,6 +21,8 @@ func TestEstimateAsyncImageUsageReservesNearTheSettledPrice(t *testing.T) {
 	tests := []struct {
 		name           string
 		expr           string
+		model          string
+		size           string
 		imageCount     int
 		references     int
 		body           string
@@ -43,6 +45,23 @@ func TestEstimateAsyncImageUsageReservesNearTheSettledPrice(t *testing.T) {
 			wantCost: 246000, wantPrompt: 3000, wantCompletion: 2000,
 		},
 		{
+			name: "gemini 8K output is reserved at the 8K token tier", expr: geminiImage, model: "gemini-nano-banana-3-sd", size: "8K", imageCount: 1,
+			// 1000 prompt * 2 + 11340 image output * 120
+			wantCost: 1362800, wantPrompt: 1000, wantCompletion: 11340,
+		},
+		{
+			name: "gemini 4K output is reserved at the 4K token tier", expr: geminiImage, model: "gemini-3-pro-image", size: "4k", imageCount: 1,
+			wantCost: 455600, wantPrompt: 1000, wantCompletion: 3780,
+		},
+		{
+			name: "gemini 2K keeps the default estimate", expr: geminiImage, model: "gemini-3-pro-image", size: "2K", imageCount: 1,
+			wantCost: 242000, wantPrompt: 1000, wantCompletion: 2000,
+		},
+		{
+			name: "resolution tiers apply to gemini models only", expr: gptImage, model: "gpt-image-2", size: "4K", imageCount: 1,
+			wantCost: 65000, wantPrompt: 1000, wantCompletion: 2000,
+		},
+		{
 			name: "per image price scales with the count only", expr: perImage, imageCount: 3, references: 2,
 			wantCost: 900000, wantPrompt: 5000, wantCompletion: 2000,
 		},
@@ -53,7 +72,7 @@ func TestEstimateAsyncImageUsageReservesNearTheSettledPrice(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			estimate := EstimateAsyncImageUsage(tt.expr, tt.imageCount, tt.references)
+			estimate := EstimateAsyncImageUsage(tt.expr, tt.model, tt.size, tt.imageCount, tt.references)
 			request := billingexpr.RequestInput{Body: []byte(tt.body)}
 			if billingexpr.UsedVars(tt.expr)["image_count"] {
 				request.ImageCount = &tt.imageCount

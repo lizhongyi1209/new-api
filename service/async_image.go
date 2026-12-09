@@ -1178,7 +1178,7 @@ func buildGeminiNativeImageRequest(asyncReq *dto.AsyncImageRequest, parts []inte
 	if asyncReq.Size != "" {
 		size := strings.ToUpper(strings.TrimSpace(asyncReq.Size))
 		switch size {
-		case "1K", "2K", "4K":
+		case "1K", "2K", "4K", "8K":
 			imageConfig["imageSize"] = size
 		default:
 			if strings.Contains(size, ":") && asyncReq.AspectRatio == "" {
