@@ -643,6 +643,9 @@ func imageModelCapability(name string) (dto.ImageModelV2, bool) {
 		if strings.Contains(lower, "3.1-flash") || strings.Contains(lower, "nano-banana-2.1") || strings.Contains(lower, "nano-banana-3") {
 			capability.AspectRatios = append(append([]string(nil), geminiImageAspectRatios...), geminiImageLongAspectRatios...)
 		}
+		if service.IsNanoBanana3ModelName(name) {
+			capability.Backgrounds = []string{"auto", "transparent", "opaque"}
+		}
 		capability.ProviderOptionKey = imageFamilyGemini
 		capability.ProviderOptions = imageTaskV2Fields["provider_options.gemini"]
 	case imageFamilyOpenAI:
@@ -653,6 +656,7 @@ func imageModelCapability(name string) (dto.ImageModelV2, bool) {
 			capability.Qualities = append(capability.Qualities, "xhigh", "max")
 		}
 		capability.OutputFormats = []string{"png", "jpeg", "webp"}
+		capability.Backgrounds = []string{"auto", "transparent", "opaque"}
 		if strings.HasPrefix(lower, "gpt-image-2.6") {
 			capability.OutputFormats = append(capability.OutputFormats, "svg", "gif")
 		}

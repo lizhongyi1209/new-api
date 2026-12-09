@@ -139,6 +139,7 @@ type ImageModelV2 struct {
 	AcceptsPixelSize  bool     `json:"accepts_pixel_size"`
 	Qualities         []string `json:"qualities,omitempty"`
 	OutputFormats     []string `json:"output_formats,omitempty"`
+	Backgrounds       []string `json:"backgrounds,omitempty"`
 	ProviderOptions   []string `json:"provider_options,omitempty"`
 	ProviderOptionKey string   `json:"provider_option_key,omitempty"`
 }

@@ -120,6 +120,13 @@ func isNanoBananaModelName(modelName string) bool {
 	return strings.HasPrefix(modelName, "nano-banana")
 }
 
+// IsNanoBanana3ModelName reports whether the model is a Nano Banana 3
+// variant (gemini-nano-banana-3 with or without a -sp/-sd suffix), the only
+// Gemini image family that renders a transparent background.
+func IsNanoBanana3ModelName(modelName string) bool {
+	return strings.Contains(strings.ToLower(strings.TrimSpace(modelName)), "nano-banana-3")
+}
+
 func isSeedreamModelName(modelName string) bool {
 	normalizedModelName := strings.ToLower(strings.TrimSpace(modelName))
 	return strings.HasPrefix(normalizedModelName, "dola-seedream")
@@ -235,11 +242,17 @@ func ValidateGenerateImageRequest(req *dto.GenerateImageRequest) error {
 		if _, ok := generateImageBackgroundValues[background]; !ok {
 			return fmt.Errorf("background must be one of auto, transparent, opaque")
 		}
-		if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(req.Model)), "gpt-image") {
-			if isGeminiImageModelName(req.Model) {
-				return fmt.Errorf("background is not supported by Banana/Gemini image models; it is only supported by gpt-image models")
+		switch {
+		case strings.HasPrefix(strings.ToLower(strings.TrimSpace(req.Model)), "gpt-image"):
+		case IsNanoBanana3ModelName(req.Model):
+			// Gemini renders transparency into PNG only and rejects JPEG output.
+			if background == "transparent" && req.OutputFormat != nil && *req.OutputFormat != "png" {
+				return fmt.Errorf("output_format must be png when background is transparent for Nano Banana 3")
 			}
-			return fmt.Errorf("background is only supported by models with the gpt-image prefix")
+		case isGeminiImageModelName(req.Model):
+			return fmt.Errorf("background is not supported by Banana/Gemini image models other than Nano Banana 3; it is supported by gpt-image and Nano Banana 3 models")
+		default:
+			return fmt.Errorf("background is only supported by models with the gpt-image prefix and by Nano Banana 3")
 		}
 		if background == "transparent" && req.OutputFormat != nil && *req.OutputFormat == "jpeg" {
 			return fmt.Errorf("output_format must be png or webp when background is transparent")

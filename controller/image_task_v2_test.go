@@ -251,6 +251,8 @@ func TestImageModelCapabilities(t *testing.T) {
 	banana3, ok := imageModelCapability("gemini-nano-banana-3-sd")
 	require.True(t, ok)
 	assert.Equal(t, []string{"1K", "2K", "4K", "8K"}, banana3.Resolutions)
+	assert.Equal(t, []string{"auto", "transparent", "opaque"}, banana3.Backgrounds)
+	assert.Empty(t, flash.Backgrounds, "only Nano Banana 3 renders a transparent background")
 	assert.Contains(t, banana3.AspectRatios, "8:1")
 	banana21, ok := imageModelCapability("gemini-nano-banana-2.1-sp")
 	require.True(t, ok)

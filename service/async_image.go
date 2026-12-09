@@ -1186,6 +1186,11 @@ func buildGeminiNativeImageRequest(asyncReq *dto.AsyncImageRequest, parts []inte
 			}
 		}
 	}
+	if asyncReq.Background != nil && IsNanoBanana3ModelName(asyncReq.Model) {
+		if background := strings.ToUpper(strings.TrimSpace(*asyncReq.Background)); background != "" {
+			imageConfig["background"] = background
+		}
+	}
 	modalities := asyncReq.ResponseModalities
 	if len(modalities) == 0 {
 		modalities = []string{"TEXT", "IMAGE"}
