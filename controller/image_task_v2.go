@@ -47,8 +47,9 @@ const (
 // imageTaskV2Fields lists the members each object of a v2 request may carry;
 // anything else is rejected so a misspelled parameter never fails silently.
 var imageTaskV2Fields = map[string][]string{
-	"":                          {"model", "prompt", "task", "n", "images", "resolution", "aspect_ratio", "size", "quality", "output", "provider_options", "metadata"},
+	"":                          {"model", "prompt", "task", "n", "images", "mask", "resolution", "aspect_ratio", "size", "quality", "output", "provider_options", "metadata"},
 	"images[]":                  {"url", "data", "mime_type"},
+	"mask":                      {"url", "data", "mime_type"},
 	"output":                    {"format", "compression", "background"},
 	"provider_options":          {imageFamilyGemini, imageFamilyOpenAI, imageFamilySeedream, imageFamilyMiniMax},
 	"provider_options.gemini":   {"response_modalities", "media_resolution", "thinking_level", "include_thoughts", "google_search"},
@@ -227,7 +228,7 @@ func decodeImageTaskV2Request(body []byte) (*dto.ImageTaskV2Request, *dto.ImageT
 			}
 		}
 	}
-	for _, object := range []string{"output", "provider_options"} {
+	for _, object := range []string{"mask", "output", "provider_options"} {
 		value, ok := raw[object]
 		if !ok {
 			continue
@@ -362,6 +363,26 @@ func imageTaskV2ToGenerateImageRequest(v2 *dto.ImageTaskV2Request) (*dto.Generat
 			return nil, invalidImageTaskV2(fmt.Sprintf("images[%d]", i), "each image needs exactly one of url or data")
 		}
 	}
+	if mask := v2.Mask; mask != nil {
+		// Other Gemini models would drop the mask and edit the whole image.
+		if family != imageFamilyOpenAI && !service.IsNanoBanana3ModelName(v2.Model) {
+			return nil, invalidImageTaskV2("mask", fmt.Sprintf("mask is only supported by gpt-image and Nano Banana 3 models, not %s", v2.Model))
+		}
+		url, data := strings.TrimSpace(mask.URL), strings.TrimSpace(mask.Data)
+		switch {
+		case url != "" && data == "":
+			req.Mask = &dto.ImageReference{ImageURL: &url}
+		case data != "" && url == "":
+			mimeType := strings.TrimSpace(mask.MimeType)
+			if mimeType == "" {
+				return nil, invalidImageTaskV2("mask.mime_type", "mime_type is required with data")
+			}
+			dataURL := "data:" + mimeType + ";base64," + data
+			req.Mask = &dto.ImageReference{ImageURL: &dataURL}
+		default:
+			return nil, invalidImageTaskV2("mask", "mask needs exactly one of url or data")
+		}
+	}
 	if output := v2.Output; output != nil {
 		req.OutputFormat = output.Format
 		req.OutputCompression = output.Compression
@@ -387,10 +408,15 @@ func imageTaskV2ToGenerateImageRequest(v2 *dto.ImageTaskV2Request) (*dto.Generat
 			req.GoogleSearch = gemini.GoogleSearch
 		}
 		if openai := options.OpenAI; openai != nil {
+			if openai.Mask != nil && req.Mask != nil {
+				return nil, invalidImageTaskV2("provider_options.openai.mask", "send the mask once, as mask")
+			}
 			req.Moderation = openai.Moderation
 			req.InputFidelity = openai.InputFidelity
 			req.Complexity = openai.Complexity
-			req.Mask = openai.Mask
+			if openai.Mask != nil {
+				req.Mask = openai.Mask
+			}
 			req.Markup = openai.Markup
 			req.FrameCount = openai.FrameCount
 			req.FrameDurationMs = openai.FrameDurationMs
@@ -414,7 +440,7 @@ func imageTaskV2ErrorParam(message string) string {
 	if i := strings.IndexAny(field, " :"); i > 0 {
 		field = field[:i]
 	}
-	if strings.HasPrefix(field, "images[") {
+	if strings.HasPrefix(field, "images[") || slices.Contains(imageTaskV2Fields[""], field) {
 		return field
 	}
 	for object, members := range imageTaskV2Fields {
@@ -649,6 +675,7 @@ func imageModelCapability(name string) (dto.ImageModelV2, bool) {
 		if service.IsNanoBanana3ModelName(name) {
 			capability.Backgrounds = []string{"auto", "transparent", "opaque"}
 			capability.Tasks = []string{service.ImageTaskGenerate, service.ImageTaskUpscale, service.ImageTaskLayerDecomposition}
+			capability.AcceptsMask = true
 		}
 		capability.ProviderOptionKey = imageFamilyGemini
 		capability.ProviderOptions = imageTaskV2Fields["provider_options.gemini"]
@@ -661,6 +688,7 @@ func imageModelCapability(name string) (dto.ImageModelV2, bool) {
 		}
 		capability.OutputFormats = []string{"png", "jpeg", "webp"}
 		capability.Backgrounds = []string{"auto", "transparent", "opaque"}
+		capability.AcceptsMask = true
 		if strings.HasPrefix(lower, "gpt-image-2.6") {
 			capability.OutputFormats = append(capability.OutputFormats, "svg", "gif")
 		}

@@ -272,6 +272,64 @@ func validateGenerateImageTask(req *dto.GenerateImageRequest) error {
 	return nil
 }
 
+// validateGenerateImageGeminiMask applies the Nano Banana 3 mask contract: a
+// lossless PNG of the same size as the first image, white (> 127) where the
+// image may change and black where it must stay. Base64 masks are checked
+// here; a mask URL is checked when the gateway fetches it.
+func validateGenerateImageGeminiMask(req *dto.GenerateImageRequest) error {
+	if req.Task != nil {
+		return fmt.Errorf("mask is not accepted when task is %s", *req.Task)
+	}
+	if len(req.Images) == 0 {
+		return fmt.Errorf("mask needs the image it edits as images[0]")
+	}
+	if req.Mask.ImageURL == nil {
+		return fmt.Errorf("mask must be a url or base64 data for Nano Banana 3")
+	}
+	maskValue := strings.TrimSpace(*req.Mask.ImageURL)
+	if !strings.HasPrefix(maskValue, "data:") {
+		return nil
+	}
+	if mimeType, _ := parseDataURI(maskValue); mimeType != "image/png" {
+		return fmt.Errorf("mask must be a PNG image (mime_type image/png)")
+	}
+	maskImage, _, err := decodeGeminiInlineImage("", maskValue)
+	if err != nil {
+		return fmt.Errorf("mask is not a readable PNG image: %v", err)
+	}
+	bounds := maskImage.Bounds()
+	white := false
+	for y := bounds.Min.Y; y < bounds.Max.Y && !white; y++ {
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
+			if color.GrayModel.Convert(maskImage.At(x, y)).(color.Gray).Y > 127 {
+				white = true
+				break
+			}
+		}
+	}
+	if !white {
+		return fmt.Errorf("mask needs at least one white pixel (value above 127) marking the area to edit")
+	}
+	base := req.Images[0].LegacyString()
+	if !strings.HasPrefix(base, "data:") {
+		return nil
+	}
+	_, baseData := parseDataURI(base)
+	raw, err := base64.StdEncoding.DecodeString(baseData)
+	if err != nil {
+		return nil
+	}
+	config, _, err := image.DecodeConfig(bytes.NewReader(raw))
+	if err != nil {
+		return nil
+	}
+	if config.Width != bounds.Dx() || config.Height != bounds.Dy() {
+		return fmt.Errorf("mask must be the same size as images[0]: mask is %dx%d, images[0] is %dx%d",
+			bounds.Dx(), bounds.Dy(), config.Width, config.Height)
+	}
+	return nil
+}
+
 // ValidateGenerateImageRequest validates the unified /async/v1/generateImage request.
 func ValidateGenerateImageRequest(req *dto.GenerateImageRequest) error {
 	if strings.TrimSpace(req.Model) == "" {
@@ -279,6 +337,11 @@ func ValidateGenerateImageRequest(req *dto.GenerateImageRequest) error {
 	}
 	if err := validateGenerateImageTask(req); err != nil {
 		return err
+	}
+	if req.Mask != nil && IsNanoBanana3ModelName(req.Model) {
+		if err := validateGenerateImageGeminiMask(req); err != nil {
+			return err
+		}
 	}
 	upscale := req.Task != nil && *req.Task == ImageTaskUpscale
 	if strings.TrimSpace(req.Prompt) == "" && !upscale && !(isSeedream5ProModelName(req.Model) && req.LayerDecomposition != nil && *req.LayerDecomposition) {

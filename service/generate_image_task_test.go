@@ -1,7 +1,12 @@
 package service
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
+	"image"
+	"image/color"
+	"image/png"
 	"testing"
 
 	"github.com/QuantumNous/new-api/dto"
@@ -134,4 +139,80 @@ func TestGeminiNativeImageRequestSendsTheTask(t *testing.T) {
 	body := buildGeminiNativeImageRequest(&dto.AsyncImageRequest{Model: "gemini-nano-banana-2.1-sp", Size: "2K", Task: &upscale}, nil)
 	imageConfig := body["generationConfig"].(map[string]interface{})["imageConfig"].(map[string]interface{})
 	assert.NotContains(t, imageConfig, "task")
+}
+
+func grayPNGDataURL(t *testing.T, width, height int, white bool) string {
+	t.Helper()
+	img := image.NewGray(image.Rect(0, 0, width, height))
+	if white {
+		img.SetGray(width/2, height/2, color.Gray{Y: 255})
+	}
+	var buf bytes.Buffer
+	require.NoError(t, png.Encode(&buf, img))
+	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())
+}
+
+// A Nano Banana 3 mask is a PNG of the first image's size with at least one
+// white pixel marking what may change.
+func TestValidateGenerateImageGeminiMask(t *testing.T) {
+	base := grayPNGDataURL(t, 64, 32, false)
+	tests := []struct {
+		name    string
+		model   string
+		mask    string
+		images  []string
+		task    string
+		wantErr string
+	}{
+		{name: "same size png", model: "gemini-nano-banana-3-sp", mask: grayPNGDataURL(t, 64, 32, true), images: []string{base}},
+		{name: "mask url checked when fetched", model: "gemini-nano-banana-3-sp", mask: "https://example.com/mask.png", images: []string{"https://example.com/a.png"}},
+		{name: "jpeg mask", model: "gemini-nano-banana-3-sp", mask: "data:image/jpeg;base64,AAAA", images: []string{base}, wantErr: "mask must be a PNG image"},
+		{name: "all black", model: "gemini-nano-banana-3-sp", mask: grayPNGDataURL(t, 64, 32, false), images: []string{base}, wantErr: "at least one white pixel"},
+		{name: "other size", model: "gemini-nano-banana-3-sp", mask: grayPNGDataURL(t, 32, 32, true), images: []string{base}, wantErr: "mask must be the same size as images[0]: mask is 32x32, images[0] is 64x32"},
+		{name: "no image", model: "gemini-nano-banana-3-sp", mask: grayPNGDataURL(t, 64, 32, true), wantErr: "mask needs the image it edits"},
+		{name: "with a task", model: "gemini-nano-banana-3-sp", mask: grayPNGDataURL(t, 64, 32, true), images: []string{base}, task: "upscale", wantErr: "mask is not accepted when task is upscale"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mask := tt.mask
+			req := &dto.GenerateImageRequest{Model: tt.model, Prompt: "replace the table", Mask: &dto.ImageReference{ImageURL: &mask}, Size: "2K"}
+			for _, value := range tt.images {
+				value := value
+				req.Images = append(req.Images, dto.GenerateImageInput{Value: &value})
+			}
+			if tt.task != "" {
+				task := tt.task
+				req.Task = &task
+			}
+			err := ValidateGenerateImageRequest(req)
+			if tt.wantErr != "" {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}
+
+// The mask follows the reference images as the last part, and the
+// instruction tells the upstream how to read it.
+func TestGeminiNativeImageRequestSendsTheMaskLast(t *testing.T) {
+	maskURL := grayPNGDataURL(t, 1, 1, true)
+	asyncReq := &dto.AsyncImageRequest{Model: "gemini-nano-banana-3-sp", Prompt: "replace the table", Mask: &dto.ImageReference{ImageURL: &maskURL}}
+	input := dto.GenerateImageInput{InlineData: &dto.GenerateImageInlineData{MimeType: "image/png", Data: onePixelPNGBase64}}
+	body, _, err := PrepareGenerateImageGeminiNative(context.Background(), asyncReq, []dto.GenerateImageInput{input}, GeminiFileDataOptions{})
+	require.NoError(t, err)
+
+	parts := body["contents"].([]interface{})[0].(map[string]interface{})["parts"].([]interface{})
+	require.Len(t, parts, 3)
+	assert.Equal(t, geminiMaskInstruction+"replace the table", parts[0].(map[string]interface{})["text"])
+	assert.Equal(t, onePixelPNGBase64, parts[1].(map[string]interface{})["inlineData"].(map[string]interface{})["data"])
+	_, maskData := parseDataURI(maskURL)
+	assert.Equal(t, maskData, parts[2].(map[string]interface{})["inlineData"].(map[string]interface{})["data"])
+
+	asyncReq.Model = "gemini-nano-banana-2.1-sp"
+	body, _, err = PrepareGenerateImageGeminiNative(context.Background(), asyncReq, []dto.GenerateImageInput{input}, GeminiFileDataOptions{})
+	require.NoError(t, err)
+	assert.Len(t, body["contents"].([]interface{})[0].(map[string]interface{})["parts"].([]interface{}), 2)
 }

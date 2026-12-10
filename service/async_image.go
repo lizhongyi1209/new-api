@@ -896,8 +896,22 @@ func PrepareGenerateImageGeminiNative(
 	// with it, and Gemini rejects an empty one.
 	parts := []interface{}{}
 	upscale := asyncReq.Task != nil && *asyncReq.Task == ImageTaskUpscale
-	if asyncReq.Prompt != "" && !upscale {
-		parts = append(parts, map[string]interface{}{"text": asyncReq.Prompt})
+	// generateContent has no mask field: Nano Banana 3 upstreams take the mask
+	// as the last reference image, described by the instruction.
+	var mask *dto.GenerateImageInput
+	if asyncReq.Mask != nil && asyncReq.Mask.ImageURL != nil && IsNanoBanana3ModelName(asyncReq.Model) {
+		value := strings.TrimSpace(*asyncReq.Mask.ImageURL)
+		mask = &dto.GenerateImageInput{Value: &value}
+		if mimeType, data := parseDataURI(value); data != "" {
+			mask = &dto.GenerateImageInput{InlineData: &dto.GenerateImageInlineData{MimeType: mimeType, Data: data}}
+		}
+	}
+	prompt := asyncReq.Prompt
+	if mask != nil {
+		prompt = geminiMaskInstruction + prompt
+	}
+	if prompt != "" && !upscale {
+		parts = append(parts, map[string]interface{}{"text": prompt})
 	}
 	clientFormats := make(map[string]struct{})
 	upstreamFormats := make(map[string]struct{})
@@ -921,6 +935,21 @@ func PrepareGenerateImageGeminiNative(
 		preparation.Download += prepared.download
 		preparation.Decode += prepared.decode
 		preparation.StorageWrite += prepared.storageWrite
+	}
+
+	if mask != nil {
+		prepared, err := prepareGeminiImageInput(ctx, *mask, options)
+		if err != nil {
+			preparation.Total = time.Since(startedAt)
+			return nil, preparation, fmt.Errorf("mask: %w", err)
+		}
+		if inline, ok := prepared.part["inlineData"].(map[string]interface{}); ok && inline["mimeType"] != "image/png" {
+			preparation.Total = time.Since(startedAt)
+			return nil, preparation, fmt.Errorf("mask must be a PNG image, got %v", inline["mimeType"])
+		}
+		parts = append(parts, prepared.part)
+		preparation.InputBytes += prepared.inputBytes
+		preparation.Download += prepared.download
 	}
 
 	preparation.ClientFormat = summarizeGenerateImageInputValues(clientFormats, "none")
@@ -1175,6 +1204,12 @@ func summarizeGenerateImageInputValues(values map[string]struct{}, emptyValue st
 	}
 	return emptyValue
 }
+
+// geminiMaskInstruction tells a Nano Banana 3 upstream how to read the mask
+// that follows the reference images.
+const geminiMaskInstruction = "The last image is a black-and-white mask with the same size as the first image. " +
+	"Edit only the area of the first image that is white in the mask, and keep every pixel in the black area unchanged. " +
+	"Do not return the mask. Edit request: "
 
 func buildGeminiNativeImageRequest(asyncReq *dto.AsyncImageRequest, parts []interface{}) map[string]interface{} {
 	imageConfig := map[string]interface{}{}

@@ -10,6 +10,7 @@ type ImageTaskV2Request struct {
 	Task            string                     `json:"task,omitempty"`
 	N               *uint                      `json:"n,omitempty"`
 	Images          []ImageTaskV2Input         `json:"images,omitempty"`
+	Mask            *ImageTaskV2Input          `json:"mask,omitempty"`
 	Resolution      string                     `json:"resolution,omitempty"`
 	AspectRatio     string                     `json:"aspect_ratio,omitempty"`
 	Size            string                     `json:"size,omitempty"`
@@ -139,6 +140,7 @@ type ImageModelV2 struct {
 	Resolutions       []string `json:"resolutions,omitempty"`
 	AspectRatios      []string `json:"aspect_ratios,omitempty"`
 	AcceptsPixelSize  bool     `json:"accepts_pixel_size"`
+	AcceptsMask       bool     `json:"accepts_mask,omitempty"`
 	Qualities         []string `json:"qualities,omitempty"`
 	OutputFormats     []string `json:"output_formats,omitempty"`
 	Backgrounds       []string `json:"backgrounds,omitempty"`

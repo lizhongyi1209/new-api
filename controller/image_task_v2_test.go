@@ -137,6 +137,46 @@ func TestImageTaskV2MapsTheTask(t *testing.T) {
 	}
 }
 
+// mask is a standard field shaped like an images[] entry; base64 becomes a
+// data URL on the unified request, and the OpenAI option is its older alias.
+func TestImageTaskV2MapsTheMask(t *testing.T) {
+	v2Req, apiErr := decodeImageTaskV2Request([]byte(`{"model":"gemini-nano-banana-3-sp","prompt":"p","images":[{"url":"https://example.com/a.png"}],"mask":{"data":"aGk=","mime_type":"image/png"}}`))
+	require.Nil(t, apiErr)
+	req, apiErr := imageTaskV2ToGenerateImageRequest(v2Req)
+	require.Nil(t, apiErr)
+	require.NotNil(t, req.Mask)
+	require.NotNil(t, req.Mask.ImageURL)
+	assert.Equal(t, "data:image/png;base64,aGk=", *req.Mask.ImageURL)
+
+	v2Req, apiErr = decodeImageTaskV2Request([]byte(`{"model":"gpt-image-2","prompt":"p","mask":{"url":"https://example.com/m.png"}}`))
+	require.Nil(t, apiErr)
+	req, apiErr = imageTaskV2ToGenerateImageRequest(v2Req)
+	require.Nil(t, apiErr)
+	assert.Equal(t, "https://example.com/m.png", *req.Mask.ImageURL)
+
+	tests := []struct {
+		body      string
+		wantCode  string
+		wantParam string
+	}{
+		{body: `{"model":"gpt-image-2","prompt":"p","mask":{"url":"https://example.com/m.png"},"provider_options":{"openai":{"mask":{"image_url":"https://example.com/m.png"}}}}`, wantCode: "invalid_request", wantParam: "provider_options.openai.mask"},
+		{body: `{"model":"gpt-image-2","prompt":"p","mask":{"data":"aGk="}}`, wantCode: "invalid_request", wantParam: "mask.mime_type"},
+		{body: `{"model":"gpt-image-2","prompt":"p","mask":{"uri":"x"}}`, wantCode: "unknown_parameter", wantParam: "mask.uri"},
+		{body: `{"model":"gemini-nano-banana-2.1-sp","prompt":"p","images":[{"url":"https://example.com/a.png"}],"mask":{"url":"https://example.com/m.png"}}`, wantCode: "invalid_request", wantParam: "mask"},
+		{body: `{"model":"dola-seedream-5-5-261028-ep","prompt":"p","mask":{"url":"https://example.com/m.png"}}`, wantCode: "invalid_request", wantParam: "mask"},
+	}
+	for _, test := range tests {
+		v2Req, apiErr := decodeImageTaskV2Request([]byte(test.body))
+		if apiErr == nil {
+			_, apiErr = imageTaskV2ToGenerateImageRequest(v2Req)
+		}
+		require.NotNil(t, apiErr, test.body)
+		assert.Equal(t, test.wantCode, apiErr.Code)
+		assert.Equal(t, test.wantParam, apiErr.Param)
+	}
+	assert.Equal(t, "mask", imageTaskV2ErrorParam("mask must be a PNG image (mime_type image/png)"))
+}
+
 func TestImageTaskV2ValidationMessagesNameTheirParameter(t *testing.T) {
 	assert.Equal(t, "n", imageTaskV2ErrorParam("n must be an integer between 1 and 128"))
 	assert.Equal(t, "images[2]", imageTaskV2ErrorParam("images[2]: unsupported image"))
@@ -290,6 +330,8 @@ func TestImageModelCapabilities(t *testing.T) {
 	assert.Empty(t, flash.Backgrounds, "only Nano Banana 3 renders a transparent background")
 	assert.Contains(t, banana3.AspectRatios, "8:1")
 	assert.Equal(t, []string{"generate", "upscale", "layer_decomposition"}, banana3.Tasks)
+	assert.True(t, banana3.AcceptsMask)
+	assert.False(t, flash.AcceptsMask)
 	assert.Empty(t, flash.Tasks)
 	banana21, ok := imageModelCapability("gemini-nano-banana-2.1-sp")
 	require.True(t, ok)
