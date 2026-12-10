@@ -87,3 +87,16 @@ func TestGeminiChatGenerationConfigPreservesExplicitZeroValuesSnakeCase(t *testi
 	assert.Equal(t, float64(0), generationConfig["seed"])
 	assert.Equal(t, false, generationConfig["responseLogprobs"])
 }
+
+// Nano Banana 3 hard-mask edits tag image parts with imageMetadata; the
+// native relay must forward the tag in either spelling.
+func TestGeminiPartKeepsImageMetadata(t *testing.T) {
+	var request GeminiChatRequest
+	require.NoError(t, kitutil.Unmarshal([]byte(`{"contents":[{"role":"user","parts":[
+		{"inlineData":{"mimeType":"image/png","data":"AA=="},"imageMetadata":{"referenceType":"BASE_IMAGE"}},
+		{"inline_data":{"mime_type":"image/png","data":"AA=="},"image_metadata":{"referenceType":"MASK"}}]}]}`), &request))
+	body, err := kitutil.Marshal(request)
+	require.NoError(t, err)
+	assert.Contains(t, string(body), `"imageMetadata":{"referenceType":"BASE_IMAGE"}`)
+	assert.Contains(t, string(body), `"imageMetadata":{"referenceType":"MASK"}`)
+}

@@ -85,11 +85,49 @@ func GeminiTextGenerationHandler(c *gin.Context, info *relaycommon.RelayInfo, re
 }
 
 // replaceInlineDataWithStorageURLs uploads every image inline_data part without re-encoding it
-// and replaces the part with a fileData URL.
+// and replaces the part with a fileData URL. An image the upstream returned as
+// its own fileData link, which may expire, is copied to the same storage, and
+// a text part that only repeats those links is dropped.
 func replaceInlineDataWithStorageURLs(c *gin.Context, resp *dto.GeminiChatResponse, strategy string) error {
 	for ci := range resp.Candidates {
+		parts := resp.Candidates[ci].Content.Parts
+		upstreamLinks := make(map[string]bool)
+		for _, part := range parts {
+			if part.FileData != nil && strings.HasPrefix(part.FileData.MimeType, "image/") {
+				upstreamLinks[strings.TrimSpace(part.FileData.FileUri)] = true
+			}
+		}
+		kept := parts[:0]
+		for _, part := range parts {
+			if part.Text != "" && !part.Thought && len(upstreamLinks) > 0 {
+				repeatsLinks := true
+				for _, line := range strings.Fields(part.Text) {
+					if !upstreamLinks[line] {
+						repeatsLinks = false
+						break
+					}
+				}
+				if repeatsLinks {
+					continue
+				}
+			}
+			kept = append(kept, part)
+		}
+		resp.Candidates[ci].Content.Parts = kept
 		for pi := range resp.Candidates[ci].Content.Parts {
 			part := &resp.Candidates[ci].Content.Parts[pi]
+			if part.FileData != nil && upstreamLinks[strings.TrimSpace(part.FileData.FileUri)] {
+				mimeType, imageBytes, err := service.GetImageBytesFromUrl(part.FileData.FileUri)
+				if err != nil {
+					return err
+				}
+				url, err := service.UploadImageBytesWithOutputStrategy(c.Request.Context(), mimeType, imageBytes, strategy, c.Request.Host)
+				if err != nil {
+					return err
+				}
+				part.FileData = &dto.GeminiFileData{MimeType: mimeType, FileUri: url}
+				continue
+			}
 			if part.InlineData == nil || !strings.HasPrefix(part.InlineData.MimeType, "image/") {
 				continue
 			}

@@ -349,6 +349,9 @@ type GeminiPart struct {
 	FileData            *GeminiFileData                `json:"fileData,omitempty"`
 	ExecutableCode      *GeminiPartExecutableCode      `json:"executableCode,omitempty"`
 	CodeExecutionResult *GeminiPartCodeExecutionResult `json:"codeExecutionResult,omitempty"`
+	// ImageMetadata tags an image part, such as Nano Banana 3's
+	// referenceType BASE_IMAGE or MASK for a hard-mask edit.
+	ImageMetadata json.RawMessage `json:"imageMetadata,omitempty"`
 }
 
 // UnmarshalJSON accepts snake_case aliases for inline data and media processing.
@@ -359,6 +362,7 @@ func (p *GeminiPart) UnmarshalJSON(data []byte) error {
 		Alias
 		InlineDataSnake      *GeminiInlineData `json:"inline_data,omitempty"`
 		MediaProcessingSnake json.RawMessage   `json:"media_processing,omitempty"`
+		ImageMetadataSnake   json.RawMessage   `json:"image_metadata,omitempty"`
 	}
 
 	if err := kitutil.Unmarshal(data, &aux); err != nil {
@@ -376,6 +380,9 @@ func (p *GeminiPart) UnmarshalJSON(data []byte) error {
 	}
 	if aux.MediaProcessingSnake != nil {
 		p.MediaProcessing = aux.MediaProcessingSnake
+	}
+	if aux.ImageMetadataSnake != nil {
+		p.ImageMetadata = aux.ImageMetadataSnake
 	}
 	// Other fields like Text, FunctionCall etc. are already populated via aux.Alias
 
