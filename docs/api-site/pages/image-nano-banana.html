@@ -55,9 +55,9 @@
   <tr><td><code>aspect_ratio</code></td><td>不能传，沿用原图</td><td colspan="3">可选</td></tr>
   <tr><td><code>output.background</code></td><td>不能传</td><td>可选</td><td>可选；省略时背景层为不透明</td><td>自动为 <code>transparent</code>，不能传其他值</td></tr>
   <tr><td>联网搜索</td><td>不能开</td><td>不能开</td><td colspan="2">可选</td></tr>
-  <tr><td>输出</td><td>每张输入一张</td><td><code>image/svg+xml</code> 一张 + PNG 预览一张</td><td>第 1 张是补全的背景，之后每个物体一张全画幅透明 PNG（官方一般 3～6 张）</td><td>每个物体一张透明 PNG，按提示词里的顺序</td></tr>
+  <tr><td>输出</td><td>每张输入一张</td><td><code>image/svg+xml</code> 一张 + PNG 预览一张</td><td>全部为 PNG：第 1 张是补全的背景，之后每个物体一张全画幅透明 PNG（官方一般 3～6 张）</td><td>每个物体一张透明 PNG，按提示词里的顺序</td></tr>
 </table>
-<p>图层拆分默认使用 <code>high</code> 思考深度（官方建议），可以用 <code>provider_options.gemini.thinking_level</code> 改。张数由模型决定，不保证与提示词里的物体数一致。</p>
+<p>图层拆分默认使用 <code>high</code> 思考深度（官方建议），可以用 <code>provider_options.gemini.thinking_level</code> 改；背景层默认输出 PNG（与官方示例一致），传 <code>output.format: "jpeg"</code> 时背景层为 JPEG。张数由模型决定，不保证与提示词里的物体数一致。</p>
 
 <h4 id="nb-h-mask">遮罩编辑</h4>
 <p>在 <code>images</code> 里放两张图，用 <code>reference_type</code> 标明：<code>base_image</code> 是要改的原图，<code>mask</code> 是遮罩。对应官方的 <code>imageMetadata.referenceType</code>（<code>BASE_IMAGE</code> / <code>MASK</code>）。其他参考图不标。</p>
@@ -74,6 +74,7 @@
   <tr><td><code>resolution</code></td><td><code>1K</code>（默认）、<code>2K</code>、<code>4K</code>；Nano Banana 3 另有 <code>8K</code>。不支持像素 <code>size</code>。</td></tr>
   <tr><td><code>aspect_ratio</code></td><td><code>1:1</code>、<code>2:3</code>、<code>3:2</code>、<code>3:4</code>、<code>4:3</code>、<code>4:5</code>、<code>5:4</code>、<code>9:16</code>、<code>16:9</code>、<code>21:9</code>。支持长比例的系列另有 <code>1:4</code>、<code>4:1</code>、<code>1:8</code>、<code>8:1</code>。省略时有参考图沿用其比例，否则 1:1。</td></tr>
   <tr><td><code>output.background</code></td><td>仅 Nano Banana 3：<code>transparent</code>（透明背景）、<code>opaque</code>（不透明）、<code>auto</code>（默认，由模型判断）。<code>transparent</code> 只输出 PNG，<code>output.format</code> 只能省略或为 <code>png</code>。其他系列传了返回 400。</td></tr>
+  <tr><td><code>output.format</code></td><td>仅 Nano Banana 3：<code>png</code> 或 <code>jpeg</code>，对应官方 <code>responseFormat.image.mimeType</code>。省略时由模型决定（图层拆分默认 PNG）。</td></tr>
   <tr><td><code>images</code></td><td>参考图，上限见能力对照。URL 须在任务完成前保持公网可访问；Base64 合计不超过 20MiB。</td></tr>
   <tr><td><code>provider_options.gemini.response_modalities</code></td><td><code>["IMAGE"]</code> 或 <code>["TEXT","IMAGE"]</code>。</td></tr>
   <tr><td><code>provider_options.gemini.thinking_level</code></td><td>思考深度，取值见能力对照。</td></tr>
@@ -218,7 +219,7 @@
   }'</code></pre>
 <p class="compact-note">成功后的 <code>images</code>：</p>
 <pre><code>"images": [
-  {"url": "https://…/background.jpg", "mime_type": "image/jpeg"},
+  {"url": "https://…/background.png", "mime_type": "image/png"},
   {"url": "https://…/layer-1.png", "mime_type": "image/png"},
   {"url": "https://…/layer-2.png", "mime_type": "image/png"},
   {"url": "https://…/layer-3.png", "mime_type": "image/png"}
