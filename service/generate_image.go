@@ -2339,8 +2339,19 @@ func normalizeGenerateImageGeminiRequest(requestBody map[string]interface{}) {
 // channel type that would need a different upstream protocol.
 func nextGenerateImageChannel(task *model.Task, retry int) *model.Channel {
 	group := task.Group
-	if replay := task.PrivateData.ImageReplay; replay != nil && replay.Group != "" {
-		group = replay.Group
+	if replay := task.PrivateData.ImageReplay; replay != nil {
+		if replay.Group != "" {
+			group = replay.Group
+		}
+		// An upscale or a layer decomposition is an operation only some
+		// channels implement; another channel serving the same model may
+		// answer it as a plain generation, so its retries stay put.
+		var request struct {
+			Task *string `json:"task"`
+		}
+		if len(replay.Request) > 0 && common.Unmarshal(replay.Request, &request) == nil && request.Task != nil {
+			return nil
+		}
 	}
 	if group == "" || group == "auto" {
 		return nil

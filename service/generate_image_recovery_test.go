@@ -215,6 +215,13 @@ func TestNextGenerateImageChannelFollowsPriorityTiersOfTheSelectedGroup(t *testi
 	require.NotNil(t, next)
 	assert.Equal(t, 72, next.Id, "the first retry moves to the next priority tier")
 
+	// An upscale or a layer decomposition stays on its channel: another
+	// channel of the model may not implement the operation.
+	task.PrivateData.ImageReplay.Request = []byte(`{"model":"gpt-image-2","task":"upscale"}`)
+	assert.Nil(t, nextGenerateImageChannel(task, 1))
+	task.PrivateData.ImageReplay.Request = []byte(`{"model":"gpt-image-2","prompt":"draw"}`)
+	require.NotNil(t, nextGenerateImageChannel(task, 1))
+
 	// A channel that would need another upstream protocol is never picked.
 	task.Action = "generateContent"
 	assert.Nil(t, nextGenerateImageChannel(task, 1))
