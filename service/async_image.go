@@ -819,10 +819,8 @@ func detectImageMimeType(b64 string) string {
 }
 
 type GeminiFileDataOptions struct {
-	Enabled bool
-	// LayersByPrompt is the channel's gemini_layers_by_prompt setting.
-	LayersByPrompt bool
-	downloadImage  func(string, int) (string, string, error)
+	Enabled       bool
+	downloadImage func(string, int) (string, string, error)
 }
 
 type GenerateImageInputPreparation struct {
@@ -912,10 +910,6 @@ func PrepareGenerateImageGeminiNative(
 	if mask != nil {
 		prompt = geminiMaskInstruction + prompt
 	}
-	layersByPrompt := options.LayersByPrompt && asyncReq.Task != nil && *asyncReq.Task == ImageTaskLayerDecomposition
-	if layersByPrompt {
-		prompt = geminiLayersInstruction + prompt
-	}
 	if prompt != "" && !upscale {
 		parts = append(parts, map[string]interface{}{"text": prompt})
 	}
@@ -964,12 +958,6 @@ func PrepareGenerateImageGeminiNative(
 	preparation.Fallback = summarizeGenerateImageInputValues(fallbacks, "none")
 	preparation.Total = time.Since(startedAt)
 	nativeReq := buildGeminiNativeImageRequest(asyncReq, parts)
-	if layersByPrompt {
-		generationConfig := nativeReq["generationConfig"].(map[string]interface{})
-		if imageConfig, ok := generationConfig["imageConfig"].(map[string]interface{}); ok {
-			delete(imageConfig, "task")
-		}
-	}
 	if err := ValidateGeminiGenerateContentRequestSize(nativeReq); err != nil {
 		return nil, preparation, err
 	}
@@ -1216,13 +1204,6 @@ func summarizeGenerateImageInputValues(values map[string]struct{}, emptyValue st
 	}
 	return emptyValue
 }
-
-// geminiLayersInstruction asks for a layer decomposition the way Google
-// documents it for Nano Banana 3, which has no layer task: the output matches
-// imageConfig.task LAYERS, the background first and then one transparent PNG
-// per object.
-const geminiLayersInstruction = "Decompose this image into layers. Return the background first, with every object named below removed and the area filled in. " +
-	"Then return one separate full-canvas PNG with a transparent background for each object, in the order named, each at its original position and size. Request: "
 
 // geminiMaskInstruction tells a Nano Banana 3 upstream how to read the mask
 // that follows the reference images.

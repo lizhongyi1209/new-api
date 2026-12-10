@@ -95,7 +95,6 @@ const CONFIGURATION_BLOCKS = {
       'disable_task_polling_sleep',
       'image_output_strategy',
       'gemini_file_data_enabled',
-      'gemini_layers_by_prompt',
     ],
   },
   upstreamModelDetection: {
@@ -204,7 +203,7 @@ export function getChannelConfigurationState(
       (values.image_output_strategy &&
         values.image_output_strategy !== 'passthrough') ||
       ((values.type === 24 || values.type === 41) &&
-        (values.gemini_file_data_enabled || values.gemini_layers_by_prompt))
+        values.gemini_file_data_enabled)
     ),
     upstreamModelDetection:
       (MODEL_FETCHABLE_TYPES.has(values.type) ||

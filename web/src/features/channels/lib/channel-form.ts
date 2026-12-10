@@ -294,7 +294,6 @@ export const channelFormSchema = z
       ])
       .optional(),
     gemini_file_data_enabled: z.boolean().optional(),
-    gemini_layers_by_prompt: z.boolean().optional(),
     // Field passthrough controls (stored in settings JSON)
     allow_service_tier: z.boolean().optional(), // OpenAI/Anthropic
     disable_store: z.boolean().optional(), // OpenAI only
@@ -488,7 +487,6 @@ export const CHANNEL_FORM_DEFAULT_VALUES: ChannelFormValues = {
   settings: '{}',
   image_output_strategy: 'oss',
   gemini_file_data_enabled: false,
-  gemini_layers_by_prompt: false,
   other: '',
   multi_key_mode: 'single',
   multi_key_type: 'random',
@@ -601,7 +599,6 @@ export function transformChannelToFormDefaults(
   let imageOutputStrategy: ChannelFormValues['image_output_strategy'] =
     'passthrough'
   let geminiFileDataEnabled = false
-  let geminiLayersByPrompt = false
   let isEnterpriseAccount = false
   let awsKeyType: 'ak_sk' | 'api_key' = 'ak_sk'
   let awsApiType: 'invoke_model' | 'mantle' = 'invoke_model'
@@ -638,7 +635,6 @@ export function transformChannelToFormDefaults(
         imageOutputStrategy = parsed.image_output_strategy
       }
       geminiFileDataEnabled = parsed.gemini_file_data_enabled === true
-      geminiLayersByPrompt = parsed.gemini_layers_by_prompt === true
       isEnterpriseAccount = parsed.openrouter_enterprise === true
       awsKeyType = parsed.aws_key_type || 'ak_sk'
       awsApiType = parsed.aws_api_type || 'invoke_model'
@@ -719,7 +715,6 @@ export function transformChannelToFormDefaults(
     azure_responses_version: azureResponsesVersion,
     image_output_strategy: imageOutputStrategy,
     gemini_file_data_enabled: geminiFileDataEnabled,
-    gemini_layers_by_prompt: geminiLayersByPrompt,
     aws_key_type: awsKeyType,
     aws_api_type: awsApiType,
     allow_service_tier: allowServiceTier,
@@ -846,14 +841,6 @@ function buildSettingsJSON(formData: ChannelFormValues): string {
     settingsObj.gemini_file_data_enabled = true
   } else {
     delete settingsObj.gemini_file_data_enabled
-  }
-  if (
-    (formData.type === 24 || formData.type === 41) &&
-    formData.gemini_layers_by_prompt === true
-  ) {
-    settingsObj.gemini_layers_by_prompt = true
-  } else {
-    delete settingsObj.gemini_layers_by_prompt
   }
 
   // Add enterprise account setting for OpenRouter (type 20)
