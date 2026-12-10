@@ -216,7 +216,10 @@ func submitGenerateImageTask(c *gin.Context, req *dto.GenerateImageRequest, asyn
 			context.Background(),
 			asyncReq,
 			prepareImages,
-			service.GeminiFileDataOptions{Enabled: relayInfo.ChannelOtherSettings.GeminiFileDataEnabled},
+			service.GeminiFileDataOptions{
+				Enabled:        relayInfo.ChannelOtherSettings.GeminiFileDataEnabled,
+				LayersByPrompt: relayInfo.ChannelOtherSettings.GeminiLayersByPrompt,
+			},
 		)
 		logger.LogInfo(c, fmt.Sprintf(
 			"generate_image_timing: phase=input_prepare task=%s request_id=%s channel=%d client_format=%s upstream_format=%s conversion=%s image_count=%d reference_sources=%s input_bytes=%d download_ms=%.3f decode_ms=%.3f storage_write_ms=%.3f prepare_ms=%.3f fallback=%s error=%t",

@@ -382,7 +382,7 @@ func rebuildGenerateImageGeminiRequest(ctx context.Context, task *model.Task) (m
 		return nil, fmt.Errorf("获取渠道信息失败: %v", err)
 	}
 	nativeReq, _, err := PrepareGenerateImageGeminiNative(ctx, GenerateImageToAsyncRequest(&req), req.Images,
-		GeminiFileDataOptions{Enabled: channel.GetOtherSettings().GeminiFileDataEnabled})
+		GeminiFileDataOptions{Enabled: channel.GetOtherSettings().GeminiFileDataEnabled, LayersByPrompt: channel.GetOtherSettings().GeminiLayersByPrompt})
 	if err != nil {
 		return nil, err
 	}

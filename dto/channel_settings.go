@@ -67,8 +67,11 @@ const (
 type ChannelOtherSettings struct {
 	// ImageOutputStrategy is the legacy JSON field name for generated media
 	// output. It applies to images and completed video tasks.
-	ImageOutputStrategy                   string                `json:"image_output_strategy,omitempty"`
-	GeminiFileDataEnabled                 bool                  `json:"gemini_file_data_enabled,omitempty"`
+	ImageOutputStrategy   string `json:"image_output_strategy,omitempty"`
+	GeminiFileDataEnabled bool   `json:"gemini_file_data_enabled,omitempty"`
+	// GeminiLayersByPrompt asks for a Nano Banana 3 layer decomposition in the
+	// prompt, as Google documents it, instead of imageConfig.task LAYERS.
+	GeminiLayersByPrompt                  bool                  `json:"gemini_layers_by_prompt,omitempty"`
 	AzureResponsesVersion                 string                `json:"azure_responses_version,omitempty"`
 	VertexKeyType                         VertexKeyType         `json:"vertex_key_type,omitempty"` // "json" or "api_key"
 	OpenRouterEnterprise                  *bool                 `json:"openrouter_enterprise,omitempty"`

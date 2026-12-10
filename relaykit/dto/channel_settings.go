@@ -114,7 +114,10 @@ const (
 )
 
 type ChannelOtherSettings struct {
-	GeminiFileDataEnabled                 bool                  `json:"gemini_file_data_enabled,omitempty"`
+	GeminiFileDataEnabled bool `json:"gemini_file_data_enabled,omitempty"`
+	// GeminiLayersByPrompt asks for a Nano Banana 3 layer decomposition in the
+	// prompt, as Google documents it, instead of imageConfig.task LAYERS.
+	GeminiLayersByPrompt                  bool                  `json:"gemini_layers_by_prompt,omitempty"`
 	ServiceInferenceAssetGroupID          string                `json:"service_inference_asset_group_id,omitempty"`
 	ServiceInferenceAssetGroupName        string                `json:"service_inference_asset_group_name,omitempty"`
 	ServiceInferenceAssetGroupDescription string                `json:"service_inference_asset_group_description,omitempty"`

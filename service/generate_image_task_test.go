@@ -216,3 +216,27 @@ func TestGeminiNativeImageRequestSendsTheMaskLast(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, body["contents"].([]interface{})[0].(map[string]interface{})["parts"].([]interface{}), 2)
 }
+
+// A channel set to gemini_layers_by_prompt asks for the layers in the prompt,
+// as Google documents it, and sends no layer task.
+func TestGeminiLayersByPromptChannelSendsNoTask(t *testing.T) {
+	task := ImageTaskLayerDecomposition
+	asyncReq := &dto.AsyncImageRequest{Model: "gemini-nano-banana-3-sp", Prompt: "the table and the plant", Size: "2K", Task: &task}
+	input := dto.GenerateImageInput{InlineData: &dto.GenerateImageInlineData{MimeType: "image/png", Data: onePixelPNGBase64}}
+	body, _, err := PrepareGenerateImageGeminiNative(context.Background(), asyncReq, []dto.GenerateImageInput{input}, GeminiFileDataOptions{LayersByPrompt: true})
+	require.NoError(t, err)
+
+	imageConfig := body["generationConfig"].(map[string]interface{})["imageConfig"].(map[string]interface{})
+	assert.NotContains(t, imageConfig, "task")
+	assert.Equal(t, "2K", imageConfig["imageSize"])
+	parts := body["contents"].([]interface{})[0].(map[string]interface{})["parts"].([]interface{})
+	assert.Equal(t, geminiLayersInstruction+"the table and the plant", parts[0].(map[string]interface{})["text"])
+
+	// An upscale keeps its task on such a channel.
+	upscale := ImageTaskUpscale
+	asyncReq.Task = &upscale
+	body, _, err = PrepareGenerateImageGeminiNative(context.Background(), asyncReq, []dto.GenerateImageInput{input}, GeminiFileDataOptions{LayersByPrompt: true})
+	require.NoError(t, err)
+	imageConfig = body["generationConfig"].(map[string]interface{})["imageConfig"].(map[string]interface{})
+	assert.Equal(t, "UPSCALE", imageConfig["task"])
+}

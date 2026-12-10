@@ -119,3 +119,31 @@ test('Gemini URL input capability persists for Gemini and Vertex channels only',
     'gemini_file_data_enabled'
   )
 })
+
+test('Gemini prompt layer decomposition persists for Gemini and Vertex channels only', () => {
+  const payload = transformFormDataToCreatePayload({
+    ...CHANNEL_FORM_DEFAULT_VALUES,
+    name: 'Gemini image channel',
+    models: 'gemini-nano-banana-3-sp',
+    type: 24,
+    gemini_layers_by_prompt: true,
+  }).channel
+  expect(JSON.parse(payload.settings || '{}').gemini_layers_by_prompt).toBe(
+    true
+  )
+
+  const cleared = transformFormDataToUpdatePayload(
+    {
+      ...CHANNEL_FORM_DEFAULT_VALUES,
+      name: 'Gemini image channel',
+      models: 'gemini-nano-banana-3-sp',
+      type: 24,
+      settings: '{"gemini_layers_by_prompt":true}',
+      gemini_layers_by_prompt: false,
+    },
+    42
+  )
+  expect(JSON.parse(cleared.settings || '{}')).not.toHaveProperty(
+    'gemini_layers_by_prompt'
+  )
+})

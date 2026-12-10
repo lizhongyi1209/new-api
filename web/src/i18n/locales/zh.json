@@ -8034,6 +8034,8 @@
     "{{count}} days": "{{count}} 天",
     "Export CSV": "导出 CSV",
     "Date": "日期",
-    "Failed to load data": "数据加载失败"
+    "Failed to load data": "数据加载失败",
+    "Request layer decomposition in the prompt": "在提示词中请求图层拆分",
+    "Enable for Nano Banana 3 upstreams that reject imageConfig.task LAYERS. The layers are then requested in the prompt, as Google documents it.": "用于不支持 imageConfig.task LAYERS 的 Nano Banana 3 上游。开启后改为按 Google 官方写法，在提示词中请求图层拆分。"
   }
 }

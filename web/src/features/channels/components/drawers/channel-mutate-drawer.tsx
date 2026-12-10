@@ -328,6 +328,7 @@ const SENSITIVE_FORM_FIELDS = [
   'settings',
   'image_output_strategy',
   'gemini_file_data_enabled',
+  'gemini_layers_by_prompt',
   'setting',
   'advanced_custom',
   'is_enterprise_account',
@@ -2044,6 +2045,37 @@ export function ChannelMutateDrawer({
               <FormDescription className='text-xs leading-relaxed'>
                 {t(
                   'When enabled, supported reference images are sent to Gemini or Vertex as URLs. Base64 inputs use temporary URLs; unsupported URLs fall back to Base64.'
+                )}
+              </FormDescription>
+            </div>
+            <FormControl>
+              <Switch
+                disabled={sensitiveLocked}
+                checked={field.value === true}
+                onCheckedChange={field.onChange}
+              />
+            </FormControl>
+          </div>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  )
+
+  const geminiLayersFields = (currentType === 24 || currentType === 41) && (
+    <FormField
+      control={form.control}
+      name='gemini_layers_by_prompt'
+      render={({ field }) => (
+        <FormItem className='border-border/70 bg-muted/20 rounded-lg border p-4'>
+          <div className='flex items-start justify-between gap-4'>
+            <div className='space-y-1'>
+              <FormLabel className='text-sm font-semibold'>
+                {t('Request layer decomposition in the prompt')}
+              </FormLabel>
+              <FormDescription className='text-xs leading-relaxed'>
+                {t(
+                  'Enable for Nano Banana 3 upstreams that reject imageConfig.task LAYERS. The layers are then requested in the prompt, as Google documents it.'
                 )}
               </FormDescription>
             </div>
@@ -5197,6 +5229,7 @@ export function ChannelMutateDrawer({
                 {taskPollingFields}
                 {imageOutputStrategyFields}
                 {geminiFileDataFields}
+                {geminiLayersFields}
                 {proxyFields}
                 {httpProtocolFields}
                 {httpShardsFields}
