@@ -252,6 +252,9 @@ func validateGenerateImageTask(req *dto.GenerateImageRequest) error {
 		if req.Background != nil {
 			return fmt.Errorf("background is not accepted when task is upscale; the output keeps the background of the input image")
 		}
+		if req.GoogleSearch != nil && *req.GoogleSearch {
+			return fmt.Errorf("google_search is not accepted when task is upscale")
+		}
 	} else {
 		if size != "" && size != "1K" && size != "2K" && size != "4K" && size != "8K" {
 			return fmt.Errorf("resolution must be one of 1K, 2K, 4K, 8K when task is layer_decomposition")

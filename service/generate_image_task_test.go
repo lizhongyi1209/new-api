@@ -22,6 +22,7 @@ func TestValidateGenerateImageTask(t *testing.T) {
 		size       string
 		aspect     string
 		background string
+		search     bool
 		wantErr    string
 		wantTask   string
 		wantSize   string
@@ -33,6 +34,7 @@ func TestValidateGenerateImageTask(t *testing.T) {
 		{name: "upscale needs one image", model: "gemini-nano-banana-3-sp", task: "upscale", images: 0, size: "2K", wantErr: "images must contain exactly 1 item"},
 		{name: "upscale rejects two images", model: "gemini-nano-banana-3-sp", task: "upscale", images: 2, size: "2K", wantErr: "images must contain exactly 1 item"},
 		{name: "upscale rejects aspect ratio", model: "gemini-nano-banana-3-sp", task: "upscale", images: 1, size: "2K", aspect: "16:9", wantErr: "aspect_ratio is not accepted"},
+		{name: "upscale rejects google search", model: "gemini-nano-banana-3-sp", task: "upscale", images: 1, size: "2K", search: true, wantErr: "google_search is not accepted"},
 		{name: "upscale rejects transparent", model: "gemini-nano-banana-3-sp", task: "upscale", images: 1, size: "2K", background: "transparent", wantErr: "background is not accepted when task is upscale"},
 		{name: "layers", model: "gemini-nano-banana-3-sp", task: "layer_decomposition", prompt: "split the cat and the sofa", images: 1, wantTask: "layer_decomposition"},
 		{name: "layers 1K opaque", model: "gemini-nano-banana-3", task: "layer_decomposition", prompt: "split", images: 1, size: "1K", background: "opaque", wantTask: "layer_decomposition", wantSize: "1K"},
@@ -52,6 +54,10 @@ func TestValidateGenerateImageTask(t *testing.T) {
 			for i := 0; i < tt.images; i++ {
 				url := "https://example.com/source.png"
 				req.Images = append(req.Images, dto.GenerateImageInput{Value: &url})
+			}
+			if tt.search {
+				search := true
+				req.GoogleSearch = &search
 			}
 			if tt.background != "" {
 				background := tt.background
@@ -97,6 +103,7 @@ func TestGeminiNativeImageRequestSendsTheTask(t *testing.T) {
 		wantTask string
 	}{
 		{task: ImageTaskUpscale, wantTask: "UPSCALE"},
+		{task: ImageTaskUpscale, prompt: "make it sharper", wantTask: "UPSCALE"},
 		{task: ImageTaskLayerDecomposition, prompt: "split the cat from the sofa", wantTask: "LAYERS"},
 	}
 	for _, tt := range tests {
@@ -113,8 +120,8 @@ func TestGeminiNativeImageRequestSendsTheTask(t *testing.T) {
 			assert.NotContains(t, imageConfig, "aspectRatio")
 
 			parts := body["contents"].([]interface{})[0].(map[string]interface{})["parts"].([]interface{})
-			if tt.prompt == "" {
-				require.Len(t, parts, 1, "an upscale without a prompt sends no empty text part")
+			if tt.task == ImageTaskUpscale {
+				require.Len(t, parts, 1, "an upscale sends the image alone, whatever the prompt")
 				assert.Contains(t, parts[0], "inlineData")
 				return
 			}

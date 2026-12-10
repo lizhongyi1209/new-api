@@ -52,6 +52,7 @@
   <tr><td><code>images</code></td><td>正好 1 张</td><td>正好 1 张</td></tr>
   <tr><td><code>prompt</code></td><td>可省略，传了也不生效</td><td>必填，写明要拆出哪些物体</td></tr>
   <tr><td><code>resolution</code></td><td>必填：<code>2K</code>、<code>4K</code>、<code>8K</code>；放大到 8K 时原图需不小于 2K</td><td><code>1K</code>（默认）、<code>2K</code>、<code>4K</code>、<code>8K</code></td></tr>
+  <tr><td><code>provider_options.gemini.google_search</code></td><td>不能传</td><td>可选</td></tr>
   <tr><td><code>output.background</code></td><td>不能传</td><td>不能为 <code>transparent</code>（物体图层本身就是透明底）</td></tr>
   <tr><td>输出</td><td>1 张</td><td>多张：第 1 张是背景（JPEG），之后每个物体 1 张透明底 PNG，张数由模型决定</td></tr>
 </table>

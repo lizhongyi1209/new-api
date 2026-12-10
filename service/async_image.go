@@ -892,10 +892,11 @@ func PrepareGenerateImageGeminiNative(
 		Fallback:       "none",
 		ImageCount:     len(inputs),
 	}
-	// An upscale takes no instruction, so its prompt may be empty; Gemini
-	// rejects an empty text part.
+	// An upscale takes no instruction: some upstreams reject any text part
+	// with it, and Gemini rejects an empty one.
 	parts := []interface{}{}
-	if asyncReq.Prompt != "" {
+	upscale := asyncReq.Task != nil && *asyncReq.Task == ImageTaskUpscale
+	if asyncReq.Prompt != "" && !upscale {
 		parts = append(parts, map[string]interface{}{"text": asyncReq.Prompt})
 	}
 	clientFormats := make(map[string]struct{})
