@@ -20,10 +20,10 @@
 <table>
   <tr><th>字段</th><th>必填</th><th>说明</th></tr>
   <tr><td><code>model</code></td><td class="req">是</td><td>模型名，见各模型页。</td></tr>
-  <tr><td><code>prompt</code></td><td class="req">是</td><td>生成或编辑指令。<code>task</code> 为 <code>upscale</code> 时可省略。</td></tr>
-  <tr><td><code>task</code></td><td class="opt">否</td><td>操作类型：<code>generate</code>（默认，生成或编辑）、<code>upscale</code>（放大）、<code>layer_decomposition</code>（图层拆分）。各模型支持哪些见模型页，或 <code>GET /v2/image/models</code> 的 <code>tasks</code>；不支持的模型返回 400。</td></tr>
+  <tr><td><code>prompt</code></td><td class="req">是</td><td>生成或编辑指令。<code>task</code> 为 <code>upscale</code> 时不能传。</td></tr>
+  <tr><td><code>task</code></td><td class="opt">否</td><td>操作类型：<code>generate</code>（默认，生成或编辑）、<code>upscale</code>（放大）、<code>svg_layering</code>（SVG 分层）、<code>layer_decomposition</code>（图层拆分）、<code>segmentation</code>（物体分割）。各模型支持哪些见模型页，或 <code>GET /v2/image/models</code> 的 <code>tasks</code>；不支持的模型返回 400。</td></tr>
   <tr><td><code>n</code></td><td class="opt">否</td><td>张数，默认 1。</td></tr>
-  <tr><td><code>images</code></td><td class="opt">否</td><td>参考图，每项为 <code>{"url"}</code> 或 <code>{"data", "mime_type"}</code>（Base64）。</td></tr>
+  <tr><td><code>images</code></td><td class="opt">否</td><td>参考图，每项为 <code>{"url"}</code> 或 <code>{"data", "mime_type"}</code>（Base64）；遮罩编辑时用 <code>reference_type</code> 标明 <code>base_image</code>（原图）和 <code>mask</code>（遮罩），见各模型页。</td></tr>
   <tr><td><code>resolution</code> + <code>aspect_ratio</code></td><td class="opt">否</td><td>档位（如 <code>2K</code>）加宽高比（如 <code>16:9</code>）。</td></tr>
   <tr><td><code>size</code></td><td class="opt">否</td><td>像素尺寸 <code>WIDTHxHEIGHT</code>。与 <code>resolution</code> 二选一。</td></tr>
   <tr><td><code>quality</code></td><td class="opt">否</td><td>画质，仅 GPT Image。</td></tr>
