@@ -47,12 +47,11 @@ const (
 // imageTaskV2Fields lists the members each object of a v2 request may carry;
 // anything else is rejected so a misspelled parameter never fails silently.
 var imageTaskV2Fields = map[string][]string{
-	"":                          {"model", "prompt", "task", "n", "images", "mask", "resolution", "aspect_ratio", "size", "quality", "output", "provider_options", "metadata"},
-	"images[]":                  {"url", "data", "mime_type"},
-	"mask":                      {"url", "data", "mime_type"},
+	"":                          {"model", "prompt", "task", "n", "images", "resolution", "aspect_ratio", "size", "quality", "output", "provider_options", "metadata"},
+	"images[]":                  {"url", "data", "mime_type", "reference_type"},
 	"output":                    {"format", "compression", "background"},
 	"provider_options":          {imageFamilyGemini, imageFamilyOpenAI, imageFamilySeedream, imageFamilyMiniMax},
-	"provider_options.gemini":   {"response_modalities", "media_resolution", "thinking_level", "include_thoughts", "google_search"},
+	"provider_options.gemini":   {"response_modalities", "media_resolution", "thinking_level", "include_thoughts", "google_search", "search_types"},
 	"provider_options.openai":   {"moderation", "input_fidelity", "complexity", "mask", "markup", "frame_count", "frame_duration_ms"},
 	"provider_options.seedream": {"watermark", "layer_decomposition"},
 	"provider_options.minimax":  {"watermark", "disable_prompt_enhanced"},
@@ -228,7 +227,7 @@ func decodeImageTaskV2Request(body []byte) (*dto.ImageTaskV2Request, *dto.ImageT
 			}
 		}
 	}
-	for _, object := range []string{"mask", "output", "provider_options"} {
+	for _, object := range []string{"output", "provider_options"} {
 		value, ok := raw[object]
 		if !ok {
 			continue
@@ -347,41 +346,55 @@ func imageTaskV2ToGenerateImageRequest(v2 *dto.ImageTaskV2Request) (*dto.Generat
 			return nil, invalidImageTaskV2("aspect_ratio", fmt.Sprintf("aspect_ratio must be one of %s for %s", strings.Join(capability.AspectRatios, ", "), v2.Model))
 		}
 	}
+	// A mask is the images[] entry with reference_type "mask", as in Gemini's
+	// image_metadata; the image it edits is the one marked "base_image" and is
+	// moved to the front.
+	baseIndex := -1
 	for i, input := range v2.Images {
 		url, data := strings.TrimSpace(input.URL), strings.TrimSpace(input.Data)
+		value := url
 		switch {
 		case url != "" && data == "":
-			value := url
-			req.Images = append(req.Images, dto.GenerateImageInput{Value: &value})
 		case data != "" && url == "":
 			mimeType := strings.TrimSpace(input.MimeType)
 			if mimeType == "" {
 				return nil, invalidImageTaskV2(fmt.Sprintf("images[%d].mime_type", i), "mime_type is required with data")
 			}
-			req.Images = append(req.Images, dto.GenerateImageInput{InlineData: &dto.GenerateImageInlineData{MimeType: mimeType, Data: data}})
+			value = "data:" + mimeType + ";base64," + data
 		default:
 			return nil, invalidImageTaskV2(fmt.Sprintf("images[%d]", i), "each image needs exactly one of url or data")
 		}
-	}
-	if mask := v2.Mask; mask != nil {
-		// Other Gemini models would drop the mask and edit the whole image.
-		if family != imageFamilyOpenAI && !service.IsNanoBanana3ModelName(v2.Model) {
-			return nil, invalidImageTaskV2("mask", fmt.Sprintf("mask is only supported by gpt-image and Nano Banana 3 models, not %s", v2.Model))
-		}
-		url, data := strings.TrimSpace(mask.URL), strings.TrimSpace(mask.Data)
-		switch {
-		case url != "" && data == "":
-			req.Mask = &dto.ImageReference{ImageURL: &url}
-		case data != "" && url == "":
-			mimeType := strings.TrimSpace(mask.MimeType)
-			if mimeType == "" {
-				return nil, invalidImageTaskV2("mask.mime_type", "mime_type is required with data")
+		switch strings.ToLower(strings.TrimSpace(input.ReferenceType)) {
+		case "":
+		case "base_image":
+			if baseIndex >= 0 {
+				return nil, invalidImageTaskV2(fmt.Sprintf("images[%d].reference_type", i), "only one image can be the base_image")
 			}
-			dataURL := "data:" + mimeType + ";base64," + data
-			req.Mask = &dto.ImageReference{ImageURL: &dataURL}
+			baseIndex = len(req.Images)
+		case "mask":
+			if req.Mask != nil {
+				return nil, invalidImageTaskV2(fmt.Sprintf("images[%d].reference_type", i), "only one image can be the mask")
+			}
+			if family != imageFamilyOpenAI && !service.IsNanoBanana3ModelName(v2.Model) {
+				return nil, invalidImageTaskV2(fmt.Sprintf("images[%d].reference_type", i), fmt.Sprintf("a mask is only supported by gpt-image and Nano Banana 3 models, not %s", v2.Model))
+			}
+			req.Mask = &dto.ImageReference{ImageURL: &value}
+			continue
 		default:
-			return nil, invalidImageTaskV2("mask", "mask needs exactly one of url or data")
+			return nil, invalidImageTaskV2(fmt.Sprintf("images[%d].reference_type", i), "reference_type must be base_image or mask")
 		}
+		if data != "" {
+			req.Images = append(req.Images, dto.GenerateImageInput{InlineData: &dto.GenerateImageInlineData{MimeType: strings.TrimSpace(input.MimeType), Data: data}})
+		} else {
+			req.Images = append(req.Images, dto.GenerateImageInput{Value: &value})
+		}
+	}
+	if req.Mask != nil && service.IsNanoBanana3ModelName(v2.Model) && baseIndex < 0 {
+		return nil, invalidImageTaskV2("images", "a mask needs one image with reference_type base_image")
+	}
+	if baseIndex > 0 {
+		base := req.Images[baseIndex]
+		req.Images = append([]dto.GenerateImageInput{base}, append(req.Images[:baseIndex:baseIndex], req.Images[baseIndex+1:]...)...)
 	}
 	if output := v2.Output; output != nil {
 		req.OutputFormat = output.Format
@@ -406,6 +419,7 @@ func imageTaskV2ToGenerateImageRequest(v2 *dto.ImageTaskV2Request) (*dto.Generat
 			req.ThinkingLevel = gemini.ThinkingLevel
 			req.IncludeThoughts = gemini.IncludeThoughts
 			req.GoogleSearch = gemini.GoogleSearch
+			req.SearchTypes = gemini.SearchTypes
 		}
 		if openai := options.OpenAI; openai != nil {
 			if openai.Mask != nil && req.Mask != nil {
@@ -576,14 +590,14 @@ func buildImageTaskV2(task *model.Task) dto.ImageTaskV2 {
 			result.Images = append(result.Images, rendered)
 		}
 	}
-	result.Usage = &dto.ImageTaskV2Usage{Images: len(result.Images), Requested: requested}
+	// Token counts are always reported; an upstream that returns none reads 0.
+	inputTokens, outputTokens, imageOutputTokens := 0, 0, 0
 	if usage := task.PrivateData.ImageUsage; usage != nil {
-		inputTokens, outputTokens, imageOutputTokens := usage.InputTokens, usage.OutputTokens, usage.ImageOutputTokens
-		result.Usage.InputTokens = &inputTokens
-		result.Usage.OutputTokens = &outputTokens
-		if imageOutputTokens > 0 {
-			result.Usage.ImageOutputTokens = &imageOutputTokens
-		}
+		inputTokens, outputTokens, imageOutputTokens = usage.InputTokens, usage.OutputTokens, usage.ImageOutputTokens
+	}
+	result.Usage = &dto.ImageTaskV2Usage{
+		Images: len(result.Images), Requested: requested,
+		InputTokens: &inputTokens, OutputTokens: &outputTokens, ImageOutputTokens: &imageOutputTokens,
 	}
 	return result
 }
@@ -674,7 +688,7 @@ func imageModelCapability(name string) (dto.ImageModelV2, bool) {
 		}
 		if service.IsNanoBanana3ModelName(name) {
 			capability.Backgrounds = []string{"auto", "transparent", "opaque"}
-			capability.Tasks = []string{service.ImageTaskGenerate, service.ImageTaskUpscale, service.ImageTaskLayerDecomposition}
+			capability.Tasks = []string{service.ImageTaskGenerate, service.ImageTaskUpscale, service.ImageTaskSVGLayering, service.ImageTaskLayerDecomposition, service.ImageTaskSegmentation}
 			capability.AcceptsMask = true
 		}
 		capability.ProviderOptionKey = imageFamilyGemini

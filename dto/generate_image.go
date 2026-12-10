@@ -33,6 +33,9 @@ type GenerateImageRequest struct {
 
 	// Gemini 原生：开启 Google Search grounding。默认不传；仅 true 时启用。
 	GoogleSearch *bool `json:"google_search,omitempty"`
+	// Gemini googleSearch.searchTypes: "web_search" and/or "image_search".
+	// Naming one enables the search.
+	SearchTypes []string `json:"search_types,omitempty"`
 
 	// Gemini 3.1 系列原生：thinkingConfig.thinkingLevel，仅支持小写 "minimal" / "high"。
 	// 其他模型不应传入 thinking_level。

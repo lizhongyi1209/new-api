@@ -122,7 +122,8 @@ func TestImageTaskV2MapsTheTask(t *testing.T) {
 		{body: `{"model":"gemini-nano-banana-3-sp","task":"upscale","resolution":"1K","images":[{"url":"https://example.com/a.png"}]}`, wantParam: "resolution"},
 		{body: `{"model":"gemini-nano-banana-3-sp","task":"upscale","resolution":"2K","images":[{"url":"https://example.com/a.png"}],"output":{"background":"transparent"}}`, wantParam: "output.background"},
 		{body: `{"model":"gemini-nano-banana-3-sp","task":"layer_decomposition","images":[{"url":"https://example.com/a.png"}]}`, wantParam: "prompt"},
-		{body: `{"model":"gemini-nano-banana-3-sp","task":"layer_decomposition","prompt":"split","images":[{"url":"https://example.com/a.png"}],"aspect_ratio":"1:1"}`, wantParam: "aspect_ratio"},
+		{body: `{"model":"gemini-nano-banana-3-sp","task":"upscale","prompt":"sharper","images":[{"url":"https://example.com/a.png"}]}`, wantParam: "prompt"},
+		{body: `{"model":"gemini-nano-banana-3-sp","task":"upscale","aspect_ratio":"1:1","images":[{"url":"https://example.com/a.png"}]}`, wantParam: "aspect_ratio"},
 		{body: `{"model":"gemini-nano-banana-3-sp","task":"layers","prompt":"split","images":[{"url":"https://example.com/a.png"}]}`, wantParam: "task"},
 		{body: `{"model":"gpt-image-2","task":"upscale","resolution":"2K","images":[{"url":"https://example.com/a.png"}]}`, wantParam: "task"},
 	}
@@ -137,33 +138,28 @@ func TestImageTaskV2MapsTheTask(t *testing.T) {
 	}
 }
 
-// mask is a standard field shaped like an images[] entry; base64 becomes a
-// data URL on the unified request, and the OpenAI option is its older alias.
+// A mask is the images[] entry marked reference_type "mask", as in Gemini's
+// image_metadata; the base_image moves to the front.
 func TestImageTaskV2MapsTheMask(t *testing.T) {
-	v2Req, apiErr := decodeImageTaskV2Request([]byte(`{"model":"gemini-nano-banana-3-sp","prompt":"p","images":[{"url":"https://example.com/a.png"}],"mask":{"data":"aGk=","mime_type":"image/png"}}`))
+	v2Req, apiErr := decodeImageTaskV2Request([]byte(`{"model":"gemini-nano-banana-3-sp","prompt":"p","images":[{"url":"https://example.com/ref.png"},{"data":"aGk=","mime_type":"image/png","reference_type":"mask"},{"url":"https://example.com/a.png","reference_type":"base_image"}]}`))
 	require.Nil(t, apiErr)
 	req, apiErr := imageTaskV2ToGenerateImageRequest(v2Req)
 	require.Nil(t, apiErr)
 	require.NotNil(t, req.Mask)
-	require.NotNil(t, req.Mask.ImageURL)
 	assert.Equal(t, "data:image/png;base64,aGk=", *req.Mask.ImageURL)
-
-	v2Req, apiErr = decodeImageTaskV2Request([]byte(`{"model":"gpt-image-2","prompt":"p","mask":{"url":"https://example.com/m.png"}}`))
-	require.Nil(t, apiErr)
-	req, apiErr = imageTaskV2ToGenerateImageRequest(v2Req)
-	require.Nil(t, apiErr)
-	assert.Equal(t, "https://example.com/m.png", *req.Mask.ImageURL)
+	require.Len(t, req.Images, 2)
+	assert.Equal(t, "https://example.com/a.png", *req.Images[0].Value, "the base image comes first")
+	assert.Equal(t, "https://example.com/ref.png", *req.Images[1].Value)
 
 	tests := []struct {
 		body      string
 		wantCode  string
 		wantParam string
 	}{
-		{body: `{"model":"gpt-image-2","prompt":"p","mask":{"url":"https://example.com/m.png"},"provider_options":{"openai":{"mask":{"image_url":"https://example.com/m.png"}}}}`, wantCode: "invalid_request", wantParam: "provider_options.openai.mask"},
-		{body: `{"model":"gpt-image-2","prompt":"p","mask":{"data":"aGk="}}`, wantCode: "invalid_request", wantParam: "mask.mime_type"},
-		{body: `{"model":"gpt-image-2","prompt":"p","mask":{"uri":"x"}}`, wantCode: "unknown_parameter", wantParam: "mask.uri"},
-		{body: `{"model":"gemini-nano-banana-2.1-sp","prompt":"p","images":[{"url":"https://example.com/a.png"}],"mask":{"url":"https://example.com/m.png"}}`, wantCode: "invalid_request", wantParam: "mask"},
-		{body: `{"model":"dola-seedream-5-5-261028-ep","prompt":"p","mask":{"url":"https://example.com/m.png"}}`, wantCode: "invalid_request", wantParam: "mask"},
+		{body: `{"model":"gemini-nano-banana-3-sp","prompt":"p","images":[{"url":"https://example.com/m.png","reference_type":"mask"}]}`, wantCode: "invalid_request", wantParam: "images"},
+		{body: `{"model":"gemini-nano-banana-3-sp","prompt":"p","images":[{"url":"https://example.com/m.png","reference_type":"style"}]}`, wantCode: "invalid_request", wantParam: "images[0].reference_type"},
+		{body: `{"model":"gemini-nano-banana-2.1-sp","prompt":"p","images":[{"url":"https://example.com/a.png","reference_type":"base_image"},{"url":"https://example.com/m.png","reference_type":"mask"}]}`, wantCode: "invalid_request", wantParam: "images[1].reference_type"},
+		{body: `{"model":"gpt-image-2","prompt":"p","mask":{"url":"https://example.com/m.png"}}`, wantCode: "unknown_parameter", wantParam: "mask"},
 	}
 	for _, test := range tests {
 		v2Req, apiErr := decodeImageTaskV2Request([]byte(test.body))
@@ -174,7 +170,6 @@ func TestImageTaskV2MapsTheMask(t *testing.T) {
 		assert.Equal(t, test.wantCode, apiErr.Code)
 		assert.Equal(t, test.wantParam, apiErr.Param)
 	}
-	assert.Equal(t, "mask", imageTaskV2ErrorParam("mask must be a PNG image (mime_type image/png)"))
 }
 
 func TestImageTaskV2ValidationMessagesNameTheirParameter(t *testing.T) {
@@ -202,7 +197,9 @@ func TestBuildImageTaskV2(t *testing.T) {
 	require.Len(t, result.Images, 1)
 	assert.Equal(t, 2752, result.Images[0].Width)
 	assert.Equal(t, 1536, result.Images[0].Height)
-	assert.Equal(t, &dto.ImageTaskV2Usage{Images: 1, Requested: 2}, result.Usage)
+	zero := 0
+	assert.Equal(t, &dto.ImageTaskV2Usage{Images: 1, Requested: 2, InputTokens: &zero, OutputTokens: &zero, ImageOutputTokens: &zero}, result.Usage,
+		"token counts read 0 when the upstream reports none")
 	assert.Equal(t, map[string]string{"order_id": "A1"}, result.Metadata)
 	require.NotNil(t, result.CompletedAt)
 	encoded, err := common.Marshal(result)
@@ -329,7 +326,7 @@ func TestImageModelCapabilities(t *testing.T) {
 	assert.Equal(t, []string{"auto", "transparent", "opaque"}, banana3.Backgrounds)
 	assert.Empty(t, flash.Backgrounds, "only Nano Banana 3 renders a transparent background")
 	assert.Contains(t, banana3.AspectRatios, "8:1")
-	assert.Equal(t, []string{"generate", "upscale", "layer_decomposition"}, banana3.Tasks)
+	assert.Equal(t, []string{"generate", "upscale", "svg_layering", "layer_decomposition", "segmentation"}, banana3.Tasks)
 	assert.True(t, banana3.AcceptsMask)
 	assert.False(t, flash.AcceptsMask)
 	assert.Empty(t, flash.Tasks)

@@ -10,7 +10,6 @@ type ImageTaskV2Request struct {
 	Task            string                     `json:"task,omitempty"`
 	N               *uint                      `json:"n,omitempty"`
 	Images          []ImageTaskV2Input         `json:"images,omitempty"`
-	Mask            *ImageTaskV2Input          `json:"mask,omitempty"`
 	Resolution      string                     `json:"resolution,omitempty"`
 	AspectRatio     string                     `json:"aspect_ratio,omitempty"`
 	Size            string                     `json:"size,omitempty"`
@@ -25,6 +24,9 @@ type ImageTaskV2Input struct {
 	URL      string `json:"url,omitempty"`
 	Data     string `json:"data,omitempty"`
 	MimeType string `json:"mime_type,omitempty"`
+	// ReferenceType follows Gemini's image_metadata.reference_type:
+	// "base_image" marks the image a mask edits, "mask" the mask itself.
+	ReferenceType string `json:"reference_type,omitempty"`
 }
 
 type ImageTaskV2Output struct {
@@ -46,6 +48,7 @@ type ImageTaskV2GeminiOptions struct {
 	ThinkingLevel      *string  `json:"thinking_level,omitempty"`
 	IncludeThoughts    *bool    `json:"include_thoughts,omitempty"`
 	GoogleSearch       *bool    `json:"google_search,omitempty"`
+	SearchTypes        []string `json:"search_types,omitempty"`
 }
 
 type ImageTaskV2OpenAIOptions struct {

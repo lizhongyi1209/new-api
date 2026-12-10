@@ -358,15 +358,24 @@ func GenerateImageToAsyncRequest(req *dto.GenerateImageRequest) *dto.AsyncImageR
 
 // ApplyGenerateImageGoogleSearchTool enables Google Search grounding on a
 // native Gemini request when the client asked for it.
-func ApplyGenerateImageGoogleSearchTool(nativeReq map[string]interface{}, googleSearch *bool) {
-	if nativeReq == nil || googleSearch == nil || !*googleSearch {
+func ApplyGenerateImageGoogleSearchTool(nativeReq map[string]interface{}, googleSearch *bool, searchTypes []string) {
+	if nativeReq == nil || (len(searchTypes) == 0 && (googleSearch == nil || !*googleSearch)) {
 		return
 	}
-	nativeReq["tools"] = []interface{}{
-		map[string]interface{}{
-			"googleSearch": map[string]interface{}{},
-		},
+	search := map[string]interface{}{}
+	if len(searchTypes) > 0 {
+		types := map[string]interface{}{}
+		for _, searchType := range searchTypes {
+			switch searchType {
+			case "web_search":
+				types["webSearch"] = map[string]interface{}{}
+			case "image_search":
+				types["imageSearch"] = map[string]interface{}{}
+			}
+		}
+		search["searchTypes"] = types
 	}
+	nativeReq["tools"] = []interface{}{map[string]interface{}{"googleSearch": search}}
 }
 
 // rebuildGenerateImageGeminiRequest rebuilds the native Gemini request of a
@@ -386,7 +395,7 @@ func rebuildGenerateImageGeminiRequest(ctx context.Context, task *model.Task) (m
 	if err != nil {
 		return nil, err
 	}
-	ApplyGenerateImageGoogleSearchTool(nativeReq, req.GoogleSearch)
+	ApplyGenerateImageGoogleSearchTool(nativeReq, req.GoogleSearch, req.SearchTypes)
 	if err := ValidateGeminiGenerateContentRequestSize(nativeReq); err != nil {
 		return nil, err
 	}

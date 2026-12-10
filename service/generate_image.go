@@ -197,19 +197,23 @@ var generateImageModerationValues = map[string]struct{}{
 	"low":  {},
 }
 
-// Image operations other than generation, selected by the task field. Nano
-// Banana 3 sends them as generationConfig.imageConfig.task.
+// Image operations other than generation, selected by the task field.
+// upscale and svg_layering are Nano Banana 3's imageConfig.task values;
+// layer_decomposition and segmentation are the gateway's names for the
+// prompt-driven operations Google documents for the model.
 const (
 	ImageTaskGenerate           = "generate"
 	ImageTaskUpscale            = "upscale"
+	ImageTaskSVGLayering        = "svg_layering"
 	ImageTaskLayerDecomposition = "layer_decomposition"
+	ImageTaskSegmentation       = "segmentation"
 )
 
-// validateGenerateImageTask applies the contract of an upscale or a layer
-// decomposition: one source image, no aspect ratio (the output follows the
-// source), the resolutions the operation renders, and no transparent
-// background. Upscale ignores the prompt; layer decomposition needs it to name
-// the layers. "generate" is the default and is dropped.
+// MaxUpscaleImages is Google's limit of source images in one upscale.
+const MaxUpscaleImages = 14
+
+// validateGenerateImageTask applies Google's rules for each Nano Banana 3
+// operation. "generate" is the default and is dropped.
 func validateGenerateImageTask(req *dto.GenerateImageRequest) error {
 	if req.Task == nil {
 		return nil
@@ -219,9 +223,9 @@ func validateGenerateImageTask(req *dto.GenerateImageRequest) error {
 	case "", ImageTaskGenerate:
 		req.Task = nil
 		return nil
-	case ImageTaskUpscale, ImageTaskLayerDecomposition:
+	case ImageTaskUpscale, ImageTaskSVGLayering, ImageTaskLayerDecomposition, ImageTaskSegmentation:
 	default:
-		return fmt.Errorf("task must be one of generate, upscale, layer_decomposition")
+		return fmt.Errorf("task must be one of generate, upscale, svg_layering, layer_decomposition, segmentation")
 	}
 	*req.Task = task
 	// Seedream 5.0 Pro decomposes layers through its own top-level field,
@@ -236,40 +240,95 @@ func validateGenerateImageTask(req *dto.GenerateImageRequest) error {
 		if task == ImageTaskLayerDecomposition {
 			return fmt.Errorf("task layer_decomposition is only supported by Nano Banana 3 and Seedream 5.0 Pro models")
 		}
-		return fmt.Errorf("task upscale is only supported by Nano Banana 3 models")
+		return fmt.Errorf("task %s is only supported by Nano Banana 3 models", task)
 	}
-	if len(req.Images) != 1 {
-		return fmt.Errorf("images must contain exactly 1 item when task is %s", task)
-	}
-	if strings.TrimSpace(req.AspectRatio) != "" {
-		return fmt.Errorf("aspect_ratio is not accepted when task is %s; the output keeps the aspect ratio of the input image", task)
-	}
+	searching := req.GoogleSearch != nil && *req.GoogleSearch || len(req.SearchTypes) > 0
 	size := strings.ToUpper(strings.TrimSpace(req.Size))
-	if task == ImageTaskUpscale {
-		if size != "2K" && size != "4K" && size != "8K" {
-			return fmt.Errorf("resolution must be one of 2K, 4K, 8K when task is upscale")
+	if size != "" && size != "1K" && size != "2K" && size != "4K" && size != "8K" {
+		return fmt.Errorf("resolution must be one of 1K, 2K, 4K, 8K when task is %s", task)
+	}
+	switch task {
+	case ImageTaskUpscale:
+		if len(req.Images) == 0 || len(req.Images) > MaxUpscaleImages {
+			return fmt.Errorf("images must contain 1 to %d items when task is upscale", MaxUpscaleImages)
+		}
+		if strings.TrimSpace(req.Prompt) != "" {
+			return fmt.Errorf("prompt is not accepted when task is upscale; send only the images")
+		}
+		if strings.TrimSpace(req.AspectRatio) != "" {
+			return fmt.Errorf("aspect_ratio is not accepted when task is upscale; each output keeps the aspect ratio of its input")
 		}
 		if req.Background != nil {
-			return fmt.Errorf("background is not accepted when task is upscale; the output keeps the background of the input image")
+			return fmt.Errorf("background is not accepted when task is upscale")
 		}
-		if req.GoogleSearch != nil && *req.GoogleSearch {
+		if searching {
 			return fmt.Errorf("google_search is not accepted when task is upscale")
 		}
-	} else {
-		if size != "" && size != "1K" && size != "2K" && size != "4K" && size != "8K" {
-			return fmt.Errorf("resolution must be one of 1K, 2K, 4K, 8K when task is layer_decomposition")
+		if req.Mask != nil {
+			return fmt.Errorf("mask is not accepted when task is upscale")
+		}
+		if size == "" {
+			size = "2K"
+		}
+		if size == "1K" {
+			return fmt.Errorf("resolution must be one of 2K, 4K, 8K when task is upscale")
+		}
+		if size == "8K" {
+			for i, input := range req.Images {
+				width, height, ok := inlineGenerateImageSize(input)
+				if !ok {
+					continue
+				}
+				if (width+31)/32*((height+31)/32) <= 2048 && max(width, height) < 4096 {
+					return fmt.Errorf("images[%d] is %dx%d; an 8K upscale needs a 2K-tier input (more than 2048 tiles of 32x32 px, or a long side of at least 4096 px). Upscale it to 2K first", i, width, height)
+				}
+			}
+		}
+	case ImageTaskSVGLayering:
+		if strings.TrimSpace(req.Prompt) == "" {
+			return fmt.Errorf("prompt is required when task is svg_layering")
+		}
+		if searching {
+			return fmt.Errorf("google_search is not accepted when task is svg_layering")
+		}
+	case ImageTaskLayerDecomposition, ImageTaskSegmentation:
+		if len(req.Images) == 0 {
+			return fmt.Errorf("images must contain the image to %s when task is %s", map[string]string{ImageTaskLayerDecomposition: "decompose", ImageTaskSegmentation: "segment"}[task], task)
 		}
 		if strings.TrimSpace(req.Prompt) == "" {
-			return fmt.Errorf("prompt is required when task is layer_decomposition; describe the layers to separate")
+			return fmt.Errorf("prompt is required when task is %s; name the objects", task)
 		}
-		if req.Background != nil && strings.EqualFold(strings.TrimSpace(*req.Background), "transparent") {
-			return fmt.Errorf("background must be auto or opaque when task is layer_decomposition; the object layers are already transparent")
+		if task == ImageTaskSegmentation {
+			if req.Background != nil && !strings.EqualFold(strings.TrimSpace(*req.Background), "transparent") {
+				return fmt.Errorf("background must be transparent or omitted when task is segmentation")
+			}
+			transparent := "transparent"
+			req.Background = &transparent
 		}
 	}
 	if size != "" {
 		req.Size = size
 	}
 	return nil
+}
+
+// inlineGenerateImageSize reads the pixel size of a base64 input. A URL input
+// is not fetched at validation and reports ok=false.
+func inlineGenerateImageSize(input dto.GenerateImageInput) (width, height int, ok bool) {
+	value := input.LegacyString()
+	if !strings.HasPrefix(value, "data:") {
+		return 0, 0, false
+	}
+	_, data := parseDataURI(value)
+	raw, err := base64.StdEncoding.DecodeString(data)
+	if err != nil {
+		return 0, 0, false
+	}
+	config, _, err := image.DecodeConfig(bytes.NewReader(raw))
+	if err != nil {
+		return 0, 0, false
+	}
+	return config.Width, config.Height, true
 }
 
 // validateGenerateImageGeminiMask applies the Nano Banana 3 mask contract: a
@@ -281,7 +340,7 @@ func validateGenerateImageGeminiMask(req *dto.GenerateImageRequest) error {
 		return fmt.Errorf("mask is not accepted when task is %s", *req.Task)
 	}
 	if len(req.Images) == 0 {
-		return fmt.Errorf("mask needs the image it edits as images[0]")
+		return fmt.Errorf("mask needs the image it edits, marked reference_type base_image")
 	}
 	if req.Mask.ImageURL == nil {
 		return fmt.Errorf("mask must be a url or base64 data for Nano Banana 3")
@@ -310,22 +369,16 @@ func validateGenerateImageGeminiMask(req *dto.GenerateImageRequest) error {
 	if !white {
 		return fmt.Errorf("mask needs at least one white pixel (value above 127) marking the area to edit")
 	}
-	base := req.Images[0].LegacyString()
-	if !strings.HasPrefix(base, "data:") {
+	width, height, ok := inlineGenerateImageSize(req.Images[0])
+	if !ok {
 		return nil
 	}
-	_, baseData := parseDataURI(base)
-	raw, err := base64.StdEncoding.DecodeString(baseData)
-	if err != nil {
-		return nil
+	if width != bounds.Dx() || height != bounds.Dy() {
+		return fmt.Errorf("mask must be the same size as the base image: mask is %dx%d, base image is %dx%d",
+			bounds.Dx(), bounds.Dy(), width, height)
 	}
-	config, _, err := image.DecodeConfig(bytes.NewReader(raw))
-	if err != nil {
-		return nil
-	}
-	if config.Width != bounds.Dx() || config.Height != bounds.Dy() {
-		return fmt.Errorf("mask must be the same size as images[0]: mask is %dx%d, images[0] is %dx%d",
-			bounds.Dx(), bounds.Dy(), config.Width, config.Height)
+	if width*height < 512*512 || width*height > 2048*2048 || max(width, height) > 8*min(width, height) {
+		return fmt.Errorf("the base image of a mask edit must be between 512x512 and 2048x2048 pixels with an aspect ratio of at most 8:1; it is %dx%d", width, height)
 	}
 	return nil
 }
@@ -337,6 +390,14 @@ func ValidateGenerateImageRequest(req *dto.GenerateImageRequest) error {
 	}
 	if err := validateGenerateImageTask(req); err != nil {
 		return err
+	}
+	for _, searchType := range req.SearchTypes {
+		if searchType != "web_search" && searchType != "image_search" {
+			return fmt.Errorf("search_types must contain only web_search and image_search")
+		}
+		if !isGeminiImageModelName(req.Model) {
+			return fmt.Errorf("search_types is only supported by Gemini image models")
+		}
 	}
 	if req.Mask != nil && IsNanoBanana3ModelName(req.Model) {
 		if err := validateGenerateImageGeminiMask(req); err != nil {

@@ -253,7 +253,7 @@ func submitGenerateImageTask(c *gin.Context, req *dto.GenerateImageRequest, asyn
 		task.PrivateData.GenerateImageTiming.InputDownloadMs = inputPreparation.Download.Seconds() * 1000
 		task.PrivateData.GenerateImageTiming.InputDecodeMs = inputPreparation.Decode.Seconds() * 1000
 		task.PrivateData.GenerateImageTiming.InputStorageWriteMs = inputPreparation.StorageWrite.Seconds() * 1000
-		service.ApplyGenerateImageGoogleSearchTool(nativeReq, req.GoogleSearch)
+		service.ApplyGenerateImageGoogleSearchTool(nativeReq, req.GoogleSearch, req.SearchTypes)
 		if validateErr := service.ValidateGeminiGenerateContentRequestSize(nativeReq); validateErr != nil {
 			if relayInfo.Billing != nil {
 				relayInfo.Billing.Refund(c)

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	"github.com/QuantumNous/new-api/service"
@@ -69,7 +70,7 @@ func TestGenerateImageSubmitRejectsModerationForBanana(t *testing.T) {
 func TestApplyGenerateImageGoogleSearchTool(t *testing.T) {
 	enabled := true
 	nativeReq := map[string]interface{}{}
-	service.ApplyGenerateImageGoogleSearchTool(nativeReq, &enabled)
+	service.ApplyGenerateImageGoogleSearchTool(nativeReq, &enabled, nil)
 
 	tools, ok := nativeReq["tools"].([]interface{})
 	if !ok || len(tools) != 1 {
@@ -84,15 +85,25 @@ func TestApplyGenerateImageGoogleSearchTool(t *testing.T) {
 	}
 }
 
+// search_types maps onto Gemini's googleSearch.searchTypes and enables the
+// search on its own.
+func TestApplyGenerateImageGoogleSearchToolSearchTypes(t *testing.T) {
+	nativeReq := map[string]interface{}{}
+	service.ApplyGenerateImageGoogleSearchTool(nativeReq, nil, []string{"web_search", "image_search"})
+	body, err := common.Marshal(nativeReq)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"tools":[{"googleSearch":{"searchTypes":{"webSearch":{},"imageSearch":{}}}}]}`, string(body))
+}
+
 func TestApplyGenerateImageGoogleSearchToolOmitted(t *testing.T) {
 	nativeReq := map[string]interface{}{}
-	service.ApplyGenerateImageGoogleSearchTool(nativeReq, nil)
+	service.ApplyGenerateImageGoogleSearchTool(nativeReq, nil, nil)
 	if _, ok := nativeReq["tools"]; ok {
 		t.Fatalf("tools should be omitted by default, got %#v", nativeReq["tools"])
 	}
 
 	disabled := false
-	service.ApplyGenerateImageGoogleSearchTool(nativeReq, &disabled)
+	service.ApplyGenerateImageGoogleSearchTool(nativeReq, &disabled, nil)
 	if _, ok := nativeReq["tools"]; ok {
 		t.Fatalf("tools should be omitted when google_search is false, got %#v", nativeReq["tools"])
 	}

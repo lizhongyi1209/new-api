@@ -892,12 +892,9 @@ func PrepareGenerateImageGeminiNative(
 		Fallback:       "none",
 		ImageCount:     len(inputs),
 	}
-	// An upscale takes no instruction: some upstreams reject any text part
-	// with it, and Gemini rejects an empty one.
-	parts := []interface{}{}
-	upscale := asyncReq.Task != nil && *asyncReq.Task == ImageTaskUpscale
-	// generateContent has no mask field: Nano Banana 3 upstreams take the mask
-	// as the last reference image, described by the instruction.
+	// A hard-mask edit tags the base image and the mask with Gemini's
+	// imageMetadata.referenceType; layer decomposition and segmentation are
+	// asked for in the prompt, as Google documents them.
 	var mask *dto.GenerateImageInput
 	if asyncReq.Mask != nil && asyncReq.Mask.ImageURL != nil && IsNanoBanana3ModelName(asyncReq.Model) {
 		value := strings.TrimSpace(*asyncReq.Mask.ImageURL)
@@ -907,10 +904,16 @@ func PrepareGenerateImageGeminiNative(
 		}
 	}
 	prompt := asyncReq.Prompt
-	if mask != nil {
-		prompt = geminiMaskInstruction + prompt
+	if asyncReq.Task != nil && IsNanoBanana3ModelName(asyncReq.Model) {
+		switch *asyncReq.Task {
+		case ImageTaskLayerDecomposition:
+			prompt = geminiLayerDecompositionPrompt + prompt
+		case ImageTaskSegmentation:
+			prompt = geminiSegmentationPrompt + prompt
+		}
 	}
-	if prompt != "" && !upscale {
+	parts := []interface{}{}
+	if prompt != "" {
 		parts = append(parts, map[string]interface{}{"text": prompt})
 	}
 	clientFormats := make(map[string]struct{})
@@ -923,6 +926,9 @@ func PrepareGenerateImageGeminiNative(
 		if err != nil {
 			preparation.Total = time.Since(startedAt)
 			return nil, preparation, fmt.Errorf("images[%d]: %w", i, err)
+		}
+		if mask != nil && i == 0 {
+			prepared.part["imageMetadata"] = map[string]interface{}{"referenceType": "BASE_IMAGE"}
 		}
 		parts = append(parts, prepared.part)
 		clientFormats[prepared.clientFormat] = struct{}{}
@@ -947,6 +953,7 @@ func PrepareGenerateImageGeminiNative(
 			preparation.Total = time.Since(startedAt)
 			return nil, preparation, fmt.Errorf("mask must be a PNG image, got %v", inline["mimeType"])
 		}
+		prepared.part["imageMetadata"] = map[string]interface{}{"referenceType": "MASK"}
 		parts = append(parts, prepared.part)
 		preparation.InputBytes += prepared.inputBytes
 		preparation.Download += prepared.download
@@ -1205,11 +1212,15 @@ func summarizeGenerateImageInputValues(values map[string]struct{}, emptyValue st
 	return emptyValue
 }
 
-// geminiMaskInstruction tells a Nano Banana 3 upstream how to read the mask
-// that follows the reference images.
-const geminiMaskInstruction = "The last image is a black-and-white mask with the same size as the first image. " +
-	"Edit only the area of the first image that is white in the mask, and keep every pixel in the black area unchanged. " +
-	"Do not return the mask. Edit request: "
+// The prompts Google documents for Nano Banana 3 layer decomposition and
+// object segmentation, which have no request field of their own.
+const (
+	geminiLayerDecompositionPrompt = "Decompose this image into separate full-canvas registered layers. " +
+		"Return the inpainted background as the first image, with the objects removed and the area filled in, " +
+		"then one transparent PNG per object in z-order, each at its original position and size. Objects: "
+	geminiSegmentationPrompt = "Segment the objects named below from this image. " +
+		"Return one transparent PNG per object, in the order named, each cut out at its original position and size. Objects: "
+)
 
 func buildGeminiNativeImageRequest(asyncReq *dto.AsyncImageRequest, parts []interface{}) map[string]interface{} {
 	imageConfig := map[string]interface{}{}
@@ -1236,8 +1247,8 @@ func buildGeminiNativeImageRequest(asyncReq *dto.AsyncImageRequest, parts []inte
 		switch *asyncReq.Task {
 		case ImageTaskUpscale:
 			imageConfig["task"] = "UPSCALE"
-		case ImageTaskLayerDecomposition:
-			imageConfig["task"] = "LAYERS"
+		case ImageTaskSVGLayering:
+			imageConfig["task"] = "SVG_LAYERING"
 		}
 	}
 	modalities := asyncReq.ResponseModalities
@@ -1254,6 +1265,10 @@ func buildGeminiNativeImageRequest(asyncReq *dto.AsyncImageRequest, parts []inte
 		generationConfig["imageConfig"] = imageConfig
 	}
 	thinkingConfig := map[string]interface{}{}
+	// Google recommends high thinking for a tightly registered decomposition.
+	if asyncReq.ThinkingLevel == nil && asyncReq.Task != nil && *asyncReq.Task == ImageTaskLayerDecomposition && IsNanoBanana3ModelName(asyncReq.Model) {
+		thinkingConfig["thinkingLevel"] = "high"
+	}
 	if asyncReq.ThinkingLevel != nil {
 		thinkingLevel := strings.TrimSpace(*asyncReq.ThinkingLevel)
 		if thinkingLevel != "" {

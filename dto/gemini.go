@@ -282,6 +282,9 @@ type GeminiPart struct {
 	FileData            *GeminiFileData                `json:"fileData,omitempty"`
 	ExecutableCode      *GeminiPartExecutableCode      `json:"executableCode,omitempty"`
 	CodeExecutionResult *GeminiPartCodeExecutionResult `json:"codeExecutionResult,omitempty"`
+	// ImageMetadata tags an image part, such as Nano Banana 3's
+	// referenceType BASE_IMAGE or MASK for a hard-mask edit.
+	ImageMetadata json.RawMessage `json:"imageMetadata,omitempty"`
 }
 
 // UnmarshalJSON custom unmarshaler for GeminiPart to support snake_case and camelCase for InlineData
@@ -290,7 +293,8 @@ func (p *GeminiPart) UnmarshalJSON(data []byte) error {
 	type Alias GeminiPart
 	var aux struct {
 		Alias
-		InlineDataSnake *GeminiInlineData `json:"inline_data,omitempty"` // snake_case variant
+		InlineDataSnake    *GeminiInlineData `json:"inline_data,omitempty"` // snake_case variant
+		ImageMetadataSnake json.RawMessage   `json:"image_metadata,omitempty"`
 	}
 
 	if err := common.Unmarshal(data, &aux); err != nil {
@@ -305,6 +309,9 @@ func (p *GeminiPart) UnmarshalJSON(data []byte) error {
 		p.InlineData = aux.InlineDataSnake
 	} else if aux.InlineData != nil { // Fallback to camelCase from Alias
 		p.InlineData = aux.InlineData
+	}
+	if len(aux.ImageMetadataSnake) > 0 {
+		p.ImageMetadata = aux.ImageMetadataSnake
 	}
 	// Other fields like Text, FunctionCall etc. are already populated via aux.Alias
 
