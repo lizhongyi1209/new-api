@@ -43,7 +43,7 @@
   <tr><td>图层拆分</td><td>把一张图拆成补全的背景加每个物体一张透明 PNG</td><td class="yes">已开放</td></tr>
   <tr><td>物体分割</td><td>把画面里的物体抠成透明底图片</td><td class="yes">已开放</td></tr>
 </table>
-<div class="callout warn"><p>以上能力按 Google 官方的请求方式实现。<code>-sp</code> 线路的上游不一定完整实现官方能力：放大、SVG 分层、遮罩、图层拆分、物体分割的实际效果取决于上游，遮罩在部分上游只作为参考图生效。</p></div>
+<div class="callout warn"><p>以上能力按 Google 官方的请求方式提供，<code>-sd</code> 和无后缀版本已全部开放。<code>-sp</code> 特价版的全部功能正在逐步开放：目前生图和透明背景稳定可用，放大、SVG 分层、遮罩编辑、图层拆分和物体分割的效果可能不如 <code>-sd</code> 和无后缀版本稳定。联网搜索通常只在 <code>-sd</code> 和无后缀版本提供。</p></div>
 
 <h4 id="nb-h-tasks">放大、SVG 分层、图层拆分、物体分割</h4>
 <p>仅 Nano Banana 3（含 <code>-sp</code>、<code>-sd</code> 后缀），用 <code>task</code> 字段选择。<code>upscale</code> 和 <code>svg_layering</code> 是官方的 <code>imageConfig.task</code>；<code>layer_decomposition</code> 和 <code>segmentation</code> 在官方没有单独字段，本站按官方文档的提示词写法发送。</p>
@@ -80,7 +80,7 @@
   <tr><td><code>provider_options.gemini.thinking_level</code></td><td>思考深度，取值见能力对照。</td></tr>
   <tr><td><code>provider_options.gemini.include_thoughts</code></td><td><code>true</code> 时上游会返回思考文字和中间草图，任务结果仍只返回最终图片。</td></tr>
   <tr><td><code>provider_options.gemini.media_resolution</code></td><td>参考图解析精度，如 <code>MEDIA_RESOLUTION_HIGH</code>；越高越能保留参考图细节，输入 token 也越多。</td></tr>
-  <tr><td><code>provider_options.gemini.google_search</code></td><td><code>true</code> 启用 Google 搜索，适合需要实时信息的画面（天气、新闻、赛事）。是否可用取决于所用线路。</td></tr>
+  <tr><td><code>provider_options.gemini.google_search</code></td><td><code>true</code> 启用 Google 搜索，适合需要实时信息的画面（天气、新闻、赛事）。通常只在 <code>-sd</code> 和无后缀版本提供。</td></tr>
   <tr><td><code>provider_options.gemini.search_types</code></td><td><code>["web_search"]</code>、<code>["image_search"]</code> 或两者，对应官方 <code>googleSearch.searchTypes</code>；传了即启用搜索。</td></tr>
 </table>
 <p>传了模型不支持的 <code>resolution</code>、<code>aspect_ratio</code> 或像素 <code>size</code>，提交时返回 400 <code>invalid_request</code>，<code>error.message</code> 列出该模型可用的取值。</p>
