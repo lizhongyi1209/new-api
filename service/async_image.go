@@ -1238,9 +1238,11 @@ func buildGeminiNativeImageRequest(asyncReq *dto.AsyncImageRequest, parts []inte
 			}
 		}
 	}
-	// Nano Banana 3 takes its output format as imageConfig.imageOutputOptions.
-	// A layer decomposition defaults to PNG, as in Google's example, so the
-	// background layer is lossless like the object layers.
+	// Nano Banana 3 takes its output format as
+	// generationConfig.responseFormat.image.mimeType. A layer decomposition
+	// defaults to PNG, as in Google's example, so the background layer is
+	// lossless like the object layers.
+	imageMimeType := ""
 	if IsNanoBanana3ModelName(asyncReq.Model) {
 		outputFormat := ""
 		if asyncReq.OutputFormat != nil {
@@ -1248,8 +1250,11 @@ func buildGeminiNativeImageRequest(asyncReq *dto.AsyncImageRequest, parts []inte
 		} else if asyncReq.Task != nil && *asyncReq.Task == ImageTaskLayerDecomposition {
 			outputFormat = "png"
 		}
-		if outputFormat == "png" || outputFormat == "jpeg" {
-			imageConfig["imageOutputOptions"] = map[string]interface{}{"mimeType": "image/" + outputFormat}
+		switch outputFormat {
+		case "png":
+			imageMimeType = "IMAGE_PNG"
+		case "jpeg":
+			imageMimeType = "IMAGE_JPEG"
 		}
 	}
 	if asyncReq.Background != nil && IsNanoBanana3ModelName(asyncReq.Model) {
@@ -1277,6 +1282,9 @@ func buildGeminiNativeImageRequest(asyncReq *dto.AsyncImageRequest, parts []inte
 	}
 	if len(imageConfig) > 0 {
 		generationConfig["imageConfig"] = imageConfig
+	}
+	if imageMimeType != "" {
+		generationConfig["responseFormat"] = map[string]interface{}{"image": map[string]interface{}{"mimeType": imageMimeType}}
 	}
 	thinkingConfig := map[string]interface{}{}
 	// Google recommends high thinking for a tightly registered decomposition.

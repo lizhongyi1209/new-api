@@ -247,21 +247,21 @@ func TestGeminiNativeImageRequestSetsTheOutputFormat(t *testing.T) {
 		want   interface{}
 		absent bool
 	}{
-		{name: "layers default to png", req: dto.AsyncImageRequest{Model: "gemini-nano-banana-3-sp", Task: &layers}, want: map[string]interface{}{"mimeType": "image/png"}},
-		{name: "layers keep an explicit jpeg", req: dto.AsyncImageRequest{Model: "gemini-nano-banana-3-sp", Task: &layers, OutputFormat: &jpeg}, want: map[string]interface{}{"mimeType": "image/jpeg"}},
-		{name: "generation with png", req: dto.AsyncImageRequest{Model: "gemini-nano-banana-3", OutputFormat: &png}, want: map[string]interface{}{"mimeType": "image/png"}},
+		{name: "layers default to png", req: dto.AsyncImageRequest{Model: "gemini-nano-banana-3-sp", Task: &layers}, want: "IMAGE_PNG"},
+		{name: "layers keep an explicit jpeg", req: dto.AsyncImageRequest{Model: "gemini-nano-banana-3-sp", Task: &layers, OutputFormat: &jpeg}, want: "IMAGE_JPEG"},
+		{name: "generation with png", req: dto.AsyncImageRequest{Model: "gemini-nano-banana-3", OutputFormat: &png}, want: "IMAGE_PNG"},
 		{name: "generation without a format", req: dto.AsyncImageRequest{Model: "gemini-nano-banana-3"}, absent: true},
 		{name: "other gemini models", req: dto.AsyncImageRequest{Model: "gemini-nano-banana-2.1-sp", OutputFormat: &png}, absent: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			body := buildGeminiNativeImageRequest(&tt.req, nil)
-			imageConfig, _ := body["generationConfig"].(map[string]interface{})["imageConfig"].(map[string]interface{})
+			generationConfig := body["generationConfig"].(map[string]interface{})
 			if tt.absent {
-				assert.NotContains(t, imageConfig, "imageOutputOptions")
+				assert.NotContains(t, generationConfig, "responseFormat")
 				return
 			}
-			assert.Equal(t, tt.want, imageConfig["imageOutputOptions"])
+			assert.Equal(t, map[string]interface{}{"image": map[string]interface{}{"mimeType": tt.want}}, generationConfig["responseFormat"])
 		})
 	}
 
