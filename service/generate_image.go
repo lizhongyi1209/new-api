@@ -440,6 +440,10 @@ func ValidateGenerateImageRequest(req *dto.GenerateImageRequest) error {
 		*req.OutputFormat = outputFormat
 	}
 
+	if req.OutputFormat != nil && IsNanoBanana3ModelName(req.Model) && *req.OutputFormat != "png" && *req.OutputFormat != "jpeg" {
+		return fmt.Errorf("output_format must be png or jpeg for Nano Banana 3")
+	}
+
 	if req.Background != nil {
 		background := strings.ToLower(strings.TrimSpace(*req.Background))
 		if _, ok := generateImageBackgroundValues[background]; !ok {

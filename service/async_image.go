@@ -1238,6 +1238,20 @@ func buildGeminiNativeImageRequest(asyncReq *dto.AsyncImageRequest, parts []inte
 			}
 		}
 	}
+	// Nano Banana 3 takes its output format as imageConfig.imageOutputOptions.
+	// A layer decomposition defaults to PNG, as in Google's example, so the
+	// background layer is lossless like the object layers.
+	if IsNanoBanana3ModelName(asyncReq.Model) {
+		outputFormat := ""
+		if asyncReq.OutputFormat != nil {
+			outputFormat = *asyncReq.OutputFormat
+		} else if asyncReq.Task != nil && *asyncReq.Task == ImageTaskLayerDecomposition {
+			outputFormat = "png"
+		}
+		if outputFormat == "png" || outputFormat == "jpeg" {
+			imageConfig["imageOutputOptions"] = map[string]interface{}{"mimeType": "image/" + outputFormat}
+		}
+	}
 	if asyncReq.Background != nil && IsNanoBanana3ModelName(asyncReq.Model) {
 		if background := strings.ToUpper(strings.TrimSpace(*asyncReq.Background)); background != "" {
 			imageConfig["background"] = background

@@ -236,3 +236,36 @@ func TestGeminiNativeImageRequestTagsTheMask(t *testing.T) {
 	_, maskData := parseDataURI(maskURL)
 	assert.Equal(t, maskData, parts[3].(map[string]interface{})["inlineData"].(map[string]interface{})["data"])
 }
+
+// A layer decomposition asks for PNG output by default, as Google's example
+// does, so the background layer is lossless; an explicit output format wins.
+func TestGeminiNativeImageRequestSetsTheOutputFormat(t *testing.T) {
+	layers, png, jpeg := ImageTaskLayerDecomposition, "png", "jpeg"
+	tests := []struct {
+		name   string
+		req    dto.AsyncImageRequest
+		want   interface{}
+		absent bool
+	}{
+		{name: "layers default to png", req: dto.AsyncImageRequest{Model: "gemini-nano-banana-3-sp", Task: &layers}, want: map[string]interface{}{"mimeType": "image/png"}},
+		{name: "layers keep an explicit jpeg", req: dto.AsyncImageRequest{Model: "gemini-nano-banana-3-sp", Task: &layers, OutputFormat: &jpeg}, want: map[string]interface{}{"mimeType": "image/jpeg"}},
+		{name: "generation with png", req: dto.AsyncImageRequest{Model: "gemini-nano-banana-3", OutputFormat: &png}, want: map[string]interface{}{"mimeType": "image/png"}},
+		{name: "generation without a format", req: dto.AsyncImageRequest{Model: "gemini-nano-banana-3"}, absent: true},
+		{name: "other gemini models", req: dto.AsyncImageRequest{Model: "gemini-nano-banana-2.1-sp", OutputFormat: &png}, absent: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			body := buildGeminiNativeImageRequest(&tt.req, nil)
+			imageConfig, _ := body["generationConfig"].(map[string]interface{})["imageConfig"].(map[string]interface{})
+			if tt.absent {
+				assert.NotContains(t, imageConfig, "imageOutputOptions")
+				return
+			}
+			assert.Equal(t, tt.want, imageConfig["imageOutputOptions"])
+		})
+	}
+
+	webp := "webp"
+	err := ValidateGenerateImageRequest(&dto.GenerateImageRequest{Model: "gemini-nano-banana-3-sp", Prompt: "p", OutputFormat: &webp})
+	require.ErrorContains(t, err, "output_format must be png or jpeg for Nano Banana 3")
+}
