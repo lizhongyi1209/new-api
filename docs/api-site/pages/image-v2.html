@@ -20,7 +20,8 @@
 <table>
   <tr><th>字段</th><th>必填</th><th>说明</th></tr>
   <tr><td><code>model</code></td><td class="req">是</td><td>模型名，见各模型页。</td></tr>
-  <tr><td><code>prompt</code></td><td class="req">是</td><td>生成或编辑指令。</td></tr>
+  <tr><td><code>prompt</code></td><td class="req">是</td><td>生成或编辑指令。<code>task</code> 为 <code>upscale</code> 时可省略。</td></tr>
+  <tr><td><code>task</code></td><td class="opt">否</td><td>操作类型：<code>generate</code>（默认，生成或编辑）、<code>upscale</code>（放大）、<code>layer_decomposition</code>（图层拆分）。各模型支持哪些见模型页，或 <code>GET /v2/image/models</code> 的 <code>tasks</code>；不支持的模型返回 400。</td></tr>
   <tr><td><code>n</code></td><td class="opt">否</td><td>张数，默认 1。</td></tr>
   <tr><td><code>images</code></td><td class="opt">否</td><td>参考图，每项为 <code>{"url"}</code> 或 <code>{"data", "mime_type"}</code>（Base64）。</td></tr>
   <tr><td><code>resolution</code> + <code>aspect_ratio</code></td><td class="opt">否</td><td>档位（如 <code>2K</code>）加宽高比（如 <code>16:9</code>）。</td></tr>
@@ -88,7 +89,7 @@
 <table>
   <tr><th>字段</th><th>说明</th></tr>
   <tr><td><code>status</code></td><td><code>queued</code>、<code>running</code>、<code>succeeded</code>、<code>failed</code>。</td></tr>
-  <tr><td><code>images[]</code></td><td><code>url</code> 或 <code>b64_json</code>，以及 <code>mime_type</code>、<code>width</code>、<code>height</code>。</td></tr>
+  <tr><td><code>images[]</code></td><td><code>url</code> 或 <code>b64_json</code>，以及 <code>mime_type</code>、<code>width</code>、<code>height</code>。图层拆分会返回多张，顺序与上游一致。</td></tr>
   <tr><td><code>usage</code></td><td><code>images</code> 实际张数，<code>requested</code> 请求张数；成功时另有上游报告的 <code>input_tokens</code>、<code>output_tokens</code>（含图像输出）和 <code>image_output_tokens</code>，按张计价的模型可能为 0。</td></tr>
   <tr><td><code>billing</code></td><td>任务结束后的实际扣费：<code>amount</code>（已乘分组倍率）、<code>currency</code>、<code>quota</code>（额度）。失败退款后为 0；未结束时为 <code>null</code>。</td></tr>
   <tr><td><code>error</code></td><td>失败时为 <code>{code, message, retryable}</code>。</td></tr>

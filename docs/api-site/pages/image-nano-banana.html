@@ -37,13 +37,25 @@
   <tr><th>能力</th><th>说明</th><th>本站状态</th></tr>
   <tr><td>8K 输出</td><td>最高约 6660 万像素，见下方尺寸表</td><td class="yes">已开放</td></tr>
   <tr><td>透明背景</td><td>直接输出带透明通道的 PNG</td><td class="yes">已开放</td></tr>
-  <tr><td>放大</td><td>把已有图片放大到 2K / 4K / 8K</td><td><span class="pending">暂未开放</span></td></tr>
+  <tr><td>放大</td><td>把已有图片放大到 2K / 4K / 8K</td><td class="yes">已开放</td></tr>
   <tr><td>SVG 分层</td><td>输出可编辑的分层 SVG</td><td><span class="pending">暂未开放</span></td></tr>
   <tr><td>遮罩编辑</td><td>用遮罩图限定只改哪一块</td><td><span class="pending">暂未开放</span></td></tr>
-  <tr><td>图层拆分</td><td>把一张图拆成多张全画幅 PNG 图层</td><td><span class="pending">暂未开放</span></td></tr>
+  <tr><td>图层拆分</td><td>把一张图拆成背景加多张透明底的物体图层</td><td class="yes">已开放</td></tr>
   <tr><td>物体分割</td><td>把画面里的物体抠成透明底图片</td><td><span class="pending">暂未开放</span></td></tr>
 </table>
-<div class="callout warn"><p><b>放大、SVG 分层、遮罩编辑、图层拆分、物体分割</b>是 Google 官方为 Nano Banana 3 新增的能力，本站暂未开放，请勿在请求里传对应参数。</p></div>
+<div class="callout warn"><p><b>SVG 分层、遮罩编辑、物体分割</b>是 Google 官方为 Nano Banana 3 新增的能力，本站暂未开放，请勿在请求里传对应参数。</p></div>
+
+<h4 id="nb-h-tasks">放大与图层拆分</h4>
+<p>仅 Nano Banana 3（含 <code>-sp</code>、<code>-sd</code> 后缀），用 <code>task</code> 字段选择。两者都只收 1 张输入图，输出沿用原图比例，不能传 <code>aspect_ratio</code>。</p>
+<table>
+  <tr><th></th><th><code>task: "upscale"</code>（放大）</th><th><code>task: "layer_decomposition"</code>（图层拆分）</th></tr>
+  <tr><td><code>images</code></td><td>正好 1 张</td><td>正好 1 张</td></tr>
+  <tr><td><code>prompt</code></td><td>可省略，传了也不生效</td><td>必填，写明要拆出哪些物体</td></tr>
+  <tr><td><code>resolution</code></td><td>必填：<code>2K</code>、<code>4K</code>、<code>8K</code>；放大到 8K 时原图需不小于 2K</td><td><code>1K</code>（默认）、<code>2K</code>、<code>4K</code>、<code>8K</code></td></tr>
+  <tr><td><code>output.background</code></td><td>不能传</td><td>不能为 <code>transparent</code>（物体图层本身就是透明底）</td></tr>
+  <tr><td>输出</td><td>1 张</td><td>多张：第 1 张是背景（JPEG），之后每个物体 1 张透明底 PNG，张数由模型决定</td></tr>
+</table>
+<p>参数不合规时提交即返回 400 <code>invalid_request</code>，<code>error.message</code> 列出可用取值；其他模型传 <code>task</code> 同样返回 400。</p>
 
 <h3 id="nb-h-params" class="sub">参数</h3>
 <table>
@@ -63,7 +75,7 @@
 <h3 id="nb-h-output" class="sub">输出</h3>
 <table>
   <tr><th>字段</th><th>说明</th></tr>
-  <tr><td><code>images[]</code></td><td>每次 1 张。<code>url</code> 或 <code>b64_json</code> 由令牌的「结果存储」设置决定。</td></tr>
+  <tr><td><code>images[]</code></td><td>每次 1 张；图层拆分为多张，顺序同上。<code>url</code> 或 <code>b64_json</code> 由令牌的「结果存储」设置决定，PNG 图层保留透明通道。</td></tr>
   <tr><td><code>usage</code></td><td><code>input_tokens</code>、<code>output_tokens</code>（含思考）、<code>image_output_tokens</code>。</td></tr>
   <tr><td><code>billing</code></td><td>任务结束后的实际扣费，已乘分组倍率；失败为 0。</td></tr>
 </table>
@@ -96,7 +108,7 @@
 <p class="compact-note">用 Gemini 原生格式同步调用时，官方建议 4K / 8K 请求的客户端超时不少于 300 秒。</p>
 
 <h3 id="nb-h-billing" class="sub">计费</h3>
-<p><code>-sp</code> 按次计费，不分分辨率。<code>-sd</code> 和无后缀按 token 计费：思考 token 计入 <code>output_tokens</code>，分辨率越高、思考越深，费用越高。具体价格以控制台模型广场为准，实际扣费再乘以所在分组的倍率。</p>
+<p><code>-sp</code> 按次计费，不分分辨率；放大和图层拆分同样按次，图层拆分返回多张也只算一次。<code>-sd</code> 和无后缀按 token 计费：思考 token 计入 <code>output_tokens</code>，分辨率越高、思考越深，费用越高。具体价格以控制台模型广场为准，实际扣费再乘以所在分组的倍率。</p>
 </doc-main>
 <doc-examples>
 <h3>请求示例</h3>
@@ -106,6 +118,8 @@
 <button type="button" class="example-tab" id="nano-image-tab" role="tab" aria-selected="false" aria-controls="nano-image">多图融合</button>
 <button type="button" class="example-tab" id="nano-search-tab" role="tab" aria-selected="false" aria-controls="nano-search">联网搜索</button>
 <button type="button" class="example-tab" id="nano-alpha-tab" role="tab" aria-selected="false" aria-controls="nano-alpha">透明背景</button>
+<button type="button" class="example-tab" id="nano-upscale-tab" role="tab" aria-selected="false" aria-controls="nano-upscale">放大</button>
+<button type="button" class="example-tab" id="nano-layers-tab" role="tab" aria-selected="false" aria-controls="nano-layers">图层拆分</button>
 </div>
 <div class="example-panels">
 <div class="example-tab-panel is-active" id="nano-text" role="tabpanel" aria-labelledby="nano-text-tab" aria-hidden="false">
@@ -149,6 +163,7 @@
       "gemini": {"google_search": true, "thinking_level": "high"}
     }
   }'</code></pre>
+</div>
 <div class="example-tab-panel" id="nano-alpha" role="tabpanel" aria-labelledby="nano-alpha-tab" aria-hidden="true">
 <pre><code>curl -X POST https://api.o1key.com/v2/images \
   -H "Authorization: Bearer $API_KEY" \
@@ -161,6 +176,39 @@
     "output": {"background": "transparent"}
   }'</code></pre>
 <p class="compact-note">返回 <code>image/png</code>，带透明通道。提示词里不要写「白色背景」「棋盘格」等背景描述。</p>
+</div>
+<div class="example-tab-panel" id="nano-upscale" role="tabpanel" aria-labelledby="nano-upscale-tab" aria-hidden="true">
+<pre><code>curl -X POST https://api.o1key.com/v2/images \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gemini-nano-banana-3-sp",
+    "task": "upscale",
+    "resolution": "4K",
+    "images": [{"url": "https://upload.o1key.com/uploads/cat.png"}]
+  }'</code></pre>
+<p class="compact-note">1024 × 1024 的原图输出 4096 × 4096，比例不变。</p>
+</div>
+<div class="example-tab-panel" id="nano-layers" role="tabpanel" aria-labelledby="nano-layers-tab" aria-hidden="true">
+<pre><code>curl -X POST https://api.o1key.com/v2/images \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gemini-nano-banana-3-sp",
+    "task": "layer_decomposition",
+    "prompt": "把茶几、盆栽和吊灯各拆成一个图层",
+    "resolution": "2K",
+    "images": [{"url": "https://upload.o1key.com/uploads/room.png"}]
+  }'</code></pre>
+<p class="compact-note">成功后的 <code>images</code>：</p>
+<pre><code>"images": [
+  {"url": "https://…/background.jpg", "mime_type": "image/jpeg"},
+  {"url": "https://…/layer-1.png", "mime_type": "image/png"},
+  {"url": "https://…/layer-2.png", "mime_type": "image/png"},
+  {"url": "https://…/layer-3.png", "mime_type": "image/png"}
+],
+"usage": {"images": 4, "requested": 1}</code></pre>
+<p class="compact-note">第 1 张是背景，之后每个物体一张透明底 PNG，全部与原图同尺寸。</p>
 </div>
 </div>
 </div>
