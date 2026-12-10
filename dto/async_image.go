@@ -19,6 +19,7 @@ type AsyncImageRequest struct {
 	FrameDurationMs    *int            `json:"frame_duration_ms,omitempty"`
 	Watermark          *bool           `json:"watermark,omitempty"`
 	LayerDecomposition *bool           `json:"layer_decomposition,omitempty"`
+	Task               *string         `json:"task,omitempty"`
 	Style              json.RawMessage `json:"style,omitempty"`
 	User               json.RawMessage `json:"user,omitempty"`
 	AspectRatio        string          `json:"aspect_ratio,omitempty"`

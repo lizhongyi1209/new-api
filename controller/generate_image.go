@@ -347,6 +347,7 @@ func buildGenerateImageBillingRequestInput(req *dto.GenerateImageRequest) (billi
 		OutputFormat       *string    `json:"output_format,omitempty"`
 		Watermark          *bool      `json:"watermark,omitempty"`
 		LayerDecomposition *bool      `json:"layer_decomposition,omitempty"`
+		Task               *string    `json:"task,omitempty"`
 		Image              []struct{} `json:"image,omitempty"`
 		Images             []struct{} `json:"images,omitempty"`
 	}{
@@ -360,6 +361,7 @@ func buildGenerateImageBillingRequestInput(req *dto.GenerateImageRequest) (billi
 		OutputFormat:       req.OutputFormat,
 		Watermark:          req.Watermark,
 		LayerDecomposition: req.LayerDecomposition,
+		Task:               req.Task,
 		Image:              imagePlaceholders,
 		Images:             imagePlaceholders,
 	})

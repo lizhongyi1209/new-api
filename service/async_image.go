@@ -892,7 +892,12 @@ func PrepareGenerateImageGeminiNative(
 		Fallback:       "none",
 		ImageCount:     len(inputs),
 	}
-	parts := []interface{}{map[string]interface{}{"text": asyncReq.Prompt}}
+	// An upscale takes no instruction, so its prompt may be empty; Gemini
+	// rejects an empty text part.
+	parts := []interface{}{}
+	if asyncReq.Prompt != "" {
+		parts = append(parts, map[string]interface{}{"text": asyncReq.Prompt})
+	}
 	clientFormats := make(map[string]struct{})
 	upstreamFormats := make(map[string]struct{})
 	conversions := make(map[string]struct{})
@@ -1189,6 +1194,14 @@ func buildGeminiNativeImageRequest(asyncReq *dto.AsyncImageRequest, parts []inte
 	if asyncReq.Background != nil && IsNanoBanana3ModelName(asyncReq.Model) {
 		if background := strings.ToUpper(strings.TrimSpace(*asyncReq.Background)); background != "" {
 			imageConfig["background"] = background
+		}
+	}
+	if asyncReq.Task != nil && IsNanoBanana3ModelName(asyncReq.Model) {
+		switch *asyncReq.Task {
+		case ImageTaskUpscale:
+			imageConfig["task"] = "UPSCALE"
+		case ImageTaskLayerDecomposition:
+			imageConfig["task"] = "LAYERS"
 		}
 	}
 	modalities := asyncReq.ResponseModalities

@@ -7,6 +7,7 @@ package dto
 type ImageTaskV2Request struct {
 	Model           string                     `json:"model"`
 	Prompt          string                     `json:"prompt"`
+	Task            string                     `json:"task,omitempty"`
 	N               *uint                      `json:"n,omitempty"`
 	Images          []ImageTaskV2Input         `json:"images,omitempty"`
 	Resolution      string                     `json:"resolution,omitempty"`
@@ -132,6 +133,7 @@ type ImageModelV2 struct {
 	ID                string   `json:"id"`
 	Object            string   `json:"object"`
 	Family            string   `json:"family"`
+	Tasks             []string `json:"tasks,omitempty"`
 	MaxImages         int      `json:"max_images"`
 	MaxReferences     int      `json:"max_references,omitempty"`
 	Resolutions       []string `json:"resolutions,omitempty"`

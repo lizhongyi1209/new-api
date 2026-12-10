@@ -197,12 +197,88 @@ var generateImageModerationValues = map[string]struct{}{
 	"low":  {},
 }
 
+// Image operations other than generation, selected by the task field. Nano
+// Banana 3 sends them as generationConfig.imageConfig.task.
+const (
+	ImageTaskGenerate           = "generate"
+	ImageTaskUpscale            = "upscale"
+	ImageTaskLayerDecomposition = "layer_decomposition"
+)
+
+// validateGenerateImageTask applies the contract of an upscale or a layer
+// decomposition: one source image, no aspect ratio (the output follows the
+// source), the resolutions the operation renders, and no transparent
+// background. Upscale ignores the prompt; layer decomposition needs it to name
+// the layers. "generate" is the default and is dropped.
+func validateGenerateImageTask(req *dto.GenerateImageRequest) error {
+	if req.Task == nil {
+		return nil
+	}
+	task := strings.ToLower(strings.TrimSpace(*req.Task))
+	switch task {
+	case "", ImageTaskGenerate:
+		req.Task = nil
+		return nil
+	case ImageTaskUpscale, ImageTaskLayerDecomposition:
+	default:
+		return fmt.Errorf("task must be one of generate, upscale, layer_decomposition")
+	}
+	*req.Task = task
+	// Seedream 5.0 Pro decomposes layers through its own top-level field,
+	// whose rules the Seedream validation applies.
+	if task == ImageTaskLayerDecomposition && isSeedream5ProModelName(req.Model) {
+		enabled := true
+		req.LayerDecomposition = &enabled
+		req.Task = nil
+		return nil
+	}
+	if !IsNanoBanana3ModelName(req.Model) {
+		if task == ImageTaskLayerDecomposition {
+			return fmt.Errorf("task layer_decomposition is only supported by Nano Banana 3 and Seedream 5.0 Pro models")
+		}
+		return fmt.Errorf("task upscale is only supported by Nano Banana 3 models")
+	}
+	if len(req.Images) != 1 {
+		return fmt.Errorf("images must contain exactly 1 item when task is %s", task)
+	}
+	if strings.TrimSpace(req.AspectRatio) != "" {
+		return fmt.Errorf("aspect_ratio is not accepted when task is %s; the output keeps the aspect ratio of the input image", task)
+	}
+	size := strings.ToUpper(strings.TrimSpace(req.Size))
+	if task == ImageTaskUpscale {
+		if size != "2K" && size != "4K" && size != "8K" {
+			return fmt.Errorf("resolution must be one of 2K, 4K, 8K when task is upscale")
+		}
+		if req.Background != nil {
+			return fmt.Errorf("background is not accepted when task is upscale; the output keeps the background of the input image")
+		}
+	} else {
+		if size != "" && size != "1K" && size != "2K" && size != "4K" && size != "8K" {
+			return fmt.Errorf("resolution must be one of 1K, 2K, 4K, 8K when task is layer_decomposition")
+		}
+		if strings.TrimSpace(req.Prompt) == "" {
+			return fmt.Errorf("prompt is required when task is layer_decomposition; describe the layers to separate")
+		}
+		if req.Background != nil && strings.EqualFold(strings.TrimSpace(*req.Background), "transparent") {
+			return fmt.Errorf("background must be auto or opaque when task is layer_decomposition; the object layers are already transparent")
+		}
+	}
+	if size != "" {
+		req.Size = size
+	}
+	return nil
+}
+
 // ValidateGenerateImageRequest validates the unified /async/v1/generateImage request.
 func ValidateGenerateImageRequest(req *dto.GenerateImageRequest) error {
 	if strings.TrimSpace(req.Model) == "" {
 		return fmt.Errorf("model is required")
 	}
-	if strings.TrimSpace(req.Prompt) == "" && !(isSeedream5ProModelName(req.Model) && req.LayerDecomposition != nil && *req.LayerDecomposition) {
+	if err := validateGenerateImageTask(req); err != nil {
+		return err
+	}
+	upscale := req.Task != nil && *req.Task == ImageTaskUpscale
+	if strings.TrimSpace(req.Prompt) == "" && !upscale && !(isSeedream5ProModelName(req.Model) && req.LayerDecomposition != nil && *req.LayerDecomposition) {
 		return fmt.Errorf("prompt is required")
 	}
 	if req.N != nil && (*req.N == 0 || *req.N > dto.MaxImageN) {

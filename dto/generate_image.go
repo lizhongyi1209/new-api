@@ -21,6 +21,9 @@ type GenerateImageRequest struct {
 	Quality     string  `json:"quality,omitempty"`      // GPT Image 2.5 also supports "xhigh" and "max"
 	Background  *string `json:"background,omitempty"`   // gpt-image*: "auto" / "transparent"
 	Moderation  *string `json:"moderation,omitempty"`   // gpt-image*: "auto" / "low"
+	// Task selects an image operation other than generation: "upscale" or
+	// "layer_decomposition" (Nano Banana 3), each on exactly one input image.
+	Task *string `json:"task,omitempty"`
 
 	// Gemini 原生：响应模态，默认 ["TEXT","IMAGE"]。
 	ResponseModalities []string `json:"response_modalities,omitempty"`

@@ -343,6 +343,7 @@ func GenerateImageToAsyncRequest(req *dto.GenerateImageRequest) *dto.AsyncImageR
 		FrameDurationMs:       req.FrameDurationMs,
 		Watermark:             req.Watermark,
 		LayerDecomposition:    req.LayerDecomposition,
+		Task:                  req.Task,
 		ResponseModalities:    req.ResponseModalities,
 		MediaResolution:       req.MediaResolution,
 		ThinkingLevel:         req.ThinkingLevel,

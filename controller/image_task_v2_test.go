@@ -11,6 +11,7 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -100,6 +101,40 @@ func TestImageTaskV2RequestMapsOntoTheUnifiedRequest(t *testing.T) {
 	require.Nil(t, apiErr)
 	assert.Equal(t, "8K", mapped.Size, "Nano Banana 3 takes the 8K tier")
 	assert.Equal(t, "8:1", mapped.AspectRatio)
+}
+
+// task is a standard field: the v2 request carries it unchanged into the
+// unified request, whose validation names the offending parameter.
+func TestImageTaskV2MapsTheTask(t *testing.T) {
+	v2Req, apiErr := decodeImageTaskV2Request([]byte(`{"model":"gemini-nano-banana-3-sp","task":"upscale","resolution":"4k","images":[{"url":"https://example.com/a.png"}]}`))
+	require.Nil(t, apiErr)
+	req, apiErr := imageTaskV2ToGenerateImageRequest(v2Req)
+	require.Nil(t, apiErr)
+	require.NotNil(t, req.Task)
+	assert.Equal(t, "upscale", *req.Task)
+	assert.Equal(t, "4K", req.Size)
+	require.NoError(t, service.ValidateGenerateImageRequest(req))
+
+	tests := []struct {
+		body      string
+		wantParam string
+	}{
+		{body: `{"model":"gemini-nano-banana-3-sp","task":"upscale","resolution":"1K","images":[{"url":"https://example.com/a.png"}]}`, wantParam: "resolution"},
+		{body: `{"model":"gemini-nano-banana-3-sp","task":"upscale","resolution":"2K","images":[{"url":"https://example.com/a.png"}],"output":{"background":"transparent"}}`, wantParam: "output.background"},
+		{body: `{"model":"gemini-nano-banana-3-sp","task":"layer_decomposition","images":[{"url":"https://example.com/a.png"}]}`, wantParam: "prompt"},
+		{body: `{"model":"gemini-nano-banana-3-sp","task":"layer_decomposition","prompt":"split","images":[{"url":"https://example.com/a.png"}],"aspect_ratio":"1:1"}`, wantParam: "aspect_ratio"},
+		{body: `{"model":"gemini-nano-banana-3-sp","task":"layers","prompt":"split","images":[{"url":"https://example.com/a.png"}]}`, wantParam: "task"},
+		{body: `{"model":"gpt-image-2","task":"upscale","resolution":"2K","images":[{"url":"https://example.com/a.png"}]}`, wantParam: "task"},
+	}
+	for _, test := range tests {
+		v2Req, apiErr := decodeImageTaskV2Request([]byte(test.body))
+		require.Nil(t, apiErr)
+		req, apiErr := imageTaskV2ToGenerateImageRequest(v2Req)
+		require.Nil(t, apiErr)
+		err := service.ValidateGenerateImageRequest(req)
+		require.Error(t, err, test.body)
+		assert.Equal(t, test.wantParam, imageTaskV2ErrorParam(err.Error()), err.Error())
+	}
 }
 
 func TestImageTaskV2ValidationMessagesNameTheirParameter(t *testing.T) {
@@ -254,6 +289,8 @@ func TestImageModelCapabilities(t *testing.T) {
 	assert.Equal(t, []string{"auto", "transparent", "opaque"}, banana3.Backgrounds)
 	assert.Empty(t, flash.Backgrounds, "only Nano Banana 3 renders a transparent background")
 	assert.Contains(t, banana3.AspectRatios, "8:1")
+	assert.Equal(t, []string{"generate", "upscale", "layer_decomposition"}, banana3.Tasks)
+	assert.Empty(t, flash.Tasks)
 	banana21, ok := imageModelCapability("gemini-nano-banana-2.1-sp")
 	require.True(t, ok)
 	assert.Contains(t, banana21.AspectRatios, "4:1")
@@ -271,6 +308,8 @@ func TestImageModelCapabilities(t *testing.T) {
 	seedreamPro, ok := imageModelCapability("dola-seedream-5-0-pro-260628-ep")
 	require.True(t, ok)
 	assert.Equal(t, []string{"1K", "1.5K", "2K"}, seedreamPro.Resolutions)
+	assert.Equal(t, []string{"generate", "layer_decomposition"}, seedreamPro.Tasks)
+	assert.Empty(t, seedream.Tasks)
 
 	for _, name := range []string{"gpt-5", "gemini-3.1-pro-preview", "gemini-omni-flash-preview"} {
 		_, ok = imageModelCapability(name)

@@ -47,7 +47,7 @@ const (
 // imageTaskV2Fields lists the members each object of a v2 request may carry;
 // anything else is rejected so a misspelled parameter never fails silently.
 var imageTaskV2Fields = map[string][]string{
-	"":                          {"model", "prompt", "n", "images", "resolution", "aspect_ratio", "size", "quality", "output", "provider_options", "metadata"},
+	"":                          {"model", "prompt", "task", "n", "images", "resolution", "aspect_ratio", "size", "quality", "output", "provider_options", "metadata"},
 	"images[]":                  {"url", "data", "mime_type"},
 	"output":                    {"format", "compression", "background"},
 	"provider_options":          {imageFamilyGemini, imageFamilyOpenAI, imageFamilySeedream, imageFamilyMiniMax},
@@ -312,6 +312,9 @@ func imageTaskV2ToGenerateImageRequest(v2 *dto.ImageTaskV2Request) (*dto.Generat
 		N:           v2.N,
 		AspectRatio: strings.TrimSpace(v2.AspectRatio),
 		Quality:     v2.Quality,
+	}
+	if task := strings.TrimSpace(v2.Task); task != "" {
+		req.Task = &task
 	}
 	resolution, size := strings.TrimSpace(v2.Resolution), strings.TrimSpace(v2.Size)
 	switch {
@@ -645,6 +648,7 @@ func imageModelCapability(name string) (dto.ImageModelV2, bool) {
 		}
 		if service.IsNanoBanana3ModelName(name) {
 			capability.Backgrounds = []string{"auto", "transparent", "opaque"}
+			capability.Tasks = []string{service.ImageTaskGenerate, service.ImageTaskUpscale, service.ImageTaskLayerDecomposition}
 		}
 		capability.ProviderOptionKey = imageFamilyGemini
 		capability.ProviderOptions = imageTaskV2Fields["provider_options.gemini"]
@@ -675,6 +679,7 @@ func imageModelCapability(name string) (dto.ImageModelV2, bool) {
 		capability.Resolutions = []string{"1K", "1.5K", "2K"}
 		if strings.HasPrefix(lower, "dola-seedream-5-0-pro") {
 			capability.ProviderOptions = imageTaskV2Fields["provider_options.seedream"]
+			capability.Tasks = []string{service.ImageTaskGenerate, service.ImageTaskLayerDecomposition}
 		}
 	case imageFamilyMidjourney:
 		capability.MaxImages = 1
