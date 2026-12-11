@@ -36,6 +36,8 @@ import { Label } from '@/components/ui/label'
 import { TitledCard } from '@/components/ui/titled-card'
 import { useIsMobile } from '@/hooks/use-mobile'
 
+import { EmbeddedShopFrame } from './embedded-shop-frame'
+
 interface RedemptionShopPanelProps {
   shopLink: string
   redemptionEnabled: boolean
@@ -116,15 +118,9 @@ export function RedemptionShopPanel(props: RedemptionShopPanelProps) {
             </p>
           </div>
         ) : (
-          <iframe
+          <EmbeddedShopFrame
             src={props.shopLink}
             title={t('Buy Redemption Code')}
-            allow='clipboard-write'
-            // The shop is cross-origin and needs its own origin for cookies and checkout.
-            // oxlint-disable-next-line react/iframe-missing-sandbox
-            sandbox='allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-top-navigation-by-user-activation'
-            referrerPolicy='no-referrer-when-downgrade'
-            className='bg-background h-[760px] w-full rounded-lg border'
           />
         )}
       </TitledCard>

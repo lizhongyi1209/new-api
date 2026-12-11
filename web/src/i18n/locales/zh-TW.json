@@ -7859,6 +7859,11 @@
     "Choose an amount on the purchase page and pay": "在購買頁面選擇面額並完成付款",
     "Copy the redemption code you receive": "複製發放的兌換碼",
     "Paste it above and click Redeem": "貼到上方輸入框，點擊「兌換額度」",
-    "If payment does not work on this page, use Open in new window and come back to redeem after paying.": "如果本頁無法付款，請點「新視窗開啟」，付款後回到本頁兌換。"
+    "If payment does not work on this page, use Open in new window and come back to redeem after paying.": "如果本頁無法付款，請點「新視窗開啟」，付款後回到本頁兌換。",
+    "Scroll inside the page to see more products": "在頁面內捲動可查看更多商品",
+    "Zoom out": "縮小",
+    "Zoom in": "放大",
+    "Full screen": "全螢幕",
+    "Exit full screen": "退出全螢幕"
   }
 }

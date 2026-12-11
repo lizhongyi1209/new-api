@@ -8050,6 +8050,11 @@
     "Choose an amount on the purchase page and pay": "Choose an amount on the purchase page and pay",
     "Copy the redemption code you receive": "Copy the redemption code you receive",
     "Paste it above and click Redeem": "Paste it above and click Redeem",
-    "If payment does not work on this page, use Open in new window and come back to redeem after paying.": "If payment does not work on this page, use Open in new window and come back to redeem after paying."
+    "If payment does not work on this page, use Open in new window and come back to redeem after paying.": "If payment does not work on this page, use Open in new window and come back to redeem after paying.",
+    "Scroll inside the page to see more products": "Scroll inside the page to see more products",
+    "Zoom out": "Zoom out",
+    "Zoom in": "Zoom in",
+    "Full screen": "Full screen",
+    "Exit full screen": "Exit full screen"
   }
 }

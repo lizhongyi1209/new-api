@@ -7852,6 +7852,11 @@
     "Choose an amount on the purchase page and pay": "Chọn mệnh giá trên trang mua và thanh toán",
     "Copy the redemption code you receive": "Sao chép mã đổi thưởng nhận được",
     "Paste it above and click Redeem": "Dán vào ô phía trên và nhấn Đổi",
-    "If payment does not work on this page, use Open in new window and come back to redeem after paying.": "Nếu không thể thanh toán trên trang này, hãy dùng Mở trong cửa sổ mới rồi quay lại đổi mã sau khi thanh toán."
+    "If payment does not work on this page, use Open in new window and come back to redeem after paying.": "Nếu không thể thanh toán trên trang này, hãy dùng Mở trong cửa sổ mới rồi quay lại đổi mã sau khi thanh toán.",
+    "Scroll inside the page to see more products": "Cuộn trong trang để xem thêm sản phẩm",
+    "Zoom out": "Thu nhỏ",
+    "Zoom in": "Phóng to",
+    "Full screen": "Toàn màn hình",
+    "Exit full screen": "Thoát toàn màn hình"
   }
 }

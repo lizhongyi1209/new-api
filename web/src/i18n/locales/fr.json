@@ -7852,6 +7852,11 @@
     "Choose an amount on the purchase page and pay": "Choisissez un montant sur la page d'achat et payez",
     "Copy the redemption code you receive": "Copiez le code d'échange reçu",
     "Paste it above and click Redeem": "Collez-le ci-dessus et cliquez sur Échanger",
-    "If payment does not work on this page, use Open in new window and come back to redeem after paying.": "Si le paiement ne fonctionne pas ici, utilisez « Ouvrir dans une nouvelle fenêtre » puis revenez échanger le code."
+    "If payment does not work on this page, use Open in new window and come back to redeem after paying.": "Si le paiement ne fonctionne pas ici, utilisez « Ouvrir dans une nouvelle fenêtre » puis revenez échanger le code.",
+    "Scroll inside the page to see more products": "Faites défiler la page pour voir plus de produits",
+    "Zoom out": "Dézoomer",
+    "Zoom in": "Zoomer",
+    "Full screen": "Plein écran",
+    "Exit full screen": "Quitter le plein écran"
   }
 }

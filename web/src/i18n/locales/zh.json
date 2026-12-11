@@ -8050,6 +8050,11 @@
     "Choose an amount on the purchase page and pay": "在购买页面选择面额并完成付款",
     "Copy the redemption code you receive": "复制发放的兑换码",
     "Paste it above and click Redeem": "粘贴到上方输入框，点击「兑换额度」",
-    "If payment does not work on this page, use Open in new window and come back to redeem after paying.": "如果本页无法付款，请点「新窗口打开」，付款后回到本页兑换。"
+    "If payment does not work on this page, use Open in new window and come back to redeem after paying.": "如果本页无法付款，请点「新窗口打开」，付款后回到本页兑换。",
+    "Scroll inside the page to see more products": "在页面内滚动可查看更多商品",
+    "Zoom out": "缩小",
+    "Zoom in": "放大",
+    "Full screen": "全屏",
+    "Exit full screen": "退出全屏"
   }
 }
