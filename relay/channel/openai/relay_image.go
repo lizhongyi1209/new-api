@@ -459,6 +459,7 @@ func uploadOpenAIImagesToStorage(c *gin.Context, body []byte, strategy string) (
 	for i := range items {
 		var mimeType, b64 string
 		var imageBytes []byte
+		var downloadDuration time.Duration
 		switch {
 		case items[i].B64Json != "":
 			// output_format defaults to png for gpt-image. The storage path detects
@@ -466,10 +467,12 @@ func uploadOpenAIImagesToStorage(c *gin.Context, body []byte, strategy string) (
 			mimeType = "image/png"
 			b64 = items[i].B64Json
 		case items[i].Url != "":
+			downloadStartedAt := time.Now()
 			mt, data, err := service.GetImageBytesFromUrl(items[i].Url)
 			if err != nil {
 				return nil, fmt.Errorf("download upstream image url: %w", err)
 			}
+			downloadDuration = time.Since(downloadStartedAt)
 			mimeType = mt
 			imageBytes = data
 		default:
@@ -478,6 +481,7 @@ func uploadOpenAIImagesToStorage(c *gin.Context, body []byte, strategy string) (
 
 		var url string
 		var err error
+		uploadStartedAt := time.Now()
 		if imageBytes != nil {
 			url, err = service.UploadImageBytesWithOutputStrategy(c.Request.Context(), mimeType, imageBytes, strategy, c.Request.Host)
 		} else {
@@ -486,6 +490,7 @@ func uploadOpenAIImagesToStorage(c *gin.Context, body []byte, strategy string) (
 		if err != nil {
 			return nil, fmt.Errorf("image storage upload: %w", err)
 		}
+		relaycommon.RecordOutputStorageTiming(c, strategy, len(imageBytes)+len(b64)*3/4, downloadDuration, time.Since(uploadStartedAt))
 		items[i].Url = url
 		items[i].B64Json = ""
 	}
@@ -506,20 +511,24 @@ func uploadOpenAIStreamImageToStorage(c *gin.Context, body []byte, strategy stri
 	b64 := gjson.GetBytes(body, "b64_json").String()
 	mimeType := "image/png"
 	var imageBytes []byte
+	var downloadDuration time.Duration
 	if b64 == "" {
 		upstreamURL := gjson.GetBytes(body, "url").String()
 		if upstreamURL == "" {
 			return nil, fmt.Errorf("completed image event has no b64_json or url")
 		}
 		var err error
+		downloadStartedAt := time.Now()
 		mimeType, imageBytes, err = service.GetImageBytesFromUrl(upstreamURL)
 		if err != nil {
 			return nil, fmt.Errorf("download completed image: %w", err)
 		}
+		downloadDuration = time.Since(downloadStartedAt)
 	}
 
 	var url string
 	var err error
+	uploadStartedAt := time.Now()
 	if imageBytes != nil {
 		url, err = service.UploadImageBytesWithOutputStrategy(c.Request.Context(), mimeType, imageBytes, strategy, c.Request.Host)
 	} else {
@@ -528,6 +537,7 @@ func uploadOpenAIStreamImageToStorage(c *gin.Context, body []byte, strategy stri
 	if err != nil {
 		return nil, err
 	}
+	relaycommon.RecordOutputStorageTiming(c, strategy, len(imageBytes)+len(b64)*3/4, downloadDuration, time.Since(uploadStartedAt))
 	rewritten, err := sjson.SetBytes(body, "url", url)
 	if err != nil {
 		return nil, err

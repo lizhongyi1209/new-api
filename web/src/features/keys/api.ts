@@ -25,6 +25,7 @@ import type {
   GetApiKeysResponse,
   SearchApiKeysParams,
   ApiKeyFormData,
+  ApiKeyOutputStorage,
   TokenAutoGroupsConfig,
 } from './types'
 
@@ -96,6 +97,19 @@ export async function batchDeleteApiKeys(
   ids: number[]
 ): Promise<ApiResponse<number>> {
   const res = await api.post('/api/token/batch', { ids })
+  return res.data
+}
+
+// Batch edit the group and/or result storage of several API keys. A field
+// left undefined keeps each key's current value. The server accepts at most
+// 100 ids per call.
+export async function batchUpdateApiKeys(data: {
+  ids: number[]
+  group?: string
+  cross_group_retry?: boolean
+  output_storage?: ApiKeyOutputStorage
+}): Promise<ApiResponse<number>> {
+  const res = await api.post('/api/token/batch/group', data)
   return res.data
 }
 

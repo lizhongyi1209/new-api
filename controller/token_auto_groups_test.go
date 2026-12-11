@@ -333,3 +333,44 @@ func TestUpdateTokenBatchGroupSupportsSingleCustomAutoGroupAndFixedCleanup(t *te
 		assert.False(t, token.CrossGroupRetry)
 	}
 }
+
+// TestUpdateTokenBatchGroupChangesOnlyTheRequestedFields guards the batch edit
+// contract: a storage-only request keeps every token's group, and an unknown
+// storage value is rejected without touching any token.
+func TestUpdateTokenBatchGroupChangesOnlyTheRequestedFields(t *testing.T) {
+	configureTokenAutoGroupsTest(t, "5", `["default","vip"]`)
+	user := setupTokenAutoGroupsControllerTest(t)
+	first := seedToken(t, model.DB, user.Id, "storage-first", "storage-first-key")
+	second := seedToken(t, model.DB, user.Id, "storage-second", "storage-second-key")
+	require.NoError(t, model.DB.Model(&model.Token{}).Where("id = ?", second.Id).Update("group", "vip").Error)
+
+	storageRequest := map[string]any{
+		"ids":            []int{first.Id, second.Id},
+		"output_storage": "oss",
+	}
+	ctx, recorder := newTokenAutoGroupsAuthenticatedContext(t, http.MethodPost, "/api/token/batch/group", storageRequest, user.Id)
+	UpdateTokenBatchGroup(ctx)
+	response := decodeAPIResponse(t, recorder)
+	require.True(t, response.Success, response.Message)
+
+	var updated []model.Token
+	require.NoError(t, model.DB.Where("id IN ?", []int{first.Id, second.Id}).Order("id").Find(&updated).Error)
+	require.Len(t, updated, 2)
+	assert.Equal(t, "oss", updated[0].OutputStorage)
+	assert.Equal(t, "oss", updated[1].OutputStorage)
+	assert.Equal(t, "default", updated[0].Group)
+	assert.Equal(t, "vip", updated[1].Group)
+
+	invalidRequest := map[string]any{
+		"ids":            []int{first.Id},
+		"output_storage": "s3",
+	}
+	ctx, recorder = newTokenAutoGroupsAuthenticatedContext(t, http.MethodPost, "/api/token/batch/group", invalidRequest, user.Id)
+	UpdateTokenBatchGroup(ctx)
+	response = decodeAPIResponse(t, recorder)
+	assert.False(t, response.Success)
+
+	var unchanged model.Token
+	require.NoError(t, model.DB.First(&unchanged, first.Id).Error)
+	assert.Equal(t, "oss", unchanged.OutputStorage)
+}

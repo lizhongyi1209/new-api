@@ -377,6 +377,7 @@ Aliases: 图片输出策略, 媒体输出策略, 视频输出策略, image outpu
 
 - Each API key has a result-storage choice in `model.Token.OutputStorage` (`model/token.go`, cached in `model/token_cache.go`): empty or `channel` follows the channel, `r2` (global acceleration), `oss` (domestic acceleration), `passthrough`. New keys default to `r2` in `controller/token.go`; existing keys keep the empty value. Editor: `web/src/features/keys/components/api-keys-mutate-drawer.tsx`, form mapping `web/src/features/keys/lib/api-key-form.ts`.
 - The choice overrides the channel strategy (`relaykit/dto.EffectiveImageOutputStrategy`): synchronous relays in `relay/common/relay_info.go` (`InitChannelMeta`, from `ContextKeyTokenOutputStorage` set in `middleware/auth.go`); tasks freeze it at submission in `task.PrivateData.OutputStorage` (`controller/relay.go`, `controller/generate_image.go`, `controller/async_image.go`) and apply it in `buildGenerateImageRelayInfo`, `ProcessAsyncGeminiTask` and `ApplyVideoOutputStrategy`. An explicit `response_format: b64_json` on `/v1/images/*` keeps base64 against a token storage choice (`relay/image_handler.go`).
+- Batch edit: `POST /api/token/batch/group` (`UpdateTokenBatchGroup` in `controller/token.go`, `model.BatchUpdateTokens`) changes the group and/or `output_storage` of up to 100 own keys; omitted fields stay. UI: `web/src/features/keys/components/api-keys-batch-edit-dialog.tsx` from the bulk-action bar, chunked by 100. Test: `TestUpdateTokenBatchGroupChangesOnlyTheRequestedFields`.
 - Regression coverage: `controller/token_output_storage_test.go`, `relay/common/relay_info_test.go`, `service/token_output_storage_test.go`, `web/src/features/keys/lib/__tests__/auto-group-form.test.ts`.
 
 ### Entry points
@@ -509,13 +510,17 @@ Aliases: MJ, Midjourney, 腾讯云 MJ, VOD 生图, `mj-v8.2`, `/async/v1/generat
 - Billing is per task, not per image: one task always returns four images for a single charge. The price tier (1k or 2k) is decided by the prompt's `--hd` flag and is only known from the upstream `Output.Usage.SpecificationUsages` entry (`MJv8.2_1k` / `MJv8.2_2k`). `OutputConfig.Resolution` is accepted and echoed by the API but has no effect on the MJ tier, so it is never used for pricing. Settlement exposes the reported tier to the billing expression as `_upstream_resolution_tier` in `service/task_billing.go`.
 - Upstream facts pinned by tests: `CreateTime`/`FinishTime` live on the outer `DescribeTaskDetail` object, not inside `AigcImageTask`; `FileType` is empty so the format comes from the URL suffix; there is no request parameter for image count. Regression coverage: `pkg/tencentvod/client_test.go`, `service/generate_image_vodmj_test.go`.
 
-## OpenAI Responses timing observability
+## Request timing observability (log details)
 
-Aliases: Responses 耗时, 首字耗时, 上游耗时, SSE 耗时, `/v1/responses`, responses timing.
+Aliases: 请求耗时分析, 分段耗时, 日志耗时, Responses 耗时, 首字耗时, 上游耗时, 转存耗时, SSE 耗时, `/v1/responses`, responses timing, video timing.
 
 ### Behavior contract
 
-- Only the public `POST /v1/responses` endpoint records `other.admin_info.responses_timing`; `/v1/responses/compact` and other relay routes are unchanged.
+- Every synchronous relay (Responses, chat/completions, Claude, Gemini, images, embeddings, audio, rerank) records `other.admin_info.responses_timing`. The key keeps its historical name. Handlers send through `doTimedUpstreamRequest` / `doTimedUpstreamResponse` in `relay/responses_timing.go`; the Responses handler keeps its own equivalent wiring.
+- Synchronous image re-hosting adds `output_download_ms` / `output_upload_ms` / `output_bytes` / `output_storage` via `relaycommon.RecordOutputStorageTiming` (`relay/channel/openai/relay_image.go`, `relay/channel/gemini/relay-gemini-native.go`). `total_ms` is stamped in `service/log_info_generate.go`.
+- Unified async images keep `admin_info.generate_image_timing` (`service/generate_image.go`), now with `output_storage`.
+- Video tasks record `task.PrivateData.VideoTiming` at submission (`controller/relay.go` `newVideoTaskTiming`, upstream submit time from `relay.TaskUpstreamSubmitMsKey`), result-ready time and storage transfer in `ApplyVideoOutputStrategy` (`service/task_polling.go`, transfer figures from `service.WithVideoOutputTransfer`), and copy it to `admin_info.video_timing` in `FinalizeTaskConsumptionLog`.
+- Admin-only display, in seconds: `web/src/features/usage-logs/lib/request-timing.ts` (record → stages) and `components/dialogs/request-timing-section.tsx`, shown by `details-dialog.tsx`. Tests: `lib/__tests__/request-timing.test.ts`, `relay/responses_timing_test.go`, `service/storage_video_test.go`.
 - The audit contains aggregate durations and byte counts only. Request/response bodies, URLs, credentials, and other user content are never stored.
 - Client request receipt, local preparation, upstream connection/request write/header wait/response read, first SSE, and server-side downstream writes are measured separately.
 - `upstream_total_ms` covers each upstream attempt from dispatch through the last upstream body read and is accumulated across channel retries.

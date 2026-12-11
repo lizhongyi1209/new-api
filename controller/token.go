@@ -594,6 +594,9 @@ func GetTokenKeysBatch(c *gin.Context) {
 	common.ApiSuccess(c, gin.H{"keys": keysMap})
 }
 
+// UpdateTokenBatchGroup changes the group and/or the result storage of many
+// of the caller's tokens at once. A field left out of the request keeps each
+// token's current value.
 func UpdateTokenBatchGroup(c *gin.Context) {
 	request := tokenBatchGroupRequest{}
 	if err := c.ShouldBindJSON(&request); err != nil || len(request.Ids) == 0 {
@@ -604,23 +607,34 @@ func UpdateTokenBatchGroup(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgBatchTooMany, map[string]any{"Max": 100})
 		return
 	}
-
-	token := model.Token{Group: request.Group, CrossGroupRetry: request.CrossGroupRetry}
-	if request.Group == "auto" {
-		if !setTokenAutoGroups(c, &token, request.AutoGroups) {
-			return
-		}
-	} else {
-		token.CrossGroupRetry = false
+	if request.Group == nil && request.OutputStorage == nil {
+		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
+		return
 	}
 
-	count, err := model.BatchUpdateTokensGroup(
-		request.Ids,
-		c.GetInt("id"),
-		token.Group,
-		token.AutoGroups,
-		token.CrossGroupRetry,
-	)
+	updates := map[string]interface{}{}
+	if request.Group != nil {
+		token := model.Token{Group: *request.Group, CrossGroupRetry: request.CrossGroupRetry}
+		if token.Group == "auto" {
+			if !setTokenAutoGroups(c, &token, request.AutoGroups) {
+				return
+			}
+		} else {
+			token.CrossGroupRetry = false
+		}
+		updates["group"] = token.Group
+		updates["auto_groups"] = token.AutoGroups
+		updates["cross_group_retry"] = token.CrossGroupRetry
+	}
+	if request.OutputStorage != nil {
+		if !kitdto.IsValidTokenOutputStorage(*request.OutputStorage) {
+			common.ApiErrorT(c, "Invalid result storage option")
+			return
+		}
+		updates["output_storage"] = *request.OutputStorage
+	}
+
+	count, err := model.BatchUpdateTokens(request.Ids, c.GetInt("id"), updates)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -630,7 +644,8 @@ func UpdateTokenBatchGroup(c *gin.Context) {
 
 type tokenBatchGroupRequest struct {
 	Ids             []int    `json:"ids"`
-	Group           string   `json:"group"`
+	Group           *string  `json:"group"`
 	AutoGroups      []string `json:"auto_groups"`
 	CrossGroupRetry bool     `json:"cross_group_retry"`
+	OutputStorage   *string  `json:"output_storage"`
 }

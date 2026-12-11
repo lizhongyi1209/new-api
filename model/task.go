@@ -160,6 +160,7 @@ type TaskPrivateData struct {
 	ImageGalleryReferencesStored bool                      `json:"image_gallery_references_stored,omitempty"` // Distinguishes text-only tasks from legacy tasks
 	ErrorDetail                  *TaskErrorDetail          `json:"error_detail,omitempty"`                    // 任务失败时的结构化错误信息
 	GenerateImageTiming          *GenerateImageTimingAudit `json:"generate_image_timing,omitempty"`           // 统一异步生图的分段耗时与流量审计
+	VideoTiming                  *VideoTaskTimingAudit     `json:"video_timing,omitempty"`                    // 视频任务的提交、生成、转存耗时
 	ImageReplay                  *ImageTaskReplay          `json:"image_replay,omitempty"`                    // 异步生图重跑所需的请求与执行记录
 	OutputStorage                string                    `json:"output_storage,omitempty"`                  // 提交时令牌的「结果存储」选择，完成时优先于渠道输出策略
 	ImageAPI                     *ImageTaskAPI             `json:"image_api,omitempty"`                       // 通过 /v2/images 提交的任务：回显的 metadata 与请求张数
@@ -248,6 +249,23 @@ type TaskPluginAuthorSnapshot struct {
 	URL  string `json:"url,omitempty"`
 }
 
+// VideoTaskTimingAudit records where a video task's time went: submission,
+// upstream generation and result storage. Instants are Unix milliseconds;
+// generation is ResultReadyAtMs - SubmittedAtMs, so it includes the delay of
+// the poll that noticed the result.
+type VideoTaskTimingAudit struct {
+	ClientRequestBytes  int64   `json:"client_request_bytes,omitempty"`
+	ClientBodyReceiveMs float64 `json:"client_body_receive_ms,omitempty"`
+	UpstreamSubmitMs    float64 `json:"upstream_submit_ms,omitempty"`
+	SubmitTotalMs       float64 `json:"submit_total_ms,omitempty"`
+	SubmittedAtMs       int64   `json:"submitted_at_ms,omitempty"`
+	ResultReadyAtMs     int64   `json:"result_ready_at_ms,omitempty"`
+	OutputStorage       string  `json:"output_storage,omitempty"`
+	OutputBytes         int64   `json:"output_bytes,omitempty"`
+	OutputDownloadMs    float64 `json:"output_download_ms,omitempty"`
+	OutputUploadMs      float64 `json:"output_upload_ms,omitempty"`
+}
+
 // GenerateImageTimingAudit records only aggregate durations and byte counts.
 // It intentionally excludes request bodies, image URLs, credentials, and other
 // values that could expose user or upstream data in an administrator log.
@@ -279,6 +297,7 @@ type GenerateImageTimingAudit struct {
 	OutputDownloadMs float64 `json:"output_download_ms,omitempty"`
 	OutputUploadMs   float64 `json:"output_upload_ms,omitempty"`
 	OutputTotalMs    float64 `json:"output_total_ms,omitempty"`
+	OutputStorage    string  `json:"output_storage,omitempty"`
 }
 
 // TaskRequestSnapshot 是异步任务的审计请求快照，只保存计费与排障需要的参数，

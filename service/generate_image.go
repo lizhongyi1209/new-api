@@ -2035,6 +2035,7 @@ func processGenerateImageOpenAI(ctx context.Context, c *gin.Context, task *model
 }
 
 type generateImageOutputTiming struct {
+	Strategy                         string
 	SourceBase64                     int
 	SourceURL                        int
 	OutputBytes                      int64
@@ -2051,6 +2052,9 @@ type generateImageOutputTiming struct {
 func (timing generateImageOutputTiming) applyToAudit(audit *model.GenerateImageTimingAudit) {
 	if audit == nil {
 		return
+	}
+	if timing.Strategy != "" {
+		audit.OutputStorage = timing.Strategy
 	}
 	audit.OutputBytes += timing.OutputBytes
 	audit.OutputDownloadMs += timing.Download.Seconds() * 1000
@@ -2085,6 +2089,7 @@ func generateImageBase64DecodedSize(data string) int64 {
 
 func (timing *generateImageOutputTiming) upload(ctx context.Context, mimeType, base64Data, strategy, requestHost string) (string, error) {
 	startedAt := time.Now()
+	timing.Strategy = strategy
 	if strategy != dto.ImageOutputStrategyOSS {
 		url, err := UploadBase64ImageWithOutputStrategy(mimeType, base64Data, strategy, requestHost)
 		timing.Upload += time.Since(startedAt)
@@ -2109,6 +2114,7 @@ func (timing *generateImageOutputTiming) upload(ctx context.Context, mimeType, b
 
 func (timing *generateImageOutputTiming) uploadBytes(ctx context.Context, mimeType string, imageBytes []byte, strategy, requestHost string) (string, error) {
 	startedAt := time.Now()
+	timing.Strategy = strategy
 	if strategy != dto.ImageOutputStrategyOSS {
 		url, err := UploadImageBytesWithOutputStrategy(ctx, mimeType, imageBytes, strategy, requestHost)
 		timing.Upload += time.Since(startedAt)

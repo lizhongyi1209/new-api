@@ -426,6 +426,9 @@ func FinalizeTaskConsumptionLog(task *model.Task, chargedQuota int, refundedQuot
 		otherUpdates["billing_mode"] = taskResult.VideoBilling.BillingMode
 		otherUpdates["video_billing"] = taskResult.VideoBilling
 	}
+	if task.PrivateData.VideoTiming != nil {
+		otherUpdates["admin_info"] = map[string]interface{}{"video_timing": task.PrivateData.VideoTiming}
+	}
 	model.UpdateConsumeLogQuotaAndOther(task.PrivateData.SubmitLogID, chargedQuota, otherUpdates)
 }
 

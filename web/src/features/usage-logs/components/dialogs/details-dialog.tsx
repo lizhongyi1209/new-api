@@ -103,7 +103,9 @@ import {
   RequestPluginAdminSteps,
   RequestPluginRecord,
 } from '../request-plugin-record'
+import { buildRequestTiming } from '../../lib/request-timing'
 import { DetailRow, DetailSection } from './log-detail-layout'
+import { RequestTimingSection } from './request-timing-section'
 
 // Maps a channel-update changed-field token (as recorded by the backend audit)
 // to its i18n label key for display in the audit details.
@@ -559,6 +561,12 @@ export function DetailsDialog(props: DetailsDialogProps) {
   )
   const hasAudioTokens = other?.ws || other?.audio
   const showTiming = isTimingLogType(props.log.type)
+  const requestTiming = props.isAdmin
+    ? buildRequestTiming(t, other, {
+        isStream: !!props.log.is_stream,
+        finishedAt: other?.finished_at,
+      })
+    : null
   const showAdminIp =
     !!props.log.ip && (showTiming || (props.isAdmin && isTopup))
   const adminInfo = other?.admin_info
@@ -815,6 +823,10 @@ export function DetailsDialog(props: DetailsDialogProps) {
             />
           )}
         </div>
+
+        {props.isAdmin && requestTiming && (
+          <RequestTimingSection timing={requestTiming} />
+        )}
 
         {/* Request conversion (admin only, not for refund) */}
         {showConversion && (

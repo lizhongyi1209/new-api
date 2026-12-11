@@ -17,7 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestEnsureResponsesTimingScopesAuditToPublicResponsesEndpoint(t *testing.T) {
+func TestEnsureResponsesTimingRecordsRequestAndStorageTiming(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	requestBody := `{"model":"gpt-test","input":"hello"}`
 	requestReceivedAt := time.Unix(100, 0)
@@ -40,13 +40,18 @@ func TestEnsureResponsesTimingScopesAuditToPublicResponsesEndpoint(t *testing.T)
 		assert.Equal(t, 250.0, info.ResponsesTiming.ClientBodyReceiveMs)
 	})
 
-	t.Run("does not record compact endpoint", func(t *testing.T) {
+	t.Run("records every relay endpoint, not only responses", func(t *testing.T) {
 		ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
-		ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/responses/compact", strings.NewReader(requestBody))
-		info := &relaycommon.RelayInfo{RelayMode: relayconstant.RelayModeResponsesCompact}
+		ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/images/generations", strings.NewReader(requestBody))
+		info := &relaycommon.RelayInfo{RelayMode: relayconstant.RelayModeImagesGenerations}
 
 		ensureResponsesTiming(ctx, info)
+		relaycommon.RecordOutputStorageTiming(ctx, "r2", 2048, 300*time.Millisecond, 1500*time.Millisecond)
 
-		assert.Nil(t, info.ResponsesTiming)
+		require.NotNil(t, info.ResponsesTiming)
+		assert.Equal(t, "r2", info.ResponsesTiming.OutputStorage)
+		assert.Equal(t, int64(2048), info.ResponsesTiming.OutputBytes)
+		assert.Equal(t, 300.0, info.ResponsesTiming.OutputDownloadMs)
+		assert.Equal(t, 1500.0, info.ResponsesTiming.OutputUploadMs)
 	})
 }

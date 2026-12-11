@@ -741,6 +741,9 @@ func ApplyVideoOutputStrategy(ctx context.Context, ch *model.Channel, task *mode
 		return nil
 	}
 
+	if task.PrivateData.VideoTiming != nil && task.PrivateData.VideoTiming.ResultReadyAtMs == 0 {
+		task.PrivateData.VideoTiming.ResultReadyAtMs = time.Now().UnixMilli()
+	}
 	strategy := kitdto.EffectiveImageOutputStrategy(task.PrivateData.OutputStorage, ch.GetOtherSettings().ImageOutputStrategy)
 	if strategy == "" || strategy == taskdto.ImageOutputStrategyPassthrough {
 		return nil
@@ -816,13 +819,21 @@ func ApplyVideoOutputStrategy(ctx context.Context, ch *model.Channel, task *mode
 		storedURL string
 		err       error
 	)
+	transfer := &VideoOutputTransfer{}
+	transferCtx := WithVideoOutputTransfer(ctx, transfer)
 	if strategy == taskdto.ImageOutputStrategyOSS {
-		storedURL, err = cacheVideoOutputToOSS(ctx, source, downloadClient, downloadHeaders)
+		storedURL, err = cacheVideoOutputToOSS(transferCtx, source, downloadClient, downloadHeaders)
 	} else {
-		storedURL, err = cacheVideoOutputToR2(ctx, source, downloadClient, downloadHeaders)
+		storedURL, err = cacheVideoOutputToR2(transferCtx, source, downloadClient, downloadHeaders)
 	}
 	if err != nil {
 		return err
+	}
+	if timing := task.PrivateData.VideoTiming; timing != nil && transfer.Bytes > 0 {
+		timing.OutputStorage = strategy
+		timing.OutputBytes = transfer.Bytes
+		timing.OutputDownloadMs = transfer.Download.Seconds() * 1000
+		timing.OutputUploadMs = transfer.Upload.Seconds() * 1000
 	}
 	taskResult.Url = storedURL
 	taskResult.RemoteUrl = ""

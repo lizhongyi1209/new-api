@@ -522,7 +522,9 @@ func invalidateTokensCache(tokens []Token) error {
 	return firstErr
 }
 
-func BatchUpdateTokensGroup(ids []int, userId int, group string, autoGroups string, crossGroupRetry bool) (int, error) {
+// BatchUpdateTokens applies the same column updates to the given tokens of one
+// user. Tokens owned by anyone else are left untouched.
+func BatchUpdateTokens(ids []int, userId int, updates map[string]interface{}) (int, error) {
 	if len(ids) == 0 {
 		return 0, errors.New("ids 不能为空！")
 	}
@@ -538,14 +540,9 @@ func BatchUpdateTokensGroup(ids []int, userId int, group string, autoGroups stri
 		return 0, err
 	}
 	if err := invalidateTokensCache(tokens); err != nil {
-		common.SysLog("failed to invalidate token cache before batch group update: " + err.Error())
+		common.SysLog("failed to invalidate token cache before batch update: " + err.Error())
 	}
 
-	updates := map[string]interface{}{
-		"group":             group,
-		"auto_groups":       autoGroups,
-		"cross_group_retry": crossGroupRetry,
-	}
 	if err := tx.Model(&Token{}).
 		Where("user_id = ? AND id IN (?)", userId, ids).
 		Updates(updates).Error; err != nil {

@@ -200,6 +200,8 @@ export type RequestPluginAdminStep = {
 }
 
 export interface LogOtherData {
+  // Unix seconds an async task finished (set when its log is finalized).
+  finished_at?: number
   admin_info?: {
     request_policy?: PolicyEvent[]
     request_plugins?: RequestPluginAdminStep[]
@@ -233,6 +235,10 @@ export interface LogOtherData {
     // Reject / intercept reason (admin only)
     reject_reason?: string
     task_plugin?: TaskPluginInfo
+    // Request timing records (admin only), see lib/request-timing.ts.
+    responses_timing?: SyncRequestTimingRecord
+    generate_image_timing?: AsyncImageTimingRecord
+    video_timing?: VideoTaskTimingRecord
   }
   root_info?: {
     task_plugin?: TaskPluginRuntimeInfo
@@ -619,4 +625,69 @@ export interface UserInfo {
   aff_count?: number
   aff_quota?: number
   remark?: string
+}
+
+// Durations are milliseconds, instants Unix milliseconds, sizes bytes.
+export interface SyncRequestTimingRecord {
+  client_request_bytes?: number
+  client_body_receive_ms?: number
+  local_request_ms?: number
+  upstream_request_bytes?: number
+  upstream_total_ms?: number
+  upstream_connection_ms?: number
+  upstream_dns_ms?: number
+  upstream_connect_ms?: number
+  upstream_tls_ms?: number
+  upstream_request_write_ms?: number
+  upstream_wait_ms?: number
+  upstream_response_header_ms?: number
+  upstream_response_bytes?: number
+  upstream_response_read_ms?: number
+  upstream_attempts?: number
+  upstream_status?: number
+  output_bytes?: number
+  output_download_ms?: number
+  output_upload_ms?: number
+  output_storage?: string
+  total_ms?: number
+  local_response_ms?: number
+  downstream_response_bytes?: number
+  downstream_write_ms?: number
+  downstream_total_ms?: number
+}
+
+export interface AsyncImageTimingRecord {
+  client_request_bytes?: number
+  client_body_receive_ms?: number
+  local_request_ms?: number
+  input_bytes?: number
+  input_download_ms?: number
+  input_decode_ms?: number
+  input_storage_write_ms?: number
+  upstream_request_bytes?: number
+  upstream_total_ms?: number
+  upstream_connection_ms?: number
+  upstream_request_write_ms?: number
+  upstream_wait_ms?: number
+  upstream_response_header_ms?: number
+  upstream_response_bytes?: number
+  upstream_response_read_ms?: number
+  upstream_attempts?: number
+  output_bytes?: number
+  output_download_ms?: number
+  output_upload_ms?: number
+  output_storage?: string
+}
+
+export interface VideoTaskTimingRecord {
+  client_request_bytes?: number
+  client_body_receive_ms?: number
+  upstream_submit_ms?: number
+  submit_total_ms?: number
+  submitted_at_ms?: number
+  result_ready_at_ms?: number
+  output_storage?: string
+  output_bytes?: number
+  output_download_ms?: number
+  output_upload_ms?: number
 }

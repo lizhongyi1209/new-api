@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -534,7 +535,9 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 	}
 
 	// 9. 发送请求
+	submitStartedAt := time.Now()
 	resp, err := adaptor.DoRequest(c, info, requestBody)
+	c.Set(TaskUpstreamSubmitMsKey, c.GetFloat64(TaskUpstreamSubmitMsKey)+time.Since(submitStartedAt).Seconds()*1000)
 	if err != nil {
 		return nil, service.TaskErrorWrapper(err, "do_request_failed", http.StatusInternalServerError, common.UpstreamAddresses(c)...)
 	}
@@ -909,6 +912,10 @@ func videoFetchByIDRespBodyBuilder(c *gin.Context) (respBody []byte, taskResp *d
 	}
 	return
 }
+
+// TaskUpstreamSubmitMsKey accumulates, over every attempt, the time the
+// upstream took to accept a task submission.
+const TaskUpstreamSubmitMsKey = "task_upstream_submit_ms"
 
 // tryRealtimeFetch 尝试从上游实时拉取 Gemini/Vertex 任务状态。
 // 仅当渠道类型为 Gemini 或 Vertex 时触发；其他渠道或出错时返回 nil。

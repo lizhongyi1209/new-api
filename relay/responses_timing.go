@@ -12,8 +12,8 @@ import (
 	newapicommon "github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/logger"
+	"github.com/QuantumNous/new-api/relay/channel"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
-	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/types"
 
 	"github.com/gin-gonic/gin"
@@ -142,11 +142,10 @@ func (w *responsesTimingWriter) snapshot() (int64, time.Duration, time.Duration)
 	return w.bytesWritten, w.writeDuration, total
 }
 
+// ensureResponsesTiming starts the request's timing audit. Retries reuse the
+// same RelayInfo, so every attempt adds to one audit.
 func ensureResponsesTiming(c *gin.Context, info *relaycommon.RelayInfo) {
-	if c == nil || info == nil ||
-		info.RelayMode != relayconstant.RelayModeResponses ||
-		c.Request == nil || c.Request.URL == nil ||
-		c.Request.URL.Path != "/v1/responses" {
+	if c == nil || info == nil || c.Request == nil {
 		return
 	}
 	if info.ResponsesTiming != nil {
@@ -163,6 +162,70 @@ func ensureResponsesTiming(c *gin.Context, info *relaycommon.RelayInfo) {
 		audit.ClientBodyReceiveMs = milliseconds
 	}
 	info.ResponsesTiming = audit
+	relaycommon.AttachResponsesTiming(c, audit)
+}
+
+const responsesUpstreamAttemptKey = "responses_upstream_attempt"
+
+// doTimedUpstreamRequest sends the upstream request through the adaptor and
+// records connection, upload and wait timing for this attempt. The matching
+// doTimedUpstreamResponse records the response side; an attempt that never
+// reaches it (an upstream error) is closed by the next attempt or by the log.
+func doTimedUpstreamRequest(c *gin.Context, info *relaycommon.RelayInfo, adaptor channel.Adaptor, requestBody io.Reader) (any, error) {
+	ensureResponsesTiming(c, info)
+	finishPendingUpstreamAttempt(c)
+	if info.ResponsesTiming == nil {
+		return adaptor.DoRequest(c, info, requestBody)
+	}
+
+	attempt, trace := newResponsesUpstreamAttempt(c, info)
+	previousTrace, hadPreviousTrace := c.Get(newapicommon.UpstreamHTTPTraceKey)
+	c.Set(newapicommon.UpstreamHTTPTraceKey, trace)
+	resp, err := adaptor.DoRequest(c, info, requestBody)
+	if hadPreviousTrace {
+		c.Set(newapicommon.UpstreamHTTPTraceKey, previousTrace)
+	} else {
+		c.Set(newapicommon.UpstreamHTTPTraceKey, nil)
+	}
+	attempt.recordHeaders(resp, err)
+	if httpResp, ok := resp.(*http.Response); ok && httpResp != nil {
+		attempt.wrapResponseBody(httpResp)
+	}
+	if err != nil {
+		attempt.finish()
+		return resp, err
+	}
+	c.Set(responsesUpstreamAttemptKey, attempt)
+	return resp, err
+}
+
+// doTimedUpstreamResponse runs the adaptor's response handling and records
+// how long reading the upstream body, re-hosting results and writing to the
+// client took.
+func doTimedUpstreamResponse(c *gin.Context, info *relaycommon.RelayInfo, adaptor channel.Adaptor, httpResp *http.Response) (any, *types.NewAPIError) {
+	value, _ := c.Get(responsesUpstreamAttemptKey)
+	attempt, _ := value.(*responsesUpstreamAttempt)
+	if attempt == nil {
+		return adaptor.DoResponse(c, httpResp, info)
+	}
+	c.Set(responsesUpstreamAttemptKey, nil)
+	defer attempt.finish()
+	return attempt.measureDownstream(c, func() (any, *types.NewAPIError) {
+		return adaptor.DoResponse(c, httpResp, info)
+	})
+}
+
+// finishPendingUpstreamAttempt closes an attempt whose response was never
+// handled, such as one the upstream answered with an error before a retry.
+func finishPendingUpstreamAttempt(c *gin.Context) {
+	value, ok := c.Get(responsesUpstreamAttemptKey)
+	if !ok {
+		return
+	}
+	if attempt, _ := value.(*responsesUpstreamAttempt); attempt != nil {
+		attempt.finish()
+	}
+	c.Set(responsesUpstreamAttemptKey, nil)
 }
 
 func newResponsesUpstreamAttempt(c *gin.Context, info *relaycommon.RelayInfo) (*responsesUpstreamAttempt, *httptrace.ClientTrace) {

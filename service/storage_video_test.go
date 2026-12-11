@@ -51,9 +51,10 @@ func TestCacheRemoteVideoToR2UploadsUnderOutputPrefix(t *testing.T) {
 		}, nil
 	})}
 	uploader := &recordingR2Uploader{}
+	transfer := &VideoOutputTransfer{}
 
 	publicURL, err := cacheVideoOutput(
-		context.Background(),
+		WithVideoOutputTransfer(context.Background(), transfer),
 		"https://vidgen.x.ai/video.mp4",
 		client,
 		nil,
@@ -70,6 +71,8 @@ func TestCacheRemoteVideoToR2UploadsUnderOutputPrefix(t *testing.T) {
 	assert.Equal(t, videoBytes, uploader.body)
 	assert.Equal(t, "video/mp4", *uploader.input.ContentType)
 	assert.Equal(t, int64(len(videoBytes)), *uploader.input.ContentLength)
+	// The task's video timing reads the cached size from the transfer.
+	assert.Equal(t, int64(len(videoBytes)), transfer.Bytes)
 }
 
 func TestCacheRemoteVideoToR2RejectsOversizedResponse(t *testing.T) {

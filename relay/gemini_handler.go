@@ -140,7 +140,7 @@ func GeminiHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 		info.UpstreamRequestGetBody = body.NewReader
 	}
 
-	resp, err := adaptor.DoRequest(c, info, requestBody)
+	resp, err := doTimedUpstreamRequest(c, info, adaptor, requestBody)
 	if err != nil {
 		logger.LogError(c, common.LogText("Do gemini request failed: %s", err.Error()))
 		return types.NewOpenAIError(err, types.ErrorCodeDoRequestFailed, http.StatusInternalServerError)
@@ -160,7 +160,7 @@ func GeminiHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 		}
 	}
 
-	usage, openaiErr := adaptor.DoResponse(c, resp.(*http.Response), info)
+	usage, openaiErr := doTimedUpstreamResponse(c, info, adaptor, resp.(*http.Response))
 	if openaiErr != nil {
 		service.ResetStatusCode(openaiErr, statusCodeMappingStr)
 		return openaiErr
@@ -254,7 +254,7 @@ func GeminiEmbeddingHandler(c *gin.Context, info *relaycommon.RelayInfo) (newAPI
 	info.UpstreamRequestBodySize = body.Size()
 	info.UpstreamRequestGetBody = body.NewReader
 
-	resp, err := adaptor.DoRequest(c, info, requestBody)
+	resp, err := doTimedUpstreamRequest(c, info, adaptor, requestBody)
 	if err != nil {
 		logger.LogError(c, common.LogText("Do gemini request failed: %s", err.Error()))
 		return types.NewOpenAIError(err, types.ErrorCodeDoRequestFailed, http.StatusInternalServerError)
@@ -271,7 +271,7 @@ func GeminiEmbeddingHandler(c *gin.Context, info *relaycommon.RelayInfo) (newAPI
 		}
 	}
 
-	usage, openaiErr := adaptor.DoResponse(c, resp.(*http.Response), info)
+	usage, openaiErr := doTimedUpstreamResponse(c, info, adaptor, resp.(*http.Response))
 	if openaiErr != nil {
 		service.ResetStatusCode(openaiErr, statusCodeMappingStr)
 		return openaiErr

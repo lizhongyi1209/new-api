@@ -190,7 +190,7 @@ func ImageHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *type
 	}
 	statusCodeMappingStr := c.GetString("status_code_mapping")
 
-	resp, err := adaptor.DoRequest(c, info, requestBody)
+	resp, err := doTimedUpstreamRequest(c, info, adaptor, requestBody)
 	if err != nil {
 		return types.NewOpenAIError(err, types.ErrorCodeDoRequestFailed, http.StatusInternalServerError)
 	}
@@ -231,7 +231,7 @@ func ImageHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *type
 		}
 	}
 
-	usage, newAPIError := adaptor.DoResponse(c, httpResp, info)
+	usage, newAPIError := doTimedUpstreamResponse(c, info, adaptor, httpResp)
 	if newAPIError != nil {
 		if responseCapture != nil && httpResp != nil {
 			responseCapture.StoreSnapshot(c, httpResp.StatusCode, httpResp.Header.Get("Content-Type"))

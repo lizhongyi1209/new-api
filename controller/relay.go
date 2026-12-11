@@ -891,6 +891,7 @@ func executeTaskSubmissionWith(
 	task.PrivateData.SubscriptionId = relayInfo.SubscriptionId
 	task.PrivateData.TokenId = relayInfo.TokenId
 	task.PrivateData.OutputStorage = common.GetContextKeyString(c, constant.ContextKeyTokenOutputStorage)
+	task.PrivateData.VideoTiming = newVideoTaskTiming(c)
 	task.PrivateData.NodeName = common.NodeName
 	task.PrivateData.BillingContext = &model.TaskBillingContext{
 		ModelPrice:           relayInfo.PriceData.ModelPrice,
@@ -1165,4 +1166,27 @@ func decideTaskRetry(c *gin.Context, taskErr *taskdto.TaskError, retryTimes int)
 		return retry
 	}
 	return stop
+}
+
+// newVideoTaskTiming captures the submission half of a video task's timing:
+// receiving the client body, the upstream accepting the task, and the total
+// until the task is saved. The poller adds generation and storage later.
+func newVideoTaskTiming(c *gin.Context) *model.VideoTaskTimingAudit {
+	now := time.Now()
+	timing := &model.VideoTaskTimingAudit{
+		UpstreamSubmitMs: c.GetFloat64(relay.TaskUpstreamSubmitMsKey),
+		SubmittedAtMs:    now.UnixMilli(),
+	}
+	if storage, err := common.GetBodyStorage(c); err == nil {
+		timing.ClientRequestBytes = storage.Size()
+	}
+	receivedAt := common.GetContextKeyTime(c, constant.ContextKeyRequestReceivedTime)
+	bodyReadyAt := common.GetContextKeyTime(c, constant.ContextKeyRequestBodyReadyTime)
+	if !receivedAt.IsZero() && !bodyReadyAt.Before(receivedAt) {
+		timing.ClientBodyReceiveMs = bodyReadyAt.Sub(receivedAt).Seconds() * 1000
+	}
+	if !receivedAt.IsZero() {
+		timing.SubmitTotalMs = now.Sub(receivedAt).Seconds() * 1000
+	}
+	return timing
 }

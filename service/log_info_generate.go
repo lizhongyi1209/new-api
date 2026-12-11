@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -170,6 +171,10 @@ func GenerateTextOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, m
 	AppendRelayLogAdminInfo(ctx, relayInfo, other)
 	AppendClientRequestAuditInfo(ctx, other)
 	if relayInfo != nil && relayInfo.ResponsesTiming != nil {
+		receivedAt := common.GetContextKeyTime(ctx, constant.ContextKeyRequestReceivedTime)
+		if !receivedAt.IsZero() {
+			relayInfo.ResponsesTiming.TotalMs = time.Since(receivedAt).Seconds() * 1000
+		}
 		other.SetAdmin("responses_timing", relayInfo.ResponsesTiming)
 	}
 	appendRequestPath(ctx, relayInfo, other)

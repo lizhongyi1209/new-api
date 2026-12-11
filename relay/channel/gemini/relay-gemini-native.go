@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -117,24 +118,30 @@ func replaceInlineDataWithStorageURLs(c *gin.Context, resp *dto.GeminiChatRespon
 		for pi := range resp.Candidates[ci].Content.Parts {
 			part := &resp.Candidates[ci].Content.Parts[pi]
 			if part.FileData != nil && upstreamLinks[strings.TrimSpace(part.FileData.FileUri)] {
+				downloadStartedAt := time.Now()
 				mimeType, imageBytes, err := service.GetImageBytesFromUrl(part.FileData.FileUri)
 				if err != nil {
 					return err
 				}
+				downloadDuration := time.Since(downloadStartedAt)
+				uploadStartedAt := time.Now()
 				url, err := service.UploadImageBytesWithOutputStrategy(c.Request.Context(), mimeType, imageBytes, strategy, c.Request.Host)
 				if err != nil {
 					return err
 				}
+				relaycommon.RecordOutputStorageTiming(c, strategy, len(imageBytes), downloadDuration, time.Since(uploadStartedAt))
 				part.FileData = &dto.GeminiFileData{MimeType: mimeType, FileUri: url}
 				continue
 			}
 			if part.InlineData == nil || !strings.HasPrefix(part.InlineData.MimeType, "image/") {
 				continue
 			}
+			uploadStartedAt := time.Now()
 			url, err := service.UploadBase64ImageWithOutputStrategy(part.InlineData.MimeType, part.InlineData.Data, strategy, c.Request.Host)
 			if err != nil {
 				return err
 			}
+			relaycommon.RecordOutputStorageTiming(c, strategy, len(part.InlineData.Data)*3/4, 0, time.Since(uploadStartedAt))
 			mimeType := part.InlineData.MimeType
 			part.FileData = &dto.GeminiFileData{
 				MimeType: mimeType,

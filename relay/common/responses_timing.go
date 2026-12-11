@@ -1,8 +1,16 @@
 package common
 
-// ResponsesTimingAudit records aggregate durations and byte counts for
-// /v1/responses. It intentionally excludes request bodies, response bodies,
-// URLs, credentials, and other user or upstream content.
+import (
+	"time"
+
+	"github.com/gin-gonic/gin"
+)
+
+// ResponsesTimingAudit records aggregate durations and byte counts of one
+// synchronous relay request (it began with /v1/responses, hence the name and
+// the "responses_timing" log key kept for older logs). It intentionally
+// excludes request bodies, response bodies, URLs, credentials, and other user
+// or upstream content.
 type ResponsesTimingAudit struct {
 	ClientRequestBytes  int64   `json:"client_request_bytes,omitempty"`
 	ClientBodyReceiveMs float64 `json:"client_body_receive_ms,omitempty"`
@@ -24,8 +32,56 @@ type ResponsesTimingAudit struct {
 	UpstreamTransportAttempts int     `json:"upstream_transport_attempts,omitempty"`
 	UpstreamStatus            int     `json:"upstream_status,omitempty"`
 
+	// Result storage: generated images re-hosted on R2/OSS/temporary storage
+	// inside the response path. Download covers fetching an upstream URL.
+	OutputBytes      int64   `json:"output_bytes,omitempty"`
+	OutputDownloadMs float64 `json:"output_download_ms,omitempty"`
+	OutputUploadMs   float64 `json:"output_upload_ms,omitempty"`
+	OutputStorage    string  `json:"output_storage,omitempty"`
+
+	// TotalMs runs from the first request byte the server saw to the moment
+	// the consume log is written, so it includes settlement.
+	TotalMs float64 `json:"total_ms,omitempty"`
+
 	LocalResponseMs         float64 `json:"local_response_ms,omitempty"`
 	DownstreamResponseBytes int64   `json:"downstream_response_bytes,omitempty"`
 	DownstreamWriteMs       float64 `json:"downstream_write_ms,omitempty"`
 	DownstreamTotalMs       float64 `json:"downstream_total_ms,omitempty"`
+}
+
+// RecordOutputStorage adds the time spent re-hosting one generated file.
+// download is zero when the upstream returned the file inline.
+func (a *ResponsesTimingAudit) RecordOutputStorage(strategy string, bytes int, download, upload time.Duration) {
+	if a == nil {
+		return
+	}
+	a.OutputStorage = strategy
+	a.OutputBytes += int64(bytes)
+	a.OutputDownloadMs += download.Seconds() * 1000
+	a.OutputUploadMs += upload.Seconds() * 1000
+}
+
+const responsesTimingContextKey = "responses_timing_audit"
+
+// AttachResponsesTiming makes the request's timing audit reachable from code
+// that only holds the gin context, such as the image storage rewriters.
+func AttachResponsesTiming(c *gin.Context, audit *ResponsesTimingAudit) {
+	if c == nil || audit == nil {
+		return
+	}
+	c.Set(responsesTimingContextKey, audit)
+}
+
+// RecordOutputStorageTiming adds one re-hosted file to the request's timing
+// audit, if the request has one.
+func RecordOutputStorageTiming(c *gin.Context, strategy string, bytes int, download, upload time.Duration) {
+	if c == nil {
+		return
+	}
+	value, ok := c.Get(responsesTimingContextKey)
+	if !ok {
+		return
+	}
+	audit, _ := value.(*ResponsesTimingAudit)
+	audit.RecordOutputStorage(strategy, bytes, download, upload)
 }

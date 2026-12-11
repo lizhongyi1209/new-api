@@ -850,6 +850,7 @@ func cacheVideoOutput(ctx context.Context, source string, httpClient *http.Clien
 	defer os.Remove(tempPath)
 	defer tempFile.Close()
 
+	downloadStartedAt := time.Now()
 	written, err := io.Copy(tempFile, io.LimitReader(sourceBody, maxVideoOutputBytes+1))
 	if err != nil {
 		return "", fmt.Errorf("read video output: %w", err)
@@ -864,7 +865,10 @@ func cacheVideoOutput(ctx context.Context, source string, httpClient *http.Clien
 		return "", fmt.Errorf("rewind video output: %w", err)
 	}
 
+	downloadDuration := time.Since(downloadStartedAt)
+
 	objectKey := fmt.Sprintf("output/%s.%s", uuid.New().String(), ext)
+	uploadStartedAt := time.Now()
 	_, err = uploader.PutObject(ctx, &s3.PutObjectInput{
 		Bucket:        aws.String(bucket),
 		Key:           aws.String(objectKey),
@@ -876,7 +880,28 @@ func cacheVideoOutput(ctx context.Context, source string, httpClient *http.Clien
 	if err != nil {
 		return "", fmt.Errorf("upload video output to %s: %w", provider, err)
 	}
+	if transfer, ok := ctx.Value(videoOutputTransferKey{}).(*VideoOutputTransfer); ok && transfer != nil {
+		transfer.Bytes = written
+		transfer.Download = downloadDuration
+		transfer.Upload = time.Since(uploadStartedAt)
+	}
 	return publicBase + "/" + objectKey, nil
+}
+
+// VideoOutputTransfer reports how a cached video moved: its size, the time
+// spent downloading it from the upstream and uploading it to storage.
+type VideoOutputTransfer struct {
+	Bytes    int64
+	Download time.Duration
+	Upload   time.Duration
+}
+
+type videoOutputTransferKey struct{}
+
+// WithVideoOutputTransfer returns a context that collects the transfer
+// figures of the next cached video into transfer.
+func WithVideoOutputTransfer(ctx context.Context, transfer *VideoOutputTransfer) context.Context {
+	return context.WithValue(ctx, videoOutputTransferKey{}, transfer)
 }
 
 // Upload directory categories for different purposes
