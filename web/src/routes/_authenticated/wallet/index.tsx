@@ -23,7 +23,7 @@ import { Wallet } from '@/features/wallet'
 
 const walletSearchSchema = z.object({
   show_history: z.boolean().optional(),
-  tab: z.enum(['topup', 'bill']).optional(),
+  tab: z.enum(['topup', 'shop', 'bill']).optional(),
 })
 
 export const Route = createFileRoute('/_authenticated/wallet/')({

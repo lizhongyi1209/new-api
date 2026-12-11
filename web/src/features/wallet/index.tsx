@@ -32,6 +32,7 @@ import { CreemConfirmDialog } from './components/dialogs/creem-confirm-dialog'
 import { PaymentConfirmDialog } from './components/dialogs/payment-confirm-dialog'
 import { TransferDialog } from './components/dialogs/transfer-dialog'
 import { RechargeFormCard } from './components/recharge-form-card'
+import { RedemptionShopPanel } from './components/redemption-shop-panel'
 import { SubscriptionPlansCard } from './components/subscription-plans-card'
 import { WalletStatsCard } from './components/wallet-stats-card'
 import { DEFAULT_DISCOUNT_RATE, PAYMENT_TYPES } from './constants'
@@ -57,7 +58,7 @@ import type {
   WaffoPayMethod,
 } from './types'
 
-export type WalletTab = 'topup' | 'bill'
+export type WalletTab = 'topup' | 'shop' | 'bill'
 
 interface WalletProps {
   initialShowHistory?: boolean
@@ -290,13 +291,19 @@ export function Wallet(props: WalletProps) {
     []
   )
 
+  const shopLink = topupInfo?.topup_link?.trim() ?? ''
+  const visibleTab = activeTab === 'shop' && !shopLink ? 'topup' : activeTab
+
   const walletTabs = (
     <Tabs
-      value={activeTab}
+      value={visibleTab}
       onValueChange={(value) => setActiveTab(value as WalletTab)}
     >
       <TabsList>
         <TabsTrigger value='topup'>{t('Recharge')}</TabsTrigger>
+        {shopLink && (
+          <TabsTrigger value='shop'>{t('Buy Redemption Code')}</TabsTrigger>
+        )}
         <TabsTrigger value='bill'>{t('Bill')}</TabsTrigger>
       </TabsList>
     </Tabs>
@@ -310,9 +317,23 @@ export function Wallet(props: WalletProps) {
           <div className='mx-auto flex w-full max-w-7xl flex-col gap-4 sm:gap-5'>
             <WalletStatsCard user={user} loading={userLoading} />
 
-            {activeTab === 'bill' ? (
-              <UserBill leading={walletTabs} />
-            ) : (
+            {visibleTab === 'bill' && <UserBill leading={walletTabs} />}
+
+            {visibleTab === 'shop' && (
+              <>
+                {walletTabs}
+                <RedemptionShopPanel
+                  shopLink={shopLink}
+                  redemptionEnabled={topupInfo?.enable_redemption !== false}
+                  redemptionCode={redemptionCode}
+                  onRedemptionCodeChange={setRedemptionCode}
+                  onRedeem={handleRedeem}
+                  redeeming={redeeming}
+                />
+              </>
+            )}
+
+            {visibleTab === 'topup' && (
               <>
                 {walletTabs}
             <div

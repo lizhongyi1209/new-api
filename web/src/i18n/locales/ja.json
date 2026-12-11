@@ -7836,6 +7836,22 @@
     "{{count}} days": "{{count}} 日",
     "Export CSV": "CSV をエクスポート",
     "Date": "日付",
-    "Failed to load data": "データの読み込みに失敗しました"
+    "Failed to load data": "データの読み込みに失敗しました",
+    "Buy Redemption Code": "引き換えコードを購入",
+    "Choose an amount and pay below, then copy the code and redeem it on the right": "下で金額を選んで支払い、コードをコピーして右側で引き換えてください",
+    "After paying, copy the code and come back to redeem it": "支払い後にコードをコピーし、このページに戻って引き換えてください",
+    "Open in new window": "新しいウィンドウで開く",
+    "Go to purchase": "購入ページへ",
+    "Redemption codes are not eligible for invoicing": "引き換えコードは請求書発行の対象外です",
+    "If you need an invoice, please contact an administrator for assistance.": "請求書が必要な場合は、管理者にお問い合わせください。",
+    "The purchase page opens in a new tab. This page stays open, so switch back after paying.": "購入ページは新しいタブで開きます。このページは開いたままなので、支払い後に戻ってください。",
+    "Paste": "貼り付け",
+    "Clipboard is empty": "クリップボードが空です",
+    "Unable to read the clipboard. Please paste manually.": "クリップボードを読み取れません。手動で貼り付けてください。",
+    "How to purchase": "購入方法",
+    "Choose an amount on the purchase page and pay": "購入ページで金額を選んで支払う",
+    "Copy the redemption code you receive": "受け取った引き換えコードをコピーする",
+    "Paste it above and click Redeem": "上に貼り付けて「引き換え」をクリックする",
+    "If payment does not work on this page, use Open in new window and come back to redeem after paying.": "このページで支払えない場合は「新しいウィンドウで開く」を使い、支払い後に戻って引き換えてください。"
   }
 }

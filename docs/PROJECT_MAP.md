@@ -318,6 +318,13 @@ Aliases: 账单, 每日消费, 消费构成, 用户账单, `/wallet?tab=bill`, `
 - Summary upkeep in `model/log.go`: consume logs record input/output tokens; refund logs add `refund_quota` without counting a request; `adjustQuotaDataForLog` writes settlement and completion-token corrections into the original request's hour.
 - Regressions: `controller/user_bill_test.go`, `model/usedata_bill_test.go`, `web/src/features/wallet/lib/__tests__/bill.test.ts`.
 
+## Wallet buy redemption code tab
+
+Aliases: 购买兑换码, 兑换码商店, 充值链接, TopUpLink, `/wallet?tab=shop`.
+
+- Frontend: `web/src/features/wallet/components/redemption-shop-panel.tsx` (desktop embeds the configured shop in a sandboxed iframe with an "open in new window" fallback; phones open it in a new tab; invoice notice; redeem card with clipboard paste). Tab wiring in `features/wallet/index.tsx`; `tab` search param in `web/src/routes/_authenticated/wallet/index.tsx`.
+- The tab only shows when the existing `TopUpLink` option (系统设置 › 充值链接, `web/src/features/system-settings/general/quota-settings-section.tsx`) is non-empty; it reaches the page as `topup_link` from `GET /api/user/topup/info` in `controller/topup.go`. Redemption reuses `hooks/use-redemption.ts` and `POST /api/user/topup`.
+
 ## Wallet order history and subscription preference
 
 Aliases: 钱包, 订单搜索, 充值记录, 订阅偏好, 仅订阅, 订阅优先, `/wallet`.

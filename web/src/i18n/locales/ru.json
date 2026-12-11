@@ -7836,6 +7836,22 @@
     "{{count}} days": "{{count}} дн.",
     "Export CSV": "Экспорт CSV",
     "Date": "Дата",
-    "Failed to load data": "Не удалось загрузить данные"
+    "Failed to load data": "Не удалось загрузить данные",
+    "Buy Redemption Code": "Купить код погашения",
+    "Choose an amount and pay below, then copy the code and redeem it on the right": "Выберите сумму и оплатите ниже, затем скопируйте код и погасите его справа",
+    "After paying, copy the code and come back to redeem it": "После оплаты скопируйте код и вернитесь, чтобы погасить его",
+    "Open in new window": "Открыть в новом окне",
+    "Go to purchase": "Перейти к покупке",
+    "Redemption codes are not eligible for invoicing": "Коды погашения не подлежат выставлению счёта",
+    "If you need an invoice, please contact an administrator for assistance.": "Если вам нужен счёт, обратитесь к администратору.",
+    "The purchase page opens in a new tab. This page stays open, so switch back after paying.": "Страница покупки откроется в новой вкладке. Эта страница останется открытой — вернитесь после оплаты.",
+    "Paste": "Вставить",
+    "Clipboard is empty": "Буфер обмена пуст",
+    "Unable to read the clipboard. Please paste manually.": "Не удалось прочитать буфер обмена. Вставьте вручную.",
+    "How to purchase": "Как купить",
+    "Choose an amount on the purchase page and pay": "Выберите сумму на странице покупки и оплатите",
+    "Copy the redemption code you receive": "Скопируйте полученный код погашения",
+    "Paste it above and click Redeem": "Вставьте его выше и нажмите «Погасить»",
+    "If payment does not work on this page, use Open in new window and come back to redeem after paying.": "Если оплата на этой странице не работает, нажмите «Открыть в новом окне» и вернитесь после оплаты."
   }
 }

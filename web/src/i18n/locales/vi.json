@@ -7836,6 +7836,22 @@
     "{{count}} days": "{{count}} ngày",
     "Export CSV": "Xuất CSV",
     "Date": "Ngày",
-    "Failed to load data": "Không tải được dữ liệu"
+    "Failed to load data": "Không tải được dữ liệu",
+    "Buy Redemption Code": "Mua mã đổi thưởng",
+    "Choose an amount and pay below, then copy the code and redeem it on the right": "Chọn mệnh giá và thanh toán bên dưới, sau đó sao chép mã và đổi ở bên phải",
+    "After paying, copy the code and come back to redeem it": "Sau khi thanh toán, sao chép mã và quay lại để đổi",
+    "Open in new window": "Mở trong cửa sổ mới",
+    "Go to purchase": "Đi mua",
+    "Redemption codes are not eligible for invoicing": "Mã đổi thưởng không được xuất hóa đơn",
+    "If you need an invoice, please contact an administrator for assistance.": "Nếu cần hóa đơn, vui lòng liên hệ quản trị viên để được hỗ trợ.",
+    "The purchase page opens in a new tab. This page stays open, so switch back after paying.": "Trang mua sẽ mở trong tab mới. Trang này vẫn được giữ, hãy quay lại sau khi thanh toán.",
+    "Paste": "Dán",
+    "Clipboard is empty": "Bộ nhớ tạm trống",
+    "Unable to read the clipboard. Please paste manually.": "Không thể đọc bộ nhớ tạm. Vui lòng dán thủ công.",
+    "How to purchase": "Cách mua",
+    "Choose an amount on the purchase page and pay": "Chọn mệnh giá trên trang mua và thanh toán",
+    "Copy the redemption code you receive": "Sao chép mã đổi thưởng nhận được",
+    "Paste it above and click Redeem": "Dán vào ô phía trên và nhấn Đổi",
+    "If payment does not work on this page, use Open in new window and come back to redeem after paying.": "Nếu không thể thanh toán trên trang này, hãy dùng Mở trong cửa sổ mới rồi quay lại đổi mã sau khi thanh toán."
   }
 }

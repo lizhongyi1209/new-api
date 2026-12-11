@@ -7836,6 +7836,22 @@
     "{{count}} days": "{{count}} jours",
     "Export CSV": "Exporter en CSV",
     "Date": "Date",
-    "Failed to load data": "Échec du chargement des données"
+    "Failed to load data": "Échec du chargement des données",
+    "Buy Redemption Code": "Acheter un code d'échange",
+    "Choose an amount and pay below, then copy the code and redeem it on the right": "Choisissez un montant et payez ci-dessous, puis copiez le code et échangez-le à droite",
+    "After paying, copy the code and come back to redeem it": "Après le paiement, copiez le code et revenez pour l'échanger",
+    "Open in new window": "Ouvrir dans une nouvelle fenêtre",
+    "Go to purchase": "Aller acheter",
+    "Redemption codes are not eligible for invoicing": "Les codes d'échange ne donnent pas lieu à une facture",
+    "If you need an invoice, please contact an administrator for assistance.": "Si vous avez besoin d'une facture, contactez un administrateur.",
+    "The purchase page opens in a new tab. This page stays open, so switch back after paying.": "La page d'achat s'ouvre dans un nouvel onglet. Cette page reste ouverte : revenez-y après le paiement.",
+    "Paste": "Coller",
+    "Clipboard is empty": "Le presse-papiers est vide",
+    "Unable to read the clipboard. Please paste manually.": "Impossible de lire le presse-papiers. Veuillez coller manuellement.",
+    "How to purchase": "Comment acheter",
+    "Choose an amount on the purchase page and pay": "Choisissez un montant sur la page d'achat et payez",
+    "Copy the redemption code you receive": "Copiez le code d'échange reçu",
+    "Paste it above and click Redeem": "Collez-le ci-dessus et cliquez sur Échanger",
+    "If payment does not work on this page, use Open in new window and come back to redeem after paying.": "Si le paiement ne fonctionne pas ici, utilisez « Ouvrir dans une nouvelle fenêtre » puis revenez échanger le code."
   }
 }

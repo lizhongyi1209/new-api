@@ -8034,6 +8034,22 @@
     "{{count}} days": "{{count}} 天",
     "Export CSV": "导出 CSV",
     "Date": "日期",
-    "Failed to load data": "数据加载失败"
+    "Failed to load data": "数据加载失败",
+    "Buy Redemption Code": "购买兑换码",
+    "Choose an amount and pay below, then copy the code and redeem it on the right": "在下方选择面额并付款，复制兑换码后在右侧兑换",
+    "After paying, copy the code and come back to redeem it": "付款后复制兑换码，回到本页兑换",
+    "Open in new window": "新窗口打开",
+    "Go to purchase": "去购买",
+    "Redemption codes are not eligible for invoicing": "兑换码不支持开具发票",
+    "If you need an invoice, please contact an administrator for assistance.": "如需发票，请联系管理员协助处理。",
+    "The purchase page opens in a new tab. This page stays open, so switch back after paying.": "购买页面会在新标签页打开，本页会保留，付款后切回来即可。",
+    "Paste": "粘贴",
+    "Clipboard is empty": "剪贴板为空",
+    "Unable to read the clipboard. Please paste manually.": "无法读取剪贴板，请手动粘贴。",
+    "How to purchase": "购买说明",
+    "Choose an amount on the purchase page and pay": "在购买页面选择面额并完成付款",
+    "Copy the redemption code you receive": "复制发放的兑换码",
+    "Paste it above and click Redeem": "粘贴到上方输入框，点击「兑换额度」",
+    "If payment does not work on this page, use Open in new window and come back to redeem after paying.": "如果本页无法付款，请点「新窗口打开」，付款后回到本页兑换。"
   }
 }

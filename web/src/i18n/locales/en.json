@@ -8034,6 +8034,22 @@
     "{{count}} days": "{{count}} days",
     "Export CSV": "Export CSV",
     "Date": "Date",
-    "Failed to load data": "Failed to load data"
+    "Failed to load data": "Failed to load data",
+    "Buy Redemption Code": "Buy Redemption Code",
+    "Choose an amount and pay below, then copy the code and redeem it on the right": "Choose an amount and pay below, then copy the code and redeem it on the right",
+    "After paying, copy the code and come back to redeem it": "After paying, copy the code and come back to redeem it",
+    "Open in new window": "Open in new window",
+    "Go to purchase": "Go to purchase",
+    "Redemption codes are not eligible for invoicing": "Redemption codes are not eligible for invoicing",
+    "If you need an invoice, please contact an administrator for assistance.": "If you need an invoice, please contact an administrator for assistance.",
+    "The purchase page opens in a new tab. This page stays open, so switch back after paying.": "The purchase page opens in a new tab. This page stays open, so switch back after paying.",
+    "Paste": "Paste",
+    "Clipboard is empty": "Clipboard is empty",
+    "Unable to read the clipboard. Please paste manually.": "Unable to read the clipboard. Please paste manually.",
+    "How to purchase": "How to purchase",
+    "Choose an amount on the purchase page and pay": "Choose an amount on the purchase page and pay",
+    "Copy the redemption code you receive": "Copy the redemption code you receive",
+    "Paste it above and click Redeem": "Paste it above and click Redeem",
+    "If payment does not work on this page, use Open in new window and come back to redeem after paying.": "If payment does not work on this page, use Open in new window and come back to redeem after paying."
   }
 }
