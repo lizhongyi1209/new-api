@@ -20,13 +20,11 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { getSelf } from '@/lib/api'
 
 import { AffiliateRewardsCard } from './components/affiliate-rewards-card'
-import { UserBill } from './components/bill/user-bill'
 import { BillingHistoryDialog } from './components/dialogs/billing-history-dialog'
 import { CreemConfirmDialog } from './components/dialogs/creem-confirm-dialog'
 import { PaymentConfirmDialog } from './components/dialogs/payment-confirm-dialog'
@@ -58,18 +56,12 @@ import type {
   WaffoPayMethod,
 } from './types'
 
-export type WalletTab = 'topup' | 'shop' | 'bill'
-
 interface WalletProps {
   initialShowHistory?: boolean
-  initialTab?: WalletTab
 }
 
 export function Wallet(props: WalletProps) {
   const { t } = useTranslation()
-  const [activeTab, setActiveTab] = useState<WalletTab>(
-    props.initialTab ?? 'topup'
-  )
   const [user, setUser] = useState<UserWalletData | null>(null)
   const [userLoading, setUserLoading] = useState(true)
   const [topupAmount, setTopupAmount] = useState(0)
@@ -291,23 +283,17 @@ export function Wallet(props: WalletProps) {
     []
   )
 
+  // With no online payment configured, the top-up area becomes the
+  // redemption code shop: buy on the embedded page, then redeem beside it.
   const shopLink = topupInfo?.topup_link?.trim() ?? ''
-  const visibleTab = activeTab === 'shop' && !shopLink ? 'topup' : activeTab
-
-  const walletTabs = (
-    <Tabs
-      value={visibleTab}
-      onValueChange={(value) => setActiveTab(value as WalletTab)}
-    >
-      <TabsList>
-        <TabsTrigger value='topup'>{t('Recharge')}</TabsTrigger>
-        {shopLink && (
-          <TabsTrigger value='shop'>{t('Buy Redemption Code')}</TabsTrigger>
-        )}
-        <TabsTrigger value='bill'>{t('Bill')}</TabsTrigger>
-      </TabsList>
-    </Tabs>
+  const hasOnlineTopup = Boolean(
+    topupInfo?.enable_online_topup ||
+      topupInfo?.enable_stripe_topup ||
+      topupInfo?.enable_creem_topup ||
+      topupInfo?.enable_waffo_topup ||
+      topupInfo?.enable_waffo_pancake_topup
   )
+  const showRedemptionShop = shopLink !== '' && !hasOnlineTopup
 
   return (
     <>
@@ -317,11 +303,8 @@ export function Wallet(props: WalletProps) {
           <div className='mx-auto flex w-full max-w-7xl flex-col gap-4 sm:gap-5'>
             <WalletStatsCard user={user} loading={userLoading} />
 
-            {visibleTab === 'bill' && <UserBill leading={walletTabs} />}
-
-            {visibleTab === 'shop' && (
+            {showRedemptionShop ? (
               <>
-                {walletTabs}
                 <RedemptionShopPanel
                   shopLink={shopLink}
                   redemptionEnabled={topupInfo?.enable_redemption !== false}
@@ -330,12 +313,14 @@ export function Wallet(props: WalletProps) {
                   onRedeem={handleRedeem}
                   redeeming={redeeming}
                 />
+                <SubscriptionPlansCard
+                  topupInfo={topupInfo}
+                  onAvailabilityChange={handleSubscriptionAvailabilityChange}
+                  userQuota={user?.quota}
+                  onPurchaseSuccess={fetchUser}
+                />
               </>
-            )}
-
-            {visibleTab === 'topup' && (
-              <>
-                {walletTabs}
+            ) : (
             <div
               className={
                 showSubscriptionPanel
@@ -384,6 +369,7 @@ export function Wallet(props: WalletProps) {
                 onPurchaseSuccess={fetchUser}
               />
             </div>
+            )}
 
             <AffiliateRewardsCard
               user={user}
@@ -394,8 +380,6 @@ export function Wallet(props: WalletProps) {
               }
               loading={affiliateLoading}
             />
-              </>
-            )}
           </div>
         </SectionPageLayout.Content>
       </SectionPageLayout>

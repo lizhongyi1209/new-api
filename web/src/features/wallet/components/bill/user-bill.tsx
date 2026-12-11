@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -70,13 +70,8 @@ function SummaryCard(props: { title: string; value: string; lines: SummaryLine[]
   )
 }
 
-/** The wallet's bill tab: net daily spending and where it went. */
-interface UserBillProps {
-  /** Shown first in the toolbar row, e.g. the wallet's tab switch */
-  leading?: ReactNode
-}
-
-export function UserBill(props: UserBillProps) {
+/** The wallet bill page: net daily spending and where it went. */
+export function UserBill() {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const [rangeDays, setRangeDays] = useState<BillRangeDays>(7)
@@ -157,7 +152,6 @@ export function UserBill(props: UserBillProps) {
     <div className='flex flex-col gap-4'>
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <div className='flex flex-wrap items-center gap-2'>
-        {props.leading}
         <Tabs
           value={String(rangeDays)}
           onValueChange={(value) => {

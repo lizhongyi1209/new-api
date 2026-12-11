@@ -16,11 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 import { z } from 'zod'
 
 import { Wallet } from '@/features/wallet'
 
+// `tab` is kept so old links keep working: the bill moved to its own page
+// and the redemption shop is part of the top-up area.
 const walletSearchSchema = z.object({
   show_history: z.boolean().optional(),
   tab: z.enum(['topup', 'shop', 'bill']).optional(),
@@ -29,9 +31,14 @@ const walletSearchSchema = z.object({
 export const Route = createFileRoute('/_authenticated/wallet/')({
   component: RouteComponent,
   validateSearch: walletSearchSchema,
+  beforeLoad: ({ search }) => {
+    if (search.tab === 'bill') {
+      throw redirect({ to: '/wallet/bill' })
+    }
+  },
 })
 
 function RouteComponent() {
-  const { show_history, tab } = Route.useSearch()
-  return <Wallet initialShowHistory={show_history} initialTab={tab} />
+  const { show_history } = Route.useSearch()
+  return <Wallet initialShowHistory={show_history} />
 }
