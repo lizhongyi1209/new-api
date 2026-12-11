@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { Link, useLocation } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
 import { type ReactNode, useState, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
 import {
@@ -118,6 +119,21 @@ function NavBadge({ children }: { children: ReactNode }) {
 }
 
 /**
+ * Red unread dot: at the end of the row, or on the icon's corner when the
+ * sidebar is collapsed to icons.
+ */
+function NavDot() {
+  const { t } = useTranslation()
+  return (
+    <span
+      role='status'
+      aria-label={t('Unread')}
+      className='pointer-events-none absolute top-1/2 right-2.5 size-2 -translate-y-1/2 rounded-full bg-red-500 group-data-[collapsible=icon]:top-1 group-data-[collapsible=icon]:right-1 group-data-[collapsible=icon]:translate-y-0'
+    />
+  )
+}
+
+/**
  * Sidebar menu link item
  */
 function SidebarMenuLink({ item, href }: { item: NavLink; href: string }) {
@@ -139,6 +155,7 @@ function SidebarMenuLink({ item, href }: { item: NavLink; href: string }) {
         <span className='min-w-0 flex-1 truncate'>{item.title}</span>
         {item.badge && <NavBadge>{item.badge}</NavBadge>}
       </SidebarMenuButton>
+      {item.dot && <NavDot />}
     </SidebarMenuItem>
   )
 }

@@ -25,6 +25,8 @@ import type { TFunction } from 'i18next'
 type BaseNavItem = {
   title: string
   badge?: string
+  /** Shows a red dot, e.g. for unread content behind the entry */
+  dot?: boolean
   icon?: React.ElementType
   activeUrls?: (LinkProps['to'] | (string & {}))[]
   configUrls?: (LinkProps['to'] | (string & {}))[]
@@ -115,6 +117,8 @@ export type SidebarViewParent = {
 export type SidebarBadges = {
   /** Task models whose price needs attention, on the entries leading to model pricing */
   modelPricing?: string
+  /** Whether the user has unread site announcements */
+  siteAnnouncements?: boolean
 }
 
 /**

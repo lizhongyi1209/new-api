@@ -8102,6 +8102,13 @@
     "Download image from upstream": "Download image from upstream",
     "Upload image to storage": "Upload image to storage",
     "Download video from upstream": "Download video from upstream",
-    "Upload video to storage": "Upload video to storage"
+    "Upload video to storage": "Upload video to storage",
+    "Site Announcements": "Site Announcements",
+    "{{count}} new announcement(s)": "{{count}} new announcement(s)",
+    "Mark as read": "Mark as read",
+    "View {{count}} more": "View {{count}} more",
+    "No site announcements yet": "No site announcements yet",
+    "New": "New",
+    "Unread": "Unread"
   }
 }

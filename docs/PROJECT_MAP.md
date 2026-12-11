@@ -510,6 +510,15 @@ Aliases: MJ, Midjourney, 腾讯云 MJ, VOD 生图, `mj-v8.2`, `/async/v1/generat
 - Billing is per task, not per image: one task always returns four images for a single charge. The price tier (1k or 2k) is decided by the prompt's `--hd` flag and is only known from the upstream `Output.Usage.SpecificationUsages` entry (`MJv8.2_1k` / `MJv8.2_2k`). `OutputConfig.Resolution` is accepted and echoed by the API but has no effect on the MJ tier, so it is never used for pricing. Settlement exposes the reported tier to the billing expression as `_upstream_resolution_tier` in `service/task_billing.go`.
 - Upstream facts pinned by tests: `CreateTime`/`FinishTime` live on the outer `DescribeTaskDetail` object, not inside `AigcImageTask`; `FileType` is empty so the format comes from the URL suffix; there is no request parameter for image count. Regression coverage: `pkg/tencentvod/client_test.go`, `service/generate_image_vodmj_test.go`.
 
+## Site announcements
+
+Aliases: 站点公告, 系统公告, 公告, 时间线, announcements, timeline, 公告弹窗, 未读红点.
+
+- The administrator's timeline announcements (`status.announcements`, edited in the existing settings) are shown at `/announcements` (`web/src/routes/_authenticated/announcements/index.tsx`, page `web/src/features/announcements/index.tsx`) under the sidebar "General" group (`hooks/use-sidebar-data.ts`). The header bell and its Notice tab were removed.
+- Read state: `features/announcements/use-site-announcements.ts` over the persisted browser store `stores/notification-store.ts` (keys compatible with the old bell). Opening the page marks all read.
+- Unread popup on arrival: `features/announcements/components/announcement-popup.tsx`, mounted in `components/layout/components/authenticated-layout.tsx`; "Close" hides it for the browser session until a newer announcement. Sidebar red dot: `dot` on nav items (`components/layout/types.ts`, `nav-group.tsx`), fed by `SidebarBadges.siteAnnouncements` in `hooks/use-sidebar-view.ts`.
+- Test: `features/announcements/__tests__/use-site-announcements.test.ts`.
+
 ## Request timing observability (log details)
 
 Aliases: 请求耗时分析, 分段耗时, 日志耗时, Responses 耗时, 首字耗时, 上游耗时, 转存耗时, SSE 耗时, `/v1/responses`, responses timing, video timing.

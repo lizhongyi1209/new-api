@@ -8102,6 +8102,13 @@
     "Download image from upstream": "从上游下载图片",
     "Upload image to storage": "上传图片到存储",
     "Download video from upstream": "从上游下载视频",
-    "Upload video to storage": "上传视频到存储"
+    "Upload video to storage": "上传视频到存储",
+    "Site Announcements": "站点公告",
+    "{{count}} new announcement(s)": "{{count}} 条新公告",
+    "Mark as read": "标为已读",
+    "View {{count}} more": "查看其余 {{count}} 条",
+    "No site announcements yet": "暂无站点公告",
+    "New": "新",
+    "Unread": "未读"
   }
 }
