@@ -89,6 +89,11 @@ const OmniFlashVideoPlugin = "omni-flash-video"
 // DashScope paths, answering queries with the provider's own task reply.
 const HappyWanVideoPlugin = "happywan-video"
 
+// SeedAudioPlugin serves Seed Audio 1.5 on a Task Plugin channel at the
+// ModelArk synchronous audio path; its reply's files are moved into the
+// request's result storage before the client receives them.
+const SeedAudioPlugin = "tokenmart-seed-audio"
+
 // PluginKeepsPollResponse reports an uploaded plugin whose public query
 // renders the provider's latest poll response, as the built-in adaptor it
 // replaced did or as its vendor-format query route does, so polling stores

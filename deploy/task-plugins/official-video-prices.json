@@ -46,5 +46,9 @@
   "happywan-prime": {
     "plugin_key": "happywan-video",
     "billing_expr": "u(\"resolution\") == \"480P\" ? tier(\"480P\", u(\"input_seconds\") * 0.27 + u(\"output_seconds\") * 0.45) : u(\"resolution\") == \"720P\" ? tier(\"720P\", u(\"input_seconds\") * 0.54 + u(\"output_seconds\") * 0.9) : tier(\"1080P\", u(\"input_seconds\") * 1.08 + u(\"output_seconds\") * 1.8)"
+  },
+  "dola-seed-audio-1-5-261128": {
+    "plugin_key": "tokenmart-seed-audio",
+    "billing_expr": "u(\"task\") == \"t2a\" ? tier(\"t2a\", u(\"seconds\") * 0.0166667) : u(\"task\") == \"reference\" ? tier(\"reference\", u(\"seconds\") * 0.0166667) : u(\"task\") == \"reference_video\" ? tier(\"reference_video\", u(\"seconds\") * 0.1) : u(\"task\") == \"dubbing\" ? tier(\"dubbing\", u(\"seconds\") * 0.0666667) : tier(\"separate\", u(\"seconds\") * 0.0058333)"
   }
 }

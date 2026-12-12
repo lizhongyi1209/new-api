@@ -615,6 +615,15 @@ Aliases: HappyWan, happywan, happywan-prime, 阿里 HappyWan, Wan 4.0, happywan-
 - Checks: `node deploy/task-plugins/happywan-video/verify.mjs`; price/usage cases in `plugins/official_video_plugin_test.go`.
 - Public reference draft: `docs/api-site/pages/video-happywan.html`.
 
+## Seed Audio 1.5 audio generation
+
+Aliases: Seed Audio, Seed-Audio-1.5, dola-seed-audio-1-5-261128, 音频生成, 文生音频, 视频配音, 视频翻配, 音频分轨, tokenmart-seed-audio, `/api/v3/contents/generations`.
+
+- Served by the uploaded task plugin `deploy/task-plugins/tokenmart-seed-audio/plugin.js` on a type-62 Task Plugin channel (`setting.task_plugin_key = tokenmart-seed-audio`, TokenMart base URL `https://model.service-inference.ai`, path `/api/v3/contents/generations`, no `/v1`). The upstream is synchronous: the route declares `retainResult: false` and `parseSubmitResponse` returns an immediate SUCCESS, so there is no task to query. The plugin forwards Ark's body unchanged and answers in Ark's envelope with the gateway task id as `id`; upstream 4xx errors keep Ark's `code` (TokenMart's `upstream_code`), `message` and `param`.
+- Billing: usage schema `seconds` by `task` (`t2a`, `reference`, `reference_video`, `dubbing`, `separate`, derived from the content roles; a reference video makes the video scene). Reserves 360 s (separation 2160 s) and settles on `usage.duration_ms` (separation: the sum of all tracks). CNY expression: `deploy/task-plugins/official-video-prices.json` (`dola-seed-audio-1-5-261128`).
+- Result storage: `service.StoreSeedAudioOutputs` (`service/seed_audio_output.go`), called from `relay/relay_task.go` for `constant.SeedAudioPlugin`, moves every audio, subtitle and dubbed-video link into the request's R2/OSS storage (token 结果存储, else channel strategy); a storage failure keeps the vendor links.
+- Checks: `router/seed_audio_plugin_e2e_test.go`, `service/seed_audio_output_test.go`, usage cases in `plugins/official_video_plugin_test.go`.
+
 ## Seedance video generation
 
 Aliases: Seedance 视频, Seedance task, 查询视频任务, `/v1/video/generations`, TokenMartSeedance, ServiceInference video, Seedance MAX, `/v2/video/generate`.

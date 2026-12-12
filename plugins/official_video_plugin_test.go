@@ -17,7 +17,7 @@ func TestOfficialVideoPluginsExposePricesAndNormalizeProviderUsage(t *testing.T)
 	raw, err := os.ReadFile("../deploy/task-plugins/official-video-prices.json")
 	require.NoError(t, err)
 	require.NoError(t, json.Unmarshal(raw, &prices))
-	require.Len(t, prices, 12)
+	require.Len(t, prices, 13)
 	plugins := map[string]*jsplugin.LoadedPlugin{}
 	for model, price := range prices {
 		plugin := plugins[price.Key]
@@ -46,6 +46,8 @@ func TestOfficialVideoPluginsExposePricesAndNormalizeProviderUsage(t *testing.T)
 		{"happywan output without reference video", "happywan", "{}", `{"usage":{"output_video_duration":2,"input_video_duration":0,"SR":480}}`, `{"output_seconds":2,"input_seconds":0,"resolution":"480P"}`},
 		{"happywan prime fractional edit durations", "happywan-prime", "{}", `{"usage":{"output_video_duration":4.8,"input_video_duration":5,"SR":720}}`, `{"output_seconds":4.8,"input_seconds":5,"resolution":"720P"}`},
 		{"happywan missing output duration retains reservation", "happywan", "{}", `{"usage":{"SR":480}}`, "null"},
+		{"seed audio settles on the billed duration", "dola-seed-audio-1-5-261128", "{}", `{"usage":{"duration_ms":3080,"final_duration_ms":2870}}`, `{"seconds":3.08}`},
+		{"seed audio without usage retains reservation", "dola-seed-audio-1-5-261128", "{}", `{"content":{"audios":[]}}`, "null"},
 	}
 	for _, v := range tests {
 		t.Run(v.name, func(t *testing.T) {

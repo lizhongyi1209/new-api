@@ -708,26 +708,19 @@ func UploadBase64ImageToR2(mimeType, base64Data string) (string, error) {
 }
 
 func cacheVideoOutputToR2(ctx context.Context, sourceURL string, httpClient *http.Client, headers http.Header) (string, error) {
-	client, _ := getR2Client()
-	bucket := strings.TrimSpace(os.Getenv("R2_BUCKET"))
-	publicBase := normalizeHTTPBaseURL(os.Getenv("R2_PUBLIC_BASE_URL"))
-	if bucket == "" || publicBase == "" {
-		return "", fmt.Errorf("missing R2_BUCKET or R2_PUBLIC_BASE_URL")
-	}
-	return cacheVideoOutput(ctx, sourceURL, httpClient, headers, client, bucket, publicBase, "R2")
-}
-
-func cacheVideoOutputToOSS(ctx context.Context, source string, httpClient *http.Client, headers http.Header) (string, error) {
-	client, _, err := getAliyunOSSClient()
+	uploader, bucket, publicBase, provider, err := outputStorageTarget(dto.ImageOutputStrategyR2)
 	if err != nil {
 		return "", err
 	}
-	bucket := strings.TrimSpace(firstNonEmptyEnv("ALIYUN_OSS_BUCKET", "OSS_BUCKET"))
-	publicBase := normalizeHTTPBaseURL(firstNonEmptyEnv("ALIYUN_OSS_PUBLIC_BASE_URL", "OSS_PUBLIC_BASE_URL"))
-	if bucket == "" || publicBase == "" {
-		return "", fmt.Errorf("missing Aliyun OSS config: require ALIYUN_OSS_BUCKET and ALIYUN_OSS_PUBLIC_BASE_URL")
+	return cacheVideoOutput(ctx, sourceURL, httpClient, headers, uploader, bucket, publicBase, provider)
+}
+
+func cacheVideoOutputToOSS(ctx context.Context, source string, httpClient *http.Client, headers http.Header) (string, error) {
+	uploader, bucket, publicBase, provider, err := outputStorageTarget(dto.ImageOutputStrategyOSS)
+	if err != nil {
+		return "", err
 	}
-	return cacheVideoOutput(ctx, source, httpClient, headers, client, bucket, publicBase, "Aliyun OSS")
+	return cacheVideoOutput(ctx, source, httpClient, headers, uploader, bucket, publicBase, provider)
 }
 
 func cacheVideoOutput(ctx context.Context, source string, httpClient *http.Client, headers http.Header, uploader objectUploader, bucket, publicBase, provider string) (string, error) {
@@ -842,27 +835,35 @@ func cacheVideoOutput(ctx context.Context, source string, httpClient *http.Clien
 		return "", fmt.Errorf("unsupported video content type: %s", contentType)
 	}
 
-	tempFile, err := os.CreateTemp("", "video-output-*")
+	return storeOutputObject(ctx, sourceBody, maxVideoOutputBytes, "video", ext, contentType, uploader, bucket, publicBase, provider)
+}
+
+// storeOutputObject buffers one generated file and uploads it under the
+// output/ prefix of the bucket, returning its public URL. kind names the file
+// in errors ("video", "audio"). The transfer recorded on ctx, when any,
+// receives the size and the download and upload times.
+func storeOutputObject(ctx context.Context, sourceBody io.Reader, maxBytes int64, kind, ext, contentType string, uploader objectUploader, bucket, publicBase, provider string) (string, error) {
+	tempFile, err := os.CreateTemp("", kind+"-output-*")
 	if err != nil {
-		return "", fmt.Errorf("create video output temp file: %w", err)
+		return "", fmt.Errorf("create %s output temp file: %w", kind, err)
 	}
 	tempPath := tempFile.Name()
 	defer os.Remove(tempPath)
 	defer tempFile.Close()
 
 	downloadStartedAt := time.Now()
-	written, err := io.Copy(tempFile, io.LimitReader(sourceBody, maxVideoOutputBytes+1))
+	written, err := io.Copy(tempFile, io.LimitReader(sourceBody, maxBytes+1))
 	if err != nil {
-		return "", fmt.Errorf("read video output: %w", err)
+		return "", fmt.Errorf("read %s output: %w", kind, err)
 	}
-	if written > maxVideoOutputBytes {
-		return "", fmt.Errorf("video output exceeds %d bytes", maxVideoOutputBytes)
+	if written > maxBytes {
+		return "", fmt.Errorf("%s output exceeds %d bytes", kind, maxBytes)
 	}
 	if written == 0 {
-		return "", fmt.Errorf("video output is empty")
+		return "", fmt.Errorf("%s output is empty", kind)
 	}
 	if _, err := tempFile.Seek(0, io.SeekStart); err != nil {
-		return "", fmt.Errorf("rewind video output: %w", err)
+		return "", fmt.Errorf("rewind %s output: %w", kind, err)
 	}
 
 	downloadDuration := time.Since(downloadStartedAt)
@@ -878,7 +879,7 @@ func cacheVideoOutput(ctx context.Context, source string, httpClient *http.Clien
 		CacheControl:  aws.String("public, max-age=31536000, immutable"),
 	})
 	if err != nil {
-		return "", fmt.Errorf("upload video output to %s: %w", provider, err)
+		return "", fmt.Errorf("upload %s output to %s: %w", kind, provider, err)
 	}
 	if transfer, ok := ctx.Value(videoOutputTransferKey{}).(*VideoOutputTransfer); ok && transfer != nil {
 		transfer.Bytes = written

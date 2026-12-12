@@ -35,6 +35,7 @@ import (
 	"github.com/QuantumNous/new-api/types"
 	"github.com/gin-gonic/gin"
 	"github.com/shopspring/decimal"
+	"github.com/tidwall/gjson"
 )
 
 type TaskSubmitResult struct {
@@ -599,6 +600,20 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 	}
 	if parsedResponse == nil && info.ChannelType == constant.ChannelTypeTaskPlugin {
 		return nil, service.TaskErrorWrapperLocal(fmt.Errorf("task plugin returned no parsed response"), "plugin_submit_response_invalid", http.StatusBadGateway)
+	}
+	// Seed Audio links to the vendor's 24-hour storage; the client receives
+	// links to the request's own result storage instead. A storage failure
+	// keeps the vendor links, as image storage does.
+	if platform == constant.SeedAudioPlugin && parsedResponse != nil && parsedResponse.Immediate != nil &&
+		model.TaskStatus(parsedResponse.Immediate.Status) == model.TaskStatusSuccess {
+		stored, storeErr := service.StoreSeedAudioOutputs(c.Request.Context(), taskData, info.ChannelOtherSettings.ImageOutputStrategy, info.ChannelSetting.Proxy)
+		if storeErr != nil {
+			logger.LogError(c, "seed audio output storage failed, keeping upstream links: "+storeErr.Error())
+		} else {
+			taskData = stored
+			parsedResponse.TaskData = stored
+			parsedResponse.Immediate.Url = gjson.GetBytes(stored, "content.audios.0.url").String()
+		}
 	}
 
 	// 11. 提交后计费调整：让适配器根据上游实际返回调整 OtherRatios
