@@ -1,7 +1,7 @@
 {
   "title": "O1Key API 对接文档",
   "brand": "O1Key",
-  "tagline": "图像与视频生成接口。统一 Bearer 鉴权，异步任务提交后按任务 ID 轮询结果。",
+  "tagline": "图像、视频与音频生成接口。统一 Bearer 鉴权，异步任务提交后按任务 ID 轮询结果，音频接口同步返回。",
   "auth": "Authorization: Bearer <API Key>",
   "base_urls": [
     {"name": "主地址", "url": "https://api.o1key.com"}
@@ -9,6 +9,7 @@
   "groups": [
     {"label": "对接指南", "pages": ["temporary-upload"]},
     {"label": "图像", "pages": ["image-v2", "image-gpt-image", "image-nano-banana", "image-seedream", "image-minimax", "image-midjourney", "image-kling"]},
-    {"label": "视频", "pages": ["seedance", "sd-video", "minimax-h3", "wan3", "video-happywan", "gemini-omni", "omni-flash", "grok-video", "kling-4", "kling-3"]}
+    {"label": "视频", "pages": ["seedance", "sd-video", "minimax-h3", "wan3", "video-happywan", "gemini-omni", "omni-flash", "grok-video", "kling-4", "kling-3"]},
+    {"label": "音频", "pages": ["audio-seed-audio"]}
   ]
 }

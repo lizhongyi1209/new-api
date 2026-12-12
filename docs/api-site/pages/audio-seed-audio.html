@@ -1,0 +1,269 @@
+<doc-page slug="audio-seed-audio" nav="Seed Audio 1.5" title="Seed Audio 1.5 音频生成（方舟官方格式）" kind="reference">
+<doc-summary>字节 Seed Audio 1.5：文生音频（人声、音效、音乐），参考音频 / 图片 / 视频生音频，视频翻译配音，音频分轨。一次请求同步返回结果，单次最长 360 秒。接口与火山方舟官方格式一致，把 Base URL 和 API Key 换成本站即可。</doc-summary>
+<doc-flow>
+<step title="提交请求">POST <code>/api/v3/contents/generations</code>，请求体为方舟官方格式</step>
+<step title="等待返回">同一个请求直接返回结果，视频配音可能需要数分钟</step>
+<step title="下载结果">读取 <code>content.audios[].url</code>（以及字幕、视频链接），及时下载保存</step>
+</doc-flow>
+<doc-simple>
+<section class="what"><h3>这个接口做什么？</h3><p>用 Seed Audio 1.5 生成声音：根据文字生成对白、音效和音乐；参考一段声音的音色、一张图片的场景或一段视频的画面来生成声音；把视频翻译配音成另一种语言；把一段音频拆成人声、音效、背景音等分轨。请求和返回与火山方舟官方接口一致，已经按官方文档写好的代码只需换 Base URL 和 API Key。接口是<b>同步</b>的：发出请求后等待，同一个请求直接返回结果。</p></section>
+<section class="needs"><h3>你需要提供的信息</h3><dl class="fields">
+<div><dt>模型</dt><dd><code>model</code>：<code>dola-seed-audio-1-5-261128</code>。</dd></div>
+<div><dt>内容</dt><dd><code>content</code> 数组：文字描述（<code>text</code>），以及可选的参考音频、图片、视频。任务类型由素材的 <code>role</code> 决定，见<a href="#h-seed-audio-tasks">任务类型</a>。</dd></div>
+<div><dt>输出格式（可选）</dt><dd><code>output_format</code>：<code>wav</code>（默认）、<code>mp3</code>、<code>pcm</code>、<code>ogg_opus</code>。</dd></div>
+<div><dt>字幕（可选）</dt><dd><code>include</code> 加 <code>subtitles.srt</code> 或 <code>subtitles.jsonl</code> 同时返回字幕。</dd></div>
+</dl></section>
+<section class="needs"><h3>怎么拿到结果</h3><dl class="fields">
+<div><dt>音频</dt><dd><code>content.audios[].url</code>，分轨时每条音轨一项，并带 <code>type</code> 和 <code>description</code>。</dd></div>
+<div><dt>字幕与视频</dt><dd>请求了才有：<code>content.subtitles</code>、<code>content.subtitles_source</code>、<code>content.video_url</code>。</dd></div>
+<div><dt>时长</dt><dd><code>usage.duration_ms</code> 为计费时长（毫秒）。</dd></div>
+</dl></section>
+<section class="needs"><h3>注意</h3><dl class="fields">
+<div><dt>超时</dt><dd>视频配音、长音频可能需要数分钟才返回，客户端超时请设为 <b>15 分钟以上</b>，并使用 <code>https://api.o1key.com</code>。</dd></div>
+<div><dt>保存结果</dt><dd>返回的链接请尽快下载保存，不要把它作为长期存储。</dd></div>
+</dl></section>
+</doc-simple>
+<doc-agent>
+<ol>
+<li>POST <code>/api/v3/contents/generations</code>，<code>model</code> 为 <code>dola-seed-audio-1-5-261128</code>，请求体按方舟官方格式，不要加 <code>stream</code>。</li>
+<li>HTTP 客户端超时设为 15 分钟以上；请求是同步的，不要轮询，也不要在等待中重复提交。</li>
+<li>成功（HTTP 200）：把 <code>content.audios[].url</code> 返回给用户；请求了字幕或视频时一并返回 <code>content.subtitles</code>、<code>content.video_url</code>。</li>
+<li>失败（HTTP 4xx/5xx）：把 <code>error.code</code> 和 <code>error.message</code> 告诉用户。4xx 是请求或素材问题，修改后再提交；不要自动重试 4xx。</li>
+</ol>
+</doc-agent>
+
+<doc-endpoint id="seed-audio-create" title="生成音频" returns="音频结果（同步）">
+<doc-route method="POST" path="/api/v3/contents/generations"></doc-route>
+<doc-main>
+<p>请求体与火山方舟官方 Seed Audio 1.5 接口相同。请求同步返回：成功时直接返回音频链接，失败时返回错误，没有任务查询接口。</p>
+
+        <h3 id="h-seed-audio-headers" class="sub">请求头</h3>
+        <table>
+          <tr><th>请求头</th><th>必填</th><th>说明</th></tr>
+          <tr><td><code>Authorization</code></td><td>是</td><td><code>Bearer &lt;API Key&gt;</code>。令牌需选择包含该模型的分组（控制台显示为「Seed Audio 官方」）。</td></tr>
+          <tr><td><code>Content-Type</code></td><td>是</td><td><code>application/json</code>。</td></tr>
+        </table>
+
+        <h3 id="h-seed-audio-models" class="sub">模型</h3>
+        <table>
+          <tr><th>模型</th><th>说明</th></tr>
+          <tr><td><code>dola-seed-audio-1-5-261128</code></td><td>Seed Audio 1.5。</td></tr>
+        </table>
+
+        <h3 id="h-seed-audio-tasks" class="sub">任务类型</h3>
+        <p>一次请求只做一种任务，任务类型由 <code>content</code> 中素材的 <code>role</code> 决定：</p>
+        <table>
+          <tr><th>任务</th><th><code>content</code> 组成</th><th>说明</th></tr>
+          <tr><td>文生音频</td><td>1 条 <code>text</code></td><td>根据描述生成对白、音效、音乐。</td></tr>
+          <tr><td>参考音频生音频</td><td><code>text</code> + 1–6 条 <code>audio_url</code>（<code>reference_audio</code>）</td><td>沿用参考声音的音色。多段参考音频在提示词中按顺序写作「@Audio 1」「@Audio 2」。</td></tr>
+          <tr><td>参考图片生音频</td><td><code>text</code> + 1 条 <code>image_url</code>（<code>reference_image</code>）</td><td>按图片场景生成声音。图片不能和音频、视频同时使用。</td></tr>
+          <tr><td>参考视频生音频</td><td><code>text</code> + 1 条 <code>video_url</code>（<code>reference_video</code>），可再加 <code>reference_audio</code></td><td>为视频配上对白、音效和音乐。</td></tr>
+          <tr><td>视频翻译配音</td><td>1 条 <code>video_url</code>（<code>dubbing_video</code>）+ <code>dubbing_config</code></td><td>把视频中的人声翻译成目标语言并配音。不能带 <code>text</code>、图片或音频。输出时长等于输入视频时长。</td></tr>
+          <tr><td>音频分轨</td><td><code>text</code> + 1 条 <code>audio_url</code>（<code>separate_audio</code>）</td><td>按描述把音频拆成人声、音效、背景音等分轨，每条音轨单独返回。</td></tr>
+        </table>
+
+        <h3 id="h-seed-audio-params" class="sub">请求参数</h3>
+        <table>
+          <tr><th>字段</th><th>类型</th><th>必填</th><th>说明</th></tr>
+          <tr><td><code>model</code></td><td>string</td><td>是</td><td><code>dola-seed-audio-1-5-261128</code>。</td></tr>
+          <tr><td><code>content</code></td><td>array</td><td>是</td><td>文字与素材，见下方 <a href="#h-seed-audio-content"><code>content</code> 元素</a>。</td></tr>
+          <tr><td><code>output_format</code></td><td>string</td><td>否</td><td><code>wav</code>（默认）、<code>mp3</code>、<code>pcm</code>、<code>ogg_opus</code>。</td></tr>
+          <tr><td><code>audio_config.sample_rate</code></td><td>integer</td><td>否</td><td>采样率：<code>8000</code>、<code>16000</code>、<code>24000</code>、<code>32000</code>、<code>44100</code>（默认）、<code>48000</code>。<code>ogg_opus</code> 只支持 <code>48000</code>。</td></tr>
+          <tr><td><code>audio_config.speech_rate</code></td><td>integer</td><td>否</td><td>语速，-50 到 100，默认 0。视频配音和分轨不支持。</td></tr>
+          <tr><td><code>audio_config.loudness_rate</code></td><td>integer</td><td>否</td><td>音量，-50 到 100，默认 0。视频配音和分轨不支持。</td></tr>
+          <tr><td><code>audio_config.pitch_rate</code></td><td>integer</td><td>否</td><td>音高，-12 到 12，默认 0。视频配音和分轨不支持。</td></tr>
+          <tr><td><code>include</code></td><td>string[]</td><td>否</td><td>额外返回的内容：<code>subtitles.srt</code>、<code>subtitles.jsonl</code>（字幕，文生音频、参考生音频、视频配音可用）；<code>subtitles_source.srt</code>、<code>subtitles_source.jsonl</code>（原语言字幕，仅视频配音）；<code>video_url</code>（合成好声音的视频，仅参考视频生音频和视频配音）。</td></tr>
+          <tr><td><code>dubbing_config.target_language</code></td><td>string</td><td>配音时必填</td><td>目标语言代码，如 <code>zh</code>、<code>en</code>、<code>ja</code>、<code>fr</code>、<code>es-MX</code>、<code>pt-BR</code>，官方支持 30 种。</td></tr>
+          <tr><td><code>dubbing_config.custom_subtitle</code></td><td>object</td><td>否</td><td>自定义字幕 <code>{"format": "srt", "url": "..."}</code>，不能和 <code>glossaries</code> 同时使用。</td></tr>
+          <tr><td><code>dubbing_config.glossaries</code></td><td>array</td><td>否</td><td>术语表，最多 20 组 <code>{"source": "...", "target": "..."}</code>。</td></tr>
+          <tr><td><code>dubbing_config.dialogue_enhancement</code></td><td>string</td><td>否</td><td>人声增强：<code>off</code>（默认）、<code>low</code>、<code>medium</code>、<code>high</code>。</td></tr>
+          <tr><td><code>watermark</code></td><td>boolean</td><td>否</td><td>是否加水印，默认 <code>false</code>。</td></tr>
+        </table>
+        <p>没有时长参数：生成时长由提示词决定，可以在提示词里用 <code>[1.4s:7.4s]</code> 这样的时间标记安排内容。单次输出最长 360 秒，分轨最多 6 条音轨、每条最长 360 秒。</p>
+
+        <h3 id="h-seed-audio-content" class="sub"><code>content</code> 元素</h3>
+        <table>
+          <tr><th>元素</th><th>格式</th><th>限制</th></tr>
+          <tr><td>文字</td><td><code>{"type": "text", "text": "..."}</code></td><td>每次 1 条，最长 10000 字符。视频配音不能带文字。</td></tr>
+          <tr><td>音频</td><td><code>{"type": "audio_url", "audio_url": {"url": "..."}, "role": "reference_audio"}</code>，分轨时 <code>role</code> 为 <code>separate_audio</code></td><td>参考音频：WAV 或 MP3，每段 2–30 秒，最多 6 段、合计 180 秒，单个不超过 15MB。分轨音频：2–360 秒，不超过 90MB。</td></tr>
+          <tr><td>图片</td><td><code>{"type": "image_url", "image_url": {"url": "..."}, "role": "reference_image"}</code></td><td>最多 1 张。JPEG、PNG、WEBP、BMP、TIFF、GIF、HEIC、HEIF。</td></tr>
+          <tr><td>视频</td><td><code>{"type": "video_url", "video_url": {"url": "..."}, "role": "reference_video"}</code>，配音时 <code>role</code> 为 <code>dubbing_video</code></td><td>MP4 或 MOV，360p–1080p，4–360 秒，12–60fps，不超过 200MB。</td></tr>
+        </table>
+        <ul>
+          <li>素材 URL 必须是公网可直接下载的 HTTP/HTTPS 地址；音频也可以用 Base64（<code>data:audio/wav;base64,...</code>）。本地文件可先用<a href="#temporary-upload">素材上传</a>得到 URL。</li>
+          <li>官方预置音色（<code>speaker://</code>）和自定义音色（<code>file://</code>，需先上传声音文件）暂未开放。</li>
+        </ul>
+
+        <h3 id="h-seed-audio-response" class="sub">返回</h3>
+        <table>
+          <tr><th>字段</th><th>说明</th></tr>
+          <tr><td><code>id</code></td><td>本站请求编号，排查问题时提供。</td></tr>
+          <tr><td><code>content.audios</code></td><td>音频数组，每项 <code>{"url": "..."}</code>。分轨时每条音轨一项，带 <code>type</code>（<code>speaker</code> 人声、<code>sfx</code> 音效、<code>bgm</code> 背景音乐、<code>composite</code> 混合）和 <code>description</code>。</td></tr>
+          <tr><td><code>content.subtitles</code></td><td>请求了字幕时返回，每项 <code>{"format": "srt" | "jsonl", "url": "..."}</code>。</td></tr>
+          <tr><td><code>content.subtitles_source</code></td><td>视频配音请求了原语言字幕时返回，格式同上。</td></tr>
+          <tr><td><code>content.video_url</code></td><td>请求了 <code>video_url</code> 时返回合成声音后的视频。</td></tr>
+          <tr><td><code>usage.duration_ms</code></td><td>计费时长（毫秒）。分轨为所有输出音轨时长之和。</td></tr>
+          <tr><td><code>usage.final_duration_ms</code></td><td>输出音频的实际时长（毫秒）。</td></tr>
+        </table>
+        <p>返回的链接请尽快下载保存。</p>
+
+        <h3 id="h-seed-audio-timeout" class="sub">超时</h3>
+        <p>请求同步返回。长音频和视频配音可能需要数分钟（官方说明视频配音通常约 10 分钟）。客户端超时请设为 15 分钟以上，并使用 <code>https://api.o1key.com</code>：经过 CDN 加速的地址对单个请求有更短的超时限制，长任务可能在返回前被断开。等待中不要重复提交，否则会重复计费。</p>
+
+        <h3 id="h-seed-audio-errors" class="sub">错误</h3>
+        <p>错误为方舟官方格式 <code>{"error": {"code", "message", "param"}}</code>。常见情况：</p>
+        <table>
+          <tr><th>HTTP</th><th><code>error.code</code></th><th>说明</th></tr>
+          <tr><td>400</td><td><code>InvalidParameter</code></td><td>参数或素材不符合要求，<code>message</code> 和 <code>param</code> 说明具体原因，例如配音视频中检测不到人声。</td></tr>
+          <tr><td>400</td><td><code>MissingParameter</code></td><td>缺少必填参数，例如视频配音没有 <code>dubbing_config</code>。</td></tr>
+          <tr><td>401</td><td><code>AuthenticationError</code></td><td>API Key 无效。</td></tr>
+          <tr><td>429</td><td><code>RateLimitExceeded</code></td><td>请求过于频繁，稍后重试。</td></tr>
+          <tr><td>5xx</td><td><code>InternalServiceError</code></td><td>服务暂时异常，可稍后重试。</td></tr>
+        </table>
+
+        <h3 id="h-seed-audio-price" class="sub">计费</h3>
+        <p>按秒计费，计费秒数为返回的 <code>usage.duration_ms</code>，单价按任务类型区分：文生音频、参考音频 / 图片生音频、参考视频生音频、视频翻译配音、音频分轨。分轨按所有输出音轨的时长之和计费；视频配音的时长等于输入视频时长。人声增强不额外收费。具体价格以控制台<a href="/pricing">模型广场</a>为准，实际扣费再乘以所在分组的倍率。</p>
+        <p>提交时按该任务类型的最长时长预留费用，返回后按实际时长结算，多退少补；失败的请求不收费。余额不足以预留时请求会被拒绝。</p>
+
+</doc-main>
+<doc-examples>
+<h3>请求示例</h3>
+        <div class="example-switcher" data-example-switcher>
+          <div class="example-tabs" role="tablist" aria-label="Seed Audio 任务类型">
+            <button type="button" class="example-tab" id="seed-audio-t2a-tab" role="tab" aria-selected="true" aria-controls="seed-audio-t2a">文生音频</button>
+            <button type="button" class="example-tab" id="seed-audio-ref-tab" role="tab" aria-selected="false" aria-controls="seed-audio-ref">参考音色</button>
+            <button type="button" class="example-tab" id="seed-audio-video-tab" role="tab" aria-selected="false" aria-controls="seed-audio-video">视频配音效</button>
+            <button type="button" class="example-tab" id="seed-audio-dub-tab" role="tab" aria-selected="false" aria-controls="seed-audio-dub">视频翻译配音</button>
+            <button type="button" class="example-tab" id="seed-audio-sep-tab" role="tab" aria-selected="false" aria-controls="seed-audio-sep">音频分轨</button>
+          </div>
+          <div class="example-panels">
+            <div class="example-tab-panel is-active" id="seed-audio-t2a" role="tabpanel" aria-labelledby="seed-audio-t2a-tab" aria-hidden="false">
+              <pre><code>curl -X POST https://api.o1key.com/api/v3/contents/generations \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "dola-seed-audio-1-5-261128",
+    "content": [
+      { "type": "text", "text": "一位年轻女声，语气温柔亲切地说：你好，欢迎收听今天的节目。背景有轻柔的钢琴声。" }
+    ],
+    "output_format": "mp3",
+    "include": ["subtitles.srt"]
+  }'</code></pre>
+            </div>
+            <div class="example-tab-panel" id="seed-audio-ref" role="tabpanel" aria-labelledby="seed-audio-ref-tab" aria-hidden="true">
+              <pre><code>curl -X POST https://api.o1key.com/api/v3/contents/generations \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "dola-seed-audio-1-5-261128",
+    "content": [
+      { "type": "text", "text": "用 @Audio 1 的音色说：今天天气很好，我们出去走走吧。" },
+      { "type": "audio_url", "audio_url": { "url": "https://example.com/voice.wav" }, "role": "reference_audio" }
+    ],
+    "output_format": "wav",
+    "audio_config": { "sample_rate": 24000 }
+  }'</code></pre>
+            </div>
+            <div class="example-tab-panel" id="seed-audio-video" role="tabpanel" aria-labelledby="seed-audio-video-tab" aria-hidden="true">
+              <pre><code>curl -X POST https://api.o1key.com/api/v3/contents/generations \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "dola-seed-audio-1-5-261128",
+    "content": [
+      { "type": "text", "text": "为视频配上轻柔的风声和鸟鸣" },
+      { "type": "video_url", "video_url": { "url": "https://example.com/clip.mp4" }, "role": "reference_video" }
+    ],
+    "output_format": "mp3",
+    "include": ["video_url"]
+  }'</code></pre>
+            </div>
+            <div class="example-tab-panel" id="seed-audio-dub" role="tabpanel" aria-labelledby="seed-audio-dub-tab" aria-hidden="true">
+              <pre><code>curl -X POST https://api.o1key.com/api/v3/contents/generations \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "dola-seed-audio-1-5-261128",
+    "content": [
+      { "type": "video_url", "video_url": { "url": "https://example.com/talk.mp4" }, "role": "dubbing_video" }
+    ],
+    "dubbing_config": { "target_language": "en" },
+    "output_format": "wav",
+    "include": ["video_url", "subtitles.srt", "subtitles_source.srt"]
+  }'</code></pre>
+            </div>
+            <div class="example-tab-panel" id="seed-audio-sep" role="tabpanel" aria-labelledby="seed-audio-sep-tab" aria-hidden="true">
+              <pre><code>curl -X POST https://api.o1key.com/api/v3/contents/generations \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "dola-seed-audio-1-5-261128",
+    "content": [
+      { "type": "text", "text": "分离出人声和背景音" },
+      { "type": "audio_url", "audio_url": { "url": "https://example.com/mix.mp3" }, "role": "separate_audio" }
+    ],
+    "output_format": "mp3"
+  }'</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <h3>文生音频响应</h3>
+        <pre><code>{
+  "id": "task_xxxxxxxxxx",
+  "model": "dola-seed-audio-1-5-261128",
+  "content": {
+    "audios": [
+      { "url": "https://upload.o1key.com/output/xxxx.mp3" }
+    ],
+    "subtitles": [
+      { "format": "srt", "url": "https://upload.o1key.com/output/xxxx.srt" }
+    ]
+  },
+  "output_format": "mp3",
+  "created": 1797091779,
+  "usage": { "duration_ms": 3200, "final_duration_ms": 3053 }
+}</code></pre>
+
+        <h3>视频配音效响应</h3>
+        <pre><code>{
+  "id": "task_xxxxxxxxxx",
+  "model": "dola-seed-audio-1-5-261128",
+  "content": {
+    "audios": [
+      { "url": "https://upload.o1key.com/output/xxxx.mp3" }
+    ],
+    "video_url": "https://upload.o1key.com/output/xxxx.mp4"
+  },
+  "output_format": "mp3",
+  "created": 1797090884,
+  "usage": { "duration_ms": 5040, "final_duration_ms": 5040 }
+}</code></pre>
+
+        <h3>音频分轨响应</h3>
+        <pre><code>{
+  "id": "task_xxxxxxxxxx",
+  "model": "dola-seed-audio-1-5-261128",
+  "content": {
+    "audios": [
+      { "url": "https://upload.o1key.com/output/xxxx.mp3", "type": "speaker", "description": "人声" },
+      { "url": "https://upload.o1key.com/output/xxxx.mp3", "type": "sfx", "description": "背景音" }
+    ]
+  },
+  "output_format": "mp3",
+  "created": 1797089801,
+  "usage": { "duration_ms": 5760, "final_duration_ms": 5760 }
+}</code></pre>
+
+        <h3>错误响应</h3>
+        <pre><code>{
+  "error": {
+    "code": "MissingParameter",
+    "message": "is required in dubbing scene",
+    "param": "dubbing_config"
+  }
+}</code></pre>
+
+</doc-examples>
+</doc-endpoint>
+</doc-page>
