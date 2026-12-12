@@ -12,6 +12,7 @@
 <div><dt>内容</dt><dd><code>content</code> 数组：文字描述（<code>text</code>），以及可选的参考音频、图片、视频。任务类型由素材的 <code>role</code> 决定，见<a href="#h-seed-audio-tasks">任务类型</a>。</dd></div>
 <div><dt>输出格式（可选）</dt><dd><code>output_format</code>：<code>wav</code>（默认）、<code>mp3</code>、<code>pcm</code>、<code>ogg_opus</code>。</dd></div>
 <div><dt>字幕（可选）</dt><dd><code>include</code> 加 <code>subtitles.srt</code> 或 <code>subtitles.jsonl</code> 同时返回字幕。</dd></div>
+<div><dt>时长</dt><dd>没有时长参数。在提示词里用 <code>[0s:3s]</code>、<code>[3s:8s]</code> 这样的时间标记写出每段内容，最后的结束时间就是总时长；视频配音等于视频时长。见<a href="#h-seed-audio-duration">如何控制时长</a>。</dd></div>
 </dl></section>
 <section class="needs"><h3>怎么拿到结果</h3><dl class="fields">
 <div><dt>音频</dt><dd><code>content.audios[].url</code>，分轨时每条音轨一项，并带 <code>type</code> 和 <code>description</code>。</dd></div>
@@ -79,7 +80,27 @@
           <tr><td><code>dubbing_config.dialogue_enhancement</code></td><td>string</td><td>否</td><td>人声增强：<code>off</code>（默认）、<code>low</code>、<code>medium</code>、<code>high</code>。</td></tr>
           <tr><td><code>watermark</code></td><td>boolean</td><td>否</td><td>是否加水印，默认 <code>false</code>。</td></tr>
         </table>
-        <p>没有时长参数：生成时长由提示词决定，可以在提示词里用 <code>[1.4s:7.4s]</code> 这样的时间标记安排内容。单次输出最长 360 秒，分轨最多 6 条音轨、每条最长 360 秒。</p>
+        <p>没有时长参数，时长由提示词或输入素材决定，见<a href="#h-seed-audio-duration">如何控制时长</a>。</p>
+
+        <h3 id="h-seed-audio-duration" class="sub">如何控制时长</h3>
+        <p>官方接口没有 <code>duration</code> 之类的时长参数，不同任务的时长来源如下：</p>
+        <table>
+          <tr><th>任务</th><th>时长由什么决定</th></tr>
+          <tr><td>文生音频、参考音频 / 图片生音频</td><td>提示词。用 <code>[开始时间:结束时间]</code> 时间标记写出每段内容的起止，最后一段的结束时间就是总时长。模型会尽量遵循，但不保证精确到毫秒。</td></tr>
+          <tr><td>参考视频生音频</td><td>参考视频。可以用时间标记让对白、音效对齐画面。</td></tr>
+          <tr><td>视频翻译配音</td><td>等于输入视频时长。</td></tr>
+          <tr><td>音频分轨</td><td>由输入音频决定（输入 2–360 秒），每条音轨单独返回。</td></tr>
+        </table>
+        <p>时间标记写在每段内容前面，例如：</p>
+        <pre><code>[0s:3s] 清晨森林里的鸟鸣声。
+[3s:8s] 一位女声温柔地说：早上好，今天也要加油哦。
+[8s:12s] 轻快的钢琴旋律渐渐响起并淡出。</code></pre>
+        <p>这段提示词会生成约 12 秒的音频，对白落在第 3–8 秒。官方示例也用同样写法标注每句对白，如 <code>[1.4s:7.4s] "It is such a weird stereotype..."</code>、<code>[8.1s:8.4s] "Right?"</code>。</p>
+        <ul>
+          <li><b>上限</b>：单次输出最长 360 秒（6 分钟）；分轨每条音轨最长 6 分钟，所有音轨合计最长 36 分钟。</li>
+          <li><b>语速</b>：<code>audio_config.speech_rate</code> 取值 -50 到 100，-50 约为 0.5 倍速，100 约为 2 倍速，只用于文生音频和参考生音频；视频配音和分轨传了会报错。请求返回视频（<code>include</code> 含 <code>video_url</code>）时不要设置语速，否则音画可能不同步。</li>
+          <li><b>计费时长</b>：<code>usage.duration_ms</code> 是模型原始输出的时长，按它计费；<code>usage.final_duration_ms</code> 是最终文件的时长，两者可能不同。</li>
+        </ul>
 
         <h3 id="h-seed-audio-content" class="sub"><code>content</code> 元素</h3>
         <table>
