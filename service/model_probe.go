@@ -258,6 +258,9 @@ func modelProbeToken(target model.ModelProbeTarget) (*model.Token, error) {
 	}
 	if len(groups) == 0 {
 		if target.ChannelId != nil {
+			if channel, err := model.GetChannelById(*target.ChannelId, false); err == nil && channel.Status != common.ChannelStatusEnabled {
+				return nil, fmt.Errorf("channel #%d is disabled", *target.ChannelId)
+			}
 			return nil, fmt.Errorf("channel #%d does not serve %s", *target.ChannelId, target.Model)
 		}
 		return nil, fmt.Errorf("no enabled channel serves %s", target.Model)
