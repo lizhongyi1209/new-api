@@ -8144,6 +8144,13 @@
     "Concurrency": "并发数",
     "Timeout (seconds)": "超时（秒）",
     "Retries": "失败重试次数",
-    "Keep results (days)": "结果保留（天）"
+    "Keep results (days)": "结果保留（天）",
+    "Models to test": "测试模型",
+    "Add a model": "添加模型",
+    "Type a keyword to search models": "输入关键词搜索模型",
+    "Remove {{model}}": "移除 {{model}}",
+    "Reasoning effort for {{model}}": "{{model}} 的推理深度",
+    "Reasoning: {{level}}": "推理：{{level}}",
+    "Model default": "模型默认"
   }
 }

@@ -28,7 +28,6 @@ import {
   sideDrawerHeaderClassName,
 } from '@/components/drawer-layout'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -42,11 +41,10 @@ import {
 } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
 
-import { SAMPLE_MODELS } from '../lib/sample-data'
 import type { ModelProbe } from '../types'
+import { ProbeTargetList } from './probe-target-list'
 
 const INTERVAL_OPTIONS = [30, 60, 120, 180, 360]
-const CHANNEL_OPTIONS = [533, 568]
 
 type ProbeEditorDrawerProps = {
   open: boolean
@@ -64,17 +62,7 @@ export function ProbeEditorDrawer(props: ProbeEditorDrawerProps) {
   )
   const [windowEnd, setWindowEnd] = useState(props.probe.schedule.windowEnd)
 
-  // Pinned targets first (a model may appear once per channel), then the
-  // models that are not probed yet.
-  const targetedModels = new Set(
-    props.probe.targets.map((target) => target.model)
-  )
-  const rows = [
-    ...props.probe.targets.map((target) => ({ ...target, checked: true })),
-    ...SAMPLE_MODELS.filter((model) => !targetedModels.has(model)).map(
-      (model) => ({ model, channelId: null, checked: false })
-    ),
-  ]
+  const [targets, setTargets] = useState(props.probe.targets)
 
   return (
     <Sheet open={props.open} onOpenChange={props.onOpenChange}>
@@ -105,6 +93,16 @@ export function ProbeEditorDrawer(props: ProbeEditorDrawerProps) {
                 defaultValue={props.probe.prompt}
               />
             </div>
+          </SideDrawerSection>
+
+          <SideDrawerSection>
+            <div className='flex items-baseline justify-between gap-2'>
+              <h3 className='text-sm font-semibold'>{t('Models to test')}</h3>
+              <span className='text-muted-foreground text-xs'>
+                {t('{{count}} selected', { count: targets.length })}
+              </span>
+            </div>
+            <ProbeTargetList targets={targets} onChange={setTargets} />
           </SideDrawerSection>
 
           <SideDrawerSection>
@@ -158,45 +156,6 @@ export function ProbeEditorDrawer(props: ProbeEditorDrawerProps) {
                 }
               )}
             </p>
-          </SideDrawerSection>
-
-          <SideDrawerSection>
-            <h3 className='text-sm font-semibold'>{t('Models')}</h3>
-            <ul className='flex flex-col divide-y rounded-lg border'>
-              {rows.map((row) => {
-                const model = row.model
-                const channel = row.channelId
-                const checkboxId = `probe-model-${model}-${channel ?? 'auto'}`
-                return (
-                  <li
-                    key={checkboxId}
-                    className='flex items-center gap-3 px-3 py-2'
-                  >
-                    <Checkbox id={checkboxId} defaultChecked={row.checked} />
-                    <Label
-                      htmlFor={checkboxId}
-                      className='flex-1 font-mono font-normal'
-                    >
-                      {model}
-                    </Label>
-                    <NativeSelect
-                      size='sm'
-                      aria-label={t('Channel for {{model}}', { model })}
-                      defaultValue={channel ? String(channel) : 'auto'}
-                    >
-                      <NativeSelectOption value='auto'>
-                        {t('Auto routing')}
-                      </NativeSelectOption>
-                      {CHANNEL_OPTIONS.map((id) => (
-                        <NativeSelectOption key={id} value={String(id)}>
-                          #{id}
-                        </NativeSelectOption>
-                      ))}
-                    </NativeSelect>
-                  </li>
-                )
-              })}
-            </ul>
           </SideDrawerSection>
 
           <SideDrawerSection>

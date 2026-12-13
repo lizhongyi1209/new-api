@@ -26,10 +26,22 @@ export type ProbeRunStatus =
   | 'idle'
 
 export type ProbeTarget = {
+  /** Stable identity of the target row. */
+  id: string
   model: string
   /** Pinned channel id; null means normal routing. */
   channelId: number | null
+  /** Reasoning effort sent upstream; null leaves the model default. */
+  reasoningEffort: ReasoningEffort | null
 }
+
+export type ReasoningEffort =
+  | 'none'
+  | 'minimal'
+  | 'low'
+  | 'medium'
+  | 'high'
+  | 'xhigh'
 
 export type ProbeSchedule = {
   intervalMinutes: number

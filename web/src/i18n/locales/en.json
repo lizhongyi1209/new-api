@@ -8144,6 +8144,13 @@
     "Concurrency": "Concurrency",
     "Timeout (seconds)": "Timeout (seconds)",
     "Retries": "Retries",
-    "Keep results (days)": "Keep results (days)"
+    "Keep results (days)": "Keep results (days)",
+    "Models to test": "Models to test",
+    "Add a model": "Add a model",
+    "Type a keyword to search models": "Type a keyword to search models",
+    "Remove {{model}}": "Remove {{model}}",
+    "Reasoning effort for {{model}}": "Reasoning effort for {{model}}",
+    "Reasoning: {{level}}": "Reasoning: {{level}}",
+    "Model default": "Model default"
   }
 }

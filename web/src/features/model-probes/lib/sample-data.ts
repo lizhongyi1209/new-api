@@ -19,8 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 import type { ModelProbe, ProbeRun, ProbeRunStatus } from '../types'
 
 // Preview data until the model probe API exists. The two gpt-6.3-astra runs
-// are real results from channels 533 and 568 (2026-12-13); the rest and every
-// hourly strip are examples.
+// are real results from channels 533 and 568 (2026-12-13), sent with the
+// model's default reasoning effort; the hourly strips are examples.
 
 const PELICAN_PROMPT =
   'Create an HTML file containing a 2D animation of a pelican riding a bicycle, rendered using SVG. Requirements: the wheels must rotate, the pedals and legs must move in coordination, and the background should be animated/moving. Please provide the output as a single HTML file.'
@@ -39,10 +39,18 @@ export const SAMPLE_PROBES: ModelProbe[] = [
     name: 'Pelican on a bicycle',
     prompt: PELICAN_PROMPT,
     targets: [
-      { model: 'gpt-6.3-astra', channelId: 533 },
-      { model: 'gpt-6.3-astra', channelId: 568 },
-      { model: 'gpt-6.1-sol', channelId: 533 },
-      { model: 'gpt-6.2-sol', channelId: null },
+      {
+        id: 't-533',
+        model: 'gpt-6.3-astra',
+        channelId: 533,
+        reasoningEffort: null,
+      },
+      {
+        id: 't-568',
+        model: 'gpt-6.3-astra',
+        channelId: 568,
+        reasoningEffort: null,
+      },
     ],
     schedule: { intervalMinutes: 60, windowStart: '08:00', windowEnd: '00:00' },
     concurrency: 4,
@@ -55,7 +63,12 @@ export const SAMPLE_PROBES: ModelProbe[] = [
 export const SAMPLE_RUNS: ProbeRun[] = [
   {
     id: 'run-533',
-    target: { model: 'gpt-6.3-astra', channelId: 533 },
+    target: {
+      id: 't-533',
+      model: 'gpt-6.3-astra',
+      channelId: 533,
+      reasoningEffort: null,
+    },
     channelName: 'flownode gptpro',
     status: 'retried_success',
     latencySeconds: 345,
@@ -68,7 +81,12 @@ export const SAMPLE_RUNS: ProbeRun[] = [
   },
   {
     id: 'run-568',
-    target: { model: 'gpt-6.3-astra', channelId: 568 },
+    target: {
+      id: 't-568',
+      model: 'gpt-6.3-astra',
+      channelId: 568,
+      reasoningEffort: null,
+    },
     channelName: 'gptpro 自营',
     status: 'success',
     latencySeconds: 214,
@@ -79,35 +97,4 @@ export const SAMPLE_RUNS: ProbeRun[] = [
     htmlUrl: '/model-probe-samples/568-gpt-6.3-astra.html',
     hourly: strip('--------ssssssssssssssss'),
   },
-  {
-    id: 'run-533-sol',
-    target: { model: 'gpt-6.1-sol', channelId: 533 },
-    channelName: 'flownode gptpro',
-    status: 'running',
-    elapsedSeconds: 96,
-    hourly: strip('--------ssssssssrsssssss'),
-  },
-  {
-    id: 'run-auto',
-    target: { model: 'gpt-6.2-sol', channelId: null },
-    channelName: '',
-    status: 'failed',
-    latencySeconds: 125,
-    promptTokens: 3538,
-    completionTokens: 0,
-    costCny: 0,
-    attempts: 2,
-    error: '上游返回 524（Cloudflare 超时），重试 1 次后仍失败',
-    hourly: strip('--------sssfssssffssssff'),
-  },
-]
-
-export const SAMPLE_MODELS = [
-  'gpt-6.3-astra',
-  'gpt-6.2-astra',
-  'gpt-6-astra',
-  'gpt-6.2-sol',
-  'gpt-6.1-sol',
-  'gpt-6-sol',
-  'gpt-5.6-sol',
 ]

@@ -27,6 +27,7 @@ import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
+import { REASONING_EFFORT_OPTIONS } from '../lib/reasoning-effort'
 import type { ProbeRun } from '../types'
 import { HourStrip } from './hour-strip'
 import { ProbeFrame } from './probe-frame'
@@ -57,7 +58,10 @@ export function ProbeCard(props: ProbeCardProps) {
   const channelLabel =
     run.target.channelId === null
       ? t('Auto routing')
-      : `#${run.target.channelId}`
+      : `#${run.target.channelId} ${run.channelName}`.trim()
+  const effort = REASONING_EFFORT_OPTIONS.find(
+    (option) => option.value === run.target.reasoningEffort
+  )
 
   return (
     <article className='bg-card flex min-w-0 flex-col overflow-hidden rounded-xl border'>
@@ -88,13 +92,14 @@ export function ProbeCard(props: ProbeCardProps) {
           <span className='truncate font-mono text-sm font-medium'>
             {run.target.model}
           </span>
-          <Badge
-            variant='outline'
-            className='font-normal'
-            title={run.channelName}
-          >
-            {channelLabel}
+          <Badge variant='outline' className='max-w-40 font-normal'>
+            <span className='truncate'>{channelLabel}</span>
           </Badge>
+          {effort?.value && (
+            <Badge variant='secondary' className='font-normal'>
+              {t('Reasoning: {{level}}', { level: t(effort.label) })}
+            </Badge>
+          )}
           <span
             className={cn(
               'ms-auto flex shrink-0 items-center gap-1.5 text-xs font-medium',
