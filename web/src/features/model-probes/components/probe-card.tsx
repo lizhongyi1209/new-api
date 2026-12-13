@@ -45,17 +45,20 @@ export function ProbeCard(props: ProbeCardProps) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const target = props.result.target
-  const run = props.result.latest
-  const status = STATUS_META[run?.status ?? 'idle']
+  const latest = props.result.latest
+  const running = latest?.status === 'running'
+  // While a round runs, keep showing the previous finished result.
+  const run = props.result.finished
+  const status = STATUS_META[latest?.status ?? 'idle']
 
   const output = useQuery({
     queryKey: ['model-probes', 'output', run?.id],
     queryFn: () => getModelProbeRunOutput(run?.id ?? 0),
-    enabled: Boolean(run && run.status !== 'running'),
+    enabled: Boolean(run),
     staleTime: Infinity,
   })
 
-  const channelId = run?.channel_id || target.channel_id
+  const channelId = run?.channel_id || latest?.channel_id || target.channel_id
   const channelLabel = channelId
     ? `#${channelId} ${run?.channel_name ?? ''}`.trim()
     : t('Auto routing')
@@ -71,7 +74,7 @@ export function ProbeCard(props: ProbeCardProps) {
       {t('Waiting for the first run')}
     </div>
   )
-  if (run?.status === 'running') {
+  if (!run && running) {
     stage = (
       <div className='bg-muted relative grid aspect-[12/7] w-full place-items-center'>
         <Skeleton className='absolute inset-0 rounded-none' />
@@ -90,9 +93,26 @@ export function ProbeCard(props: ProbeCardProps) {
     )
   }
 
+  const finishedAt = run ? new Date(run.updated_at * 1000) : null
+  const finishedLabel = finishedAt
+    ? `${String(finishedAt.getMonth() + 1).padStart(2, '0')}-${String(finishedAt.getDate()).padStart(2, '0')} ${String(finishedAt.getHours()).padStart(2, '0')}:${String(finishedAt.getMinutes()).padStart(2, '0')}`
+    : ''
+  const hasFigures = Boolean(run && run.attempts > 0)
+
   return (
     <article className='bg-card flex min-w-0 flex-col overflow-hidden rounded-xl border'>
-      {stage}
+      <div className='relative'>
+        {stage}
+        {running && run && (
+          <span className='bg-background/90 text-foreground absolute top-2 right-2 flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs shadow-sm'>
+            <span
+              className='size-1.5 animate-pulse rounded-full bg-sky-500'
+              aria-hidden='true'
+            />
+            {t('New round running')}
+          </span>
+        )}
+      </div>
       <div
         className={cn(
           'flex flex-col border-t',
@@ -114,7 +134,7 @@ export function ProbeCard(props: ProbeCardProps) {
                 className={cn('size-1.5 rounded-full', status.dot)}
                 aria-hidden='true'
               />
-              {t(run ? status.label : 'Not run yet')}
+              {t(latest ? status.label : 'Not run yet')}
             </span>
           </div>
           <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
@@ -129,7 +149,7 @@ export function ProbeCard(props: ProbeCardProps) {
           </div>
         </div>
 
-        {props.compact && run && run.status !== 'running' && (
+        {props.compact && run && hasFigures && (
           <p className='text-muted-foreground truncate text-xs tabular-nums'>
             {t('{{seconds}}s', { seconds: Math.round(run.latency_ms / 1000) })}
             {' · '}
@@ -138,7 +158,7 @@ export function ProbeCard(props: ProbeCardProps) {
           </p>
         )}
 
-        {!props.compact && run && run.status !== 'running' && (
+        {!props.compact && run && hasFigures && (
           <dl className='grid grid-cols-3 gap-2 text-xs tabular-nums'>
             <div className='flex flex-col gap-0.5'>
               <dt className='text-muted-foreground'>{t('Duration')}</dt>
@@ -167,6 +187,12 @@ export function ProbeCard(props: ProbeCardProps) {
               </dd>
             </div>
           </dl>
+        )}
+
+        {finishedLabel && (
+          <p className='text-muted-foreground text-xs tabular-nums'>
+            {t('Result from {{time}}', { time: finishedLabel })}
+          </p>
         )}
 
         <div className='flex items-end gap-3'>

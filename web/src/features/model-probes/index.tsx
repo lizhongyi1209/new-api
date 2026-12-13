@@ -196,9 +196,10 @@ export function ModelProbes() {
                   {probe.running && (
                     <span className='text-foreground font-medium'>
                       {t('Running now')}
+                      {nextRun && <span className='mx-2 opacity-40'>·</span>}
                     </span>
                   )}
-                  {!probe.running && nextRun && (
+                  {nextRun && (
                     <>
                       {t('Next run')}{' '}
                       <span className='text-foreground font-medium'>

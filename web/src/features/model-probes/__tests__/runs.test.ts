@@ -98,3 +98,16 @@ describe('sortByLatestResult', () => {
     expect(sorted.map((result) => result.target.id)).toEqual(['t2', 't1', 't3'])
   })
 })
+
+describe('summarizeTargets while a round runs', () => {
+  it('with a running newest run, keeps the previous finished run to show', () => {
+    const now = new Date(2026, 11, 13, 18, 3)
+    const runs = [
+      run(2, new Date(2026, 11, 13, 18, 0), 'running'),
+      run(1, new Date(2026, 11, 13, 17, 0), 'success'),
+    ]
+    const [result] = summarizeTargets([target], runs, now)
+    expect(result.latest?.id).toBe(2)
+    expect(result.finished?.id).toBe(1)
+  })
+})

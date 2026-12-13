@@ -8162,6 +8162,8 @@
     "Large": "大",
     "Small": "小",
     "Mini": "迷你",
-    "{{count}} output tokens": "输出 {{count}} token"
+    "{{count}} output tokens": "输出 {{count}} token",
+    "New round running": "新一轮运行中",
+    "Result from {{time}}": "结果生成于 {{time}}"
   }
 }

@@ -22,6 +22,8 @@ export type TargetResult = {
   target: ProbeTarget
   /** Most recent run of this target, if any. */
   latest?: ProbeRun
+  /** Most recent finished run, shown while a newer one is still running. */
+  finished?: ProbeRun
   /** One status per hour for the last 24 hours, oldest first. */
   hourly: ProbeRunStatus[]
 }
@@ -49,7 +51,12 @@ export function summarizeTargets(
       if (cell < 0 || cell >= HOURS || hourly[cell] !== 'idle') continue
       hourly[cell] = run.status
     }
-    return { target, latest: own[0], hourly }
+    return {
+      target,
+      latest: own[0],
+      finished: own.find((run) => run.status !== 'running'),
+      hourly,
+    }
   })
 }
 

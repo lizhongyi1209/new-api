@@ -8162,6 +8162,8 @@
     "Large": "Large",
     "Small": "Small",
     "Mini": "Mini",
-    "{{count}} output tokens": "{{count}} output tokens"
+    "{{count}} output tokens": "{{count}} output tokens",
+    "New round running": "New round running",
+    "Result from {{time}}": "Result from {{time}}"
   }
 }
