@@ -174,6 +174,14 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/ratio_sync/channels":              accessTokenScopeRule("option:read"),
 	"POST /api/ratio_sync/fetch":                accessTokenScopeRule("option:write"),
 
+	// router/api-router.go: /api/model_probes, /api/model_probe_runs
+	"GET /api/model_probes/":                   accessTokenScopeRule("ops:read"),
+	"POST /api/model_probes/":                  accessTokenScopeRule("ops:write"),
+	"PUT /api/model_probes/:id":                accessTokenScopeRule("ops:write"),
+	"POST /api/model_probes/:id/run":           accessTokenScopeRule("ops:write"),
+	"GET /api/model_probes/:id/runs":           accessTokenScopeRule("ops:read"),
+	"GET /api/model_probe_runs/:run_id/output": accessTokenScopeRule("ops:read"),
+
 	// router/api-router.go: /api/performance, /api/system-task, /api/system-info
 	"GET /api/performance/stats":                   accessTokenScopeRule("ops:read"),
 	"DELETE /api/performance/disk_cache":           accessTokenScopeRule("ops:write"),
