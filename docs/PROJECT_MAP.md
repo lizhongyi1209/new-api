@@ -642,3 +642,11 @@ Aliases: Seedance 视频, Seedance task, 查询视频任务, `/v1/video/generati
 - Downstream reference and examples: `docs/api-site/pages/seedance.html`, `docs/seedance-downstream-integration.md`.
 - The separate AIGAS SD 2 and SD 2.5 offering uses the versioned task plugin in `deploy/task-plugins/aigas-seedance/plugin.js`. Its public POST and GET routes are under `/v1/videos`, with per-second billing on the selected model. See `docs/api-site/pages/sd-video.html`.
 - Response, parameter forwarding, and mapping contract coverage: `relay/channel/task/serviceinference/adaptor_test.go`, `relay/channel/task/serviceinference/seedance_max_test.go`, `web/src/features/channels/lib/__tests__/channel-type-options.test.ts`.
+
+## Model probes (preview)
+
+Aliases: 模型巡检, 智力测试, 降智检测, pelican test, model probes.
+
+- Admin page `/model-probes` (super admin): route `web/src/routes/_authenticated/model-probes/index.tsx`, page `web/src/features/model-probes/index.tsx`, sidebar entry in `web/src/hooks/use-sidebar-data.ts`.
+- Generated HTML plays in a sandboxed `srcdoc` iframe with a no-network CSP: `features/model-probes/components/probe-frame.tsx`. Schedule window and next-run math: `features/model-probes/lib/schedule.ts`, test `features/model-probes/__tests__/schedule.test.ts`.
+- Preview only: data comes from `features/model-probes/lib/sample-data.ts` and `web/public/model-probe-samples/`; no backend API, scheduler or storage exists yet.

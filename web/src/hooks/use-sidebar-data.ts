@@ -29,6 +29,7 @@ import {
   Megaphone,
   MessageSquare,
   PlugZap,
+  Radar,
   Radio,
   ReceiptText,
   ServerCog,
@@ -181,6 +182,12 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             title: t('Plugins'),
             url: '/task-plugins',
             icon: PlugZap,
+            requiredRole: ROLE.SUPER_ADMIN,
+          },
+          {
+            title: t('Model probes'),
+            url: '/model-probes',
+            icon: Radar,
             requiredRole: ROLE.SUPER_ADMIN,
           },
           {
