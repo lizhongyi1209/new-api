@@ -58,7 +58,8 @@ export function ProbeCard(props: ProbeCardProps) {
     ? `#${channelId} ${run?.channel_name ?? ''}`.trim()
     : t('Auto routing')
   const effort = REASONING_EFFORT_OPTIONS.find(
-    (option) => option.value === target.reasoning_effort
+    (option) =>
+      option.value === (run ? run.reasoning_effort : target.reasoning_effort)
   )
   const html = output.data?.html ?? ''
   const source = html || output.data?.raw_text || ''
