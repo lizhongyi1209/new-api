@@ -86,8 +86,8 @@ export function ProbeTargetList(props: ProbeTargetListProps) {
             {
               id: crypto.randomUUID(),
               model,
-              channelId: null,
-              reasoningEffort: null,
+              channel_id: null,
+              reasoning_effort: '',
             },
           ])
         }}
@@ -145,13 +145,13 @@ function ProbeTargetRow(props: ProbeTargetRowProps) {
           className='w-full'
           aria-label={t('Channel for {{model}}', { model })}
           value={
-            props.target.channelId === null
+            props.target.channel_id === null
               ? AUTO_ROUTING
-              : String(props.target.channelId)
+              : String(props.target.channel_id)
           }
           onChange={(event) =>
             props.onChange({
-              channelId:
+              channel_id:
                 event.target.value === AUTO_ROUTING
                   ? null
                   : Number(event.target.value),
@@ -172,20 +172,20 @@ function ProbeTargetRow(props: ProbeTargetRowProps) {
           size='sm'
           className='w-full'
           aria-label={t('Reasoning effort for {{model}}', { model })}
-          value={props.target.reasoningEffort ?? MODEL_DEFAULT}
+          value={props.target.reasoning_effort || MODEL_DEFAULT}
           onChange={(event) =>
             props.onChange({
-              reasoningEffort:
+              reasoning_effort:
                 event.target.value === MODEL_DEFAULT
-                  ? null
+                  ? ''
                   : (event.target.value as ReasoningEffort),
             })
           }
         >
           {REASONING_EFFORT_OPTIONS.map((option) => (
             <NativeSelectOption
-              key={option.value ?? MODEL_DEFAULT}
-              value={option.value ?? MODEL_DEFAULT}
+              key={option.value || MODEL_DEFAULT}
+              value={option.value || MODEL_DEFAULT}
             >
               {t('Reasoning: {{level}}', { level: t(option.label) })}
             </NativeSelectOption>

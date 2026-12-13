@@ -8112,12 +8112,9 @@
     "Unread": "Unread",
     "Model probes": "Model probes",
     "Probe": "Probe",
-    "Pelican on a bicycle": "Pelican on a bicycle",
     "Next run": "Next run",
     "in {{time}}": "in {{time}}",
     "Run now": "Run now",
-    "Preview only, nothing was run": "Preview only, nothing was run",
-    "Preview only, nothing was saved": "Preview only, nothing was saved",
     "Paused off screen": "Paused off screen",
     "This hour: {{status}}": "This hour: {{status}}",
     "{{count}} hours ago: {{status}}": "{{count}} hours ago: {{status}}",
@@ -8126,7 +8123,6 @@
     "Passed after retry": "Passed after retry",
     "Not scheduled": "Not scheduled",
     "Auto routing": "Auto routing",
-    "Generating · {{seconds}}s": "Generating · {{seconds}}s",
     "Loading…": "Loading…",
     "{{seconds}}s": "{{seconds}}s",
     "Tokens in / out": "Tokens in / out",
@@ -8151,6 +8147,16 @@
     "Remove {{model}}": "Remove {{model}}",
     "Reasoning effort for {{model}}": "Reasoning effort for {{model}}",
     "Reasoning: {{level}}": "Reasoning: {{level}}",
-    "Model default": "Model default"
+    "Model default": "Model default",
+    "Waiting for the first run": "Waiting for the first run",
+    "Generating…": "Generating…",
+    "Not run yet": "Not run yet",
+    "Saved": "Saved",
+    "New probe": "New probe",
+    "Probe started": "Probe started",
+    "No probes yet": "No probes yet",
+    "Send one prompt to the models you choose on a schedule and replay what each one generates.": "Send one prompt to the models you choose on a schedule and replay what each one generates.",
+    "+ New probe": "+ New probe",
+    "Running now": "Running now"
   }
 }

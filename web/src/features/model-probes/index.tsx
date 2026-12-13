@@ -16,7 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Pencil, Play } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Pencil, Play, Plus, Radar } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -29,13 +30,23 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { handleServerError } from '@/lib/handle-server-error'
 
+import { listModelProbeRuns, listModelProbes, runModelProbe } from './api'
 import { ProbeCard } from './components/probe-card'
 import { ProbeEditorDrawer } from './components/probe-editor-drawer'
-import { SAMPLE_PROBES, SAMPLE_RUNS } from './lib/sample-data'
-import { nextProbeRunAt } from './lib/schedule'
-import type { ProbeRun } from './types'
+import { summarizeTargets } from './lib/runs'
+
+const NEW_PROBE_ID = 0
 
 function formatCountdown(milliseconds: number): string {
   const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000))
@@ -51,9 +62,10 @@ function formatCountdown(milliseconds: number): string {
 /** Admin page that replays each model's latest probe output. */
 export function ModelProbes() {
   const { t } = useTranslation()
-  const [probeId, setProbeId] = useState(SAMPLE_PROBES[0].id)
-  const [editing, setEditing] = useState(false)
-  const [source, setSource] = useState<{ run: ProbeRun; html: string } | null>(
+  const queryClient = useQueryClient()
+  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [source, setSource] = useState<{ title: string; text: string } | null>(
     null
   )
   const [now, setNow] = useState(() => new Date())
@@ -63,67 +75,148 @@ export function ModelProbes() {
     return () => window.clearInterval(timer)
   }, [])
 
-  const probe =
-    SAMPLE_PROBES.find((item) => item.id === probeId) ?? SAMPLE_PROBES[0]
-  const nextRun = nextProbeRunAt(now, probe.schedule)
-  const nextRunClock = `${String(nextRun.getHours()).padStart(2, '0')}:${String(nextRun.getMinutes()).padStart(2, '0')}`
+  const probes = useQuery({
+    queryKey: ['model-probes', 'list'],
+    queryFn: listModelProbes,
+    refetchInterval: 30_000,
+  })
+  const probeList = probes.data ?? []
+  const probe = probeList.find((item) => item.id === selectedId) ?? probeList[0]
+
+  const runs = useQuery({
+    queryKey: ['model-probes', 'runs', probe?.id],
+    queryFn: () => listModelProbeRuns(probe?.id ?? 0),
+    enabled: Boolean(probe),
+    refetchInterval: (query) =>
+      query.state.data?.some((run) => run.status === 'running')
+        ? 5_000
+        : 30_000,
+  })
+
+  const runNow = useMutation({
+    mutationFn: () => runModelProbe(probe?.id ?? 0),
+    onSuccess: () => {
+      toast.success(t('Probe started'))
+      void queryClient.invalidateQueries({ queryKey: ['model-probes'] })
+    },
+    onError: (error) => handleServerError(error),
+  })
+
+  const results = probe
+    ? summarizeTargets(probe.targets, runs.data ?? [], now)
+    : []
+  const nextRun = probe?.next_run_at ? new Date(probe.next_run_at * 1000) : null
+  const editingProbe = probeList.find((item) => item.id === editingId)
 
   return (
     <SectionPageLayout>
       <SectionPageLayout.Title>{t('Model probes')}</SectionPageLayout.Title>
-      <SectionPageLayout.Actions>
-        <Button variant='outline' onClick={() => setEditing(true)}>
-          <Pencil aria-hidden='true' />
-          {t('Edit')}
-        </Button>
-        <Button onClick={() => toast.info(t('Preview only, nothing was run'))}>
-          <Play aria-hidden='true' />
-          {t('Run now')}
-        </Button>
-      </SectionPageLayout.Actions>
+      {probe && (
+        <SectionPageLayout.Actions>
+          <Button variant='outline' onClick={() => setEditingId(probe.id)}>
+            <Pencil aria-hidden='true' />
+            {t('Edit')}
+          </Button>
+          <Button disabled={runNow.isPending} onClick={() => runNow.mutate()}>
+            <Play aria-hidden='true' />
+            {t('Run now')}
+          </Button>
+        </SectionPageLayout.Actions>
+      )}
       <SectionPageLayout.Content>
-        <div className='flex flex-col gap-5'>
-          <div className='flex flex-wrap items-center justify-between gap-3'>
-            <NativeSelect
-              aria-label={t('Probe')}
-              className='w-full sm:w-72'
-              value={String(probe.id)}
-              onChange={(event) => setProbeId(Number(event.target.value))}
-            >
-              {SAMPLE_PROBES.map((item) => (
-                <NativeSelectOption key={item.id} value={String(item.id)}>
-                  {t(item.name)}
+        {!probe && (
+          <Empty className='min-h-72 border'>
+            <EmptyHeader>
+              <EmptyMedia variant='icon'>
+                <Radar />
+              </EmptyMedia>
+              <EmptyTitle>
+                {probes.isLoading ? t('Loading…') : t('No probes yet')}
+              </EmptyTitle>
+              <EmptyDescription>
+                {t(
+                  'Send one prompt to the models you choose on a schedule and replay what each one generates.'
+                )}
+              </EmptyDescription>
+            </EmptyHeader>
+            {!probes.isLoading && (
+              <EmptyContent>
+                <Button onClick={() => setEditingId(NEW_PROBE_ID)}>
+                  <Plus aria-hidden='true' />
+                  {t('New probe')}
+                </Button>
+              </EmptyContent>
+            )}
+          </Empty>
+        )}
+
+        {probe && (
+          <div className='flex flex-col gap-5'>
+            <div className='flex flex-wrap items-center justify-between gap-3'>
+              <NativeSelect
+                aria-label={t('Probe')}
+                className='w-full sm:w-72'
+                value={String(probe.id)}
+                onChange={(event) => {
+                  const value = Number(event.target.value)
+                  if (value === NEW_PROBE_ID) {
+                    setEditingId(NEW_PROBE_ID)
+                    return
+                  }
+                  setSelectedId(value)
+                }}
+              >
+                {probeList.map((item) => (
+                  <NativeSelectOption key={item.id} value={String(item.id)}>
+                    {item.name}
+                  </NativeSelectOption>
+                ))}
+                <NativeSelectOption value={String(NEW_PROBE_ID)}>
+                  {t('+ New probe')}
                 </NativeSelectOption>
+              </NativeSelect>
+              <p className='text-muted-foreground text-sm tabular-nums'>
+                {probe.running && (
+                  <span className='text-foreground font-medium'>
+                    {t('Running now')}
+                  </span>
+                )}
+                {!probe.running && nextRun && (
+                  <>
+                    {t('Next run')}{' '}
+                    <span className='text-foreground font-medium'>
+                      {`${String(nextRun.getHours()).padStart(2, '0')}:${String(nextRun.getMinutes()).padStart(2, '0')}`}
+                    </span>
+                    <span className='mx-2 opacity-40'>·</span>
+                    {t('in {{time}}', {
+                      time: formatCountdown(nextRun.getTime() - now.getTime()),
+                    })}
+                  </>
+                )}
+              </p>
+            </div>
+
+            <div className='grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3'>
+              {results.map((result) => (
+                <ProbeCard
+                  key={result.target.id}
+                  result={result}
+                  onViewSource={(title, text) => setSource({ title, text })}
+                />
               ))}
-            </NativeSelect>
-            <p className='text-muted-foreground text-sm tabular-nums'>
-              {t('Next run')}{' '}
-              <span className='text-foreground font-medium'>
-                {nextRunClock}
-              </span>
-              <span className='mx-2 opacity-40'>·</span>
-              {t('in {{time}}', {
-                time: formatCountdown(nextRun.getTime() - now.getTime()),
-              })}
-            </p>
+            </div>
           </div>
+        )}
 
-          <div className='grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3'>
-            {SAMPLE_RUNS.map((run) => (
-              <ProbeCard
-                key={run.id}
-                run={run}
-                onViewSource={(item, html) => setSource({ run: item, html })}
-              />
-            ))}
-          </div>
-        </div>
-
-        <ProbeEditorDrawer
-          open={editing}
-          onOpenChange={setEditing}
-          probe={probe}
-        />
+        {editingId !== null && (
+          <ProbeEditorDrawer
+            key={editingId}
+            open
+            onOpenChange={(open) => !open && setEditingId(null)}
+            probe={editingProbe}
+            onSaved={(saved) => setSelectedId(saved.id)}
+          />
+        )}
 
         <Dialog
           open={source !== null}
@@ -131,12 +224,10 @@ export function ModelProbes() {
         >
           <DialogContent className='sm:max-w-4xl'>
             <DialogHeader>
-              <DialogTitle className='font-mono'>
-                {source?.run.target.model}
-              </DialogTitle>
+              <DialogTitle className='font-mono'>{source?.title}</DialogTitle>
             </DialogHeader>
             <pre className='bg-muted max-h-[70dvh] overflow-auto rounded-lg p-4 font-mono text-xs leading-relaxed'>
-              {source?.html}
+              {source?.text}
             </pre>
           </DialogContent>
         </Dialog>

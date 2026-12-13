@@ -25,16 +25,6 @@ export type ProbeRunStatus =
   | 'running'
   | 'idle'
 
-export type ProbeTarget = {
-  /** Stable identity of the target row. */
-  id: string
-  model: string
-  /** Pinned channel id; null means normal routing. */
-  channelId: number | null
-  /** Reasoning effort sent upstream; null leaves the model default. */
-  reasoningEffort: ReasoningEffort | null
-}
-
 export type ReasoningEffort =
   | 'none'
   | 'minimal'
@@ -43,41 +33,58 @@ export type ReasoningEffort =
   | 'high'
   | 'xhigh'
 
-export type ProbeSchedule = {
-  intervalMinutes: number
-  /** Local "HH:mm" when the daily window opens. */
-  windowStart: string
-  /** Local "HH:mm" when it closes; "00:00" means midnight at the end of the day. */
-  windowEnd: string
+export type ProbeTarget = {
+  /** Stable identity of the target row. */
+  id: string
+  model: string
+  /** Pinned channel id; null means normal routing. */
+  channel_id: number | null
+  /** Empty leaves the model default. */
+  reasoning_effort: ReasoningEffort | ''
 }
 
-export type ModelProbe = {
-  id: number
+/** Editable fields, as sent to the API. */
+export type ModelProbeInput = {
   name: string
   prompt: string
   targets: ProbeTarget[]
-  schedule: ProbeSchedule
+  interval_minutes: number
+  /** Server-local "HH:mm"; "00:00" as the end means midnight. */
+  window_start: string
+  window_end: string
   concurrency: number
-  timeoutSeconds: number
-  maxRetries: number
-  retentionDays: number
+  timeout_seconds: number
+  max_retries: number
+  retention_days: number
+}
+
+export type ModelProbe = ModelProbeInput & {
+  id: number
+  enabled: boolean
+  /** Unix seconds of the next scheduled round. */
+  next_run_at: number
+  /** A round is in progress. */
+  running: boolean
 }
 
 export type ProbeRun = {
-  id: string
-  target: ProbeTarget
-  channelName: string
-  status: ProbeRunStatus
-  latencySeconds?: number
-  elapsedSeconds?: number
-  promptTokens?: number
-  completionTokens?: number
-  /** Charged amount in CNY, retries included. */
-  costCny?: number
-  attempts?: number
-  error?: string
-  /** URL of the generated HTML; absent when no playable HTML was produced. */
-  htmlUrl?: string
-  /** Last 24 hours, oldest first. */
-  hourly: ProbeRunStatus[]
+  id: number
+  probe_id: number
+  round_at: number
+  target_id: string
+  model: string
+  channel_id: number
+  channel_name: string
+  reasoning_effort: ReasoningEffort | ''
+  status: Exclude<ProbeRunStatus, 'idle'>
+  attempts: number
+  latency_ms: number
+  prompt_tokens: number
+  completion_tokens: number
+  reasoning_tokens: number
+  /** Quota units; 500000 units are one yuan. */
+  quota: number
+  error: string
+  has_html: boolean
+  updated_at: number
 }

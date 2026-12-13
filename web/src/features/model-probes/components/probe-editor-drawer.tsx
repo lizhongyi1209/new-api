@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -40,35 +41,82 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
+import { handleServerError } from '@/lib/handle-server-error'
 
-import type { ModelProbe } from '../types'
+import { createModelProbe, updateModelProbe } from '../api'
+import type { ModelProbe, ModelProbeInput } from '../types'
 import { ProbeTargetList } from './probe-target-list'
 
 const INTERVAL_OPTIONS = [30, 60, 120, 180, 360]
 
+const NEW_PROBE: ModelProbeInput = {
+  name: '',
+  prompt: '',
+  targets: [],
+  interval_minutes: 60,
+  window_start: '08:00',
+  window_end: '00:00',
+  concurrency: 4,
+  timeout_seconds: 600,
+  max_retries: 1,
+  retention_days: 7,
+}
+
 type ProbeEditorDrawerProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
-  probe: ModelProbe
+  /** The probe to edit; absent to create one. */
+  probe?: ModelProbe
+  onSaved: (probe: ModelProbe) => void
 }
 
+/** Create or edit a probe. Mount with a key per probe so the form resets. */
 export function ProbeEditorDrawer(props: ProbeEditorDrawerProps) {
   const { t } = useTranslation()
-  const [interval, setIntervalMinutes] = useState(
-    props.probe.schedule.intervalMinutes
-  )
-  const [windowStart, setWindowStart] = useState(
-    props.probe.schedule.windowStart
-  )
-  const [windowEnd, setWindowEnd] = useState(props.probe.schedule.windowEnd)
+  const queryClient = useQueryClient()
+  const [form, setForm] = useState<ModelProbeInput>(() => {
+    if (!props.probe) return NEW_PROBE
+    return {
+      name: props.probe.name,
+      prompt: props.probe.prompt,
+      targets: props.probe.targets,
+      interval_minutes: props.probe.interval_minutes,
+      window_start: props.probe.window_start,
+      window_end: props.probe.window_end,
+      concurrency: props.probe.concurrency,
+      timeout_seconds: props.probe.timeout_seconds,
+      max_retries: props.probe.max_retries,
+      retention_days: props.probe.retention_days,
+    }
+  })
+  const set = (patch: Partial<ModelProbeInput>) =>
+    setForm((current) => ({ ...current, ...patch }))
+  const setNumber =
+    (field: keyof ModelProbeInput) =>
+    (event: React.ChangeEvent<HTMLInputElement>) =>
+      set({ [field]: Number(event.target.value) })
 
-  const [targets, setTargets] = useState(props.probe.targets)
+  const save = useMutation({
+    mutationFn: () =>
+      props.probe
+        ? updateModelProbe(props.probe.id, form)
+        : createModelProbe(form),
+    onSuccess: (probe) => {
+      toast.success(t('Saved'))
+      void queryClient.invalidateQueries({ queryKey: ['model-probes'] })
+      props.onSaved(probe)
+      props.onOpenChange(false)
+    },
+    onError: (error) => handleServerError(error),
+  })
 
   return (
     <Sheet open={props.open} onOpenChange={props.onOpenChange}>
       <SheetContent className={sideDrawerContentClassName('sm:max-w-xl')}>
         <SheetHeader className={sideDrawerHeaderClassName()}>
-          <SheetTitle>{t('Edit probe')}</SheetTitle>
+          <SheetTitle>
+            {props.probe ? t('Edit probe') : t('New probe')}
+          </SheetTitle>
         </SheetHeader>
 
         <form
@@ -76,21 +124,28 @@ export function ProbeEditorDrawer(props: ProbeEditorDrawerProps) {
           className={sideDrawerFormClassName()}
           onSubmit={(event) => {
             event.preventDefault()
-            toast.info(t('Preview only, nothing was saved'))
-            props.onOpenChange(false)
+            save.mutate()
           }}
         >
           <SideDrawerSection>
             <div className='flex flex-col gap-2'>
               <Label htmlFor='probe-name'>{t('Name')}</Label>
-              <Input id='probe-name' defaultValue={t(props.probe.name)} />
+              <Input
+                id='probe-name'
+                required
+                maxLength={128}
+                value={form.name}
+                onChange={(event) => set({ name: event.target.value })}
+              />
             </div>
             <div className='flex flex-col gap-2'>
               <Label htmlFor='probe-prompt'>{t('Probe prompt')}</Label>
               <Textarea
                 id='probe-prompt'
+                required
                 rows={5}
-                defaultValue={props.probe.prompt}
+                value={form.prompt}
+                onChange={(event) => set({ prompt: event.target.value })}
               />
             </div>
           </SideDrawerSection>
@@ -99,10 +154,13 @@ export function ProbeEditorDrawer(props: ProbeEditorDrawerProps) {
             <div className='flex items-baseline justify-between gap-2'>
               <h3 className='text-sm font-semibold'>{t('Models to test')}</h3>
               <span className='text-muted-foreground text-xs'>
-                {t('{{count}} selected', { count: targets.length })}
+                {t('{{count}} selected', { count: form.targets.length })}
               </span>
             </div>
-            <ProbeTargetList targets={targets} onChange={setTargets} />
+            <ProbeTargetList
+              targets={form.targets}
+              onChange={(targets) => set({ targets })}
+            />
           </SideDrawerSection>
 
           <SideDrawerSection>
@@ -113,9 +171,9 @@ export function ProbeEditorDrawer(props: ProbeEditorDrawerProps) {
                 <NativeSelect
                   id='probe-interval'
                   className='w-full'
-                  value={String(interval)}
+                  value={String(form.interval_minutes)}
                   onChange={(event) =>
-                    setIntervalMinutes(Number(event.target.value))
+                    set({ interval_minutes: Number(event.target.value) })
                   }
                 >
                   {INTERVAL_OPTIONS.map((minutes) => (
@@ -132,8 +190,11 @@ export function ProbeEditorDrawer(props: ProbeEditorDrawerProps) {
                 <Input
                   id='probe-window-start'
                   type='time'
-                  value={windowStart}
-                  onChange={(event) => setWindowStart(event.target.value)}
+                  required
+                  value={form.window_start}
+                  onChange={(event) =>
+                    set({ window_start: event.target.value })
+                  }
                 />
               </div>
               <div className='flex flex-col gap-2'>
@@ -141,8 +202,9 @@ export function ProbeEditorDrawer(props: ProbeEditorDrawerProps) {
                 <Input
                   id='probe-window-end'
                   type='time'
-                  value={windowEnd}
-                  onChange={(event) => setWindowEnd(event.target.value)}
+                  required
+                  value={form.window_end}
+                  onChange={(event) => set({ window_end: event.target.value })}
                 />
               </div>
             </div>
@@ -150,9 +212,9 @@ export function ProbeEditorDrawer(props: ProbeEditorDrawerProps) {
               {t(
                 'Runs at {{start}} and then every {{interval}} minutes until {{end}}. 00:00 means midnight.',
                 {
-                  start: windowStart,
-                  interval,
-                  end: windowEnd,
+                  start: form.window_start,
+                  interval: form.interval_minutes,
+                  end: form.window_end,
                 }
               )}
             </p>
@@ -168,7 +230,9 @@ export function ProbeEditorDrawer(props: ProbeEditorDrawerProps) {
                   type='number'
                   min={1}
                   max={16}
-                  defaultValue={props.probe.concurrency}
+                  required
+                  value={form.concurrency}
+                  onChange={setNumber('concurrency')}
                 />
               </div>
               <div className='flex flex-col gap-2'>
@@ -178,7 +242,9 @@ export function ProbeEditorDrawer(props: ProbeEditorDrawerProps) {
                   type='number'
                   min={60}
                   max={1800}
-                  defaultValue={props.probe.timeoutSeconds}
+                  required
+                  value={form.timeout_seconds}
+                  onChange={setNumber('timeout_seconds')}
                 />
               </div>
               <div className='flex flex-col gap-2'>
@@ -188,7 +254,9 @@ export function ProbeEditorDrawer(props: ProbeEditorDrawerProps) {
                   type='number'
                   min={0}
                   max={3}
-                  defaultValue={props.probe.maxRetries}
+                  required
+                  value={form.max_retries}
+                  onChange={setNumber('max_retries')}
                 />
               </div>
               <div className='flex flex-col gap-2'>
@@ -200,7 +268,9 @@ export function ProbeEditorDrawer(props: ProbeEditorDrawerProps) {
                   type='number'
                   min={1}
                   max={90}
-                  defaultValue={props.probe.retentionDays}
+                  required
+                  value={form.retention_days}
+                  onChange={setNumber('retention_days')}
                 />
               </div>
             </div>
@@ -211,8 +281,12 @@ export function ProbeEditorDrawer(props: ProbeEditorDrawerProps) {
           <SheetClose render={<Button type='button' variant='outline' />}>
             {t('Cancel')}
           </SheetClose>
-          <Button type='submit' form='model-probe-form'>
-            {t('Save changes')}
+          <Button
+            type='submit'
+            form='model-probe-form'
+            disabled={save.isPending || form.targets.length === 0}
+          >
+            {save.isPending ? t('Saving...') : t('Save changes')}
           </Button>
         </SheetFooter>
       </SheetContent>

@@ -8112,12 +8112,9 @@
     "Unread": "未读",
     "Model probes": "模型巡检",
     "Probe": "巡检任务",
-    "Pelican on a bicycle": "鹈鹕骑自行车 SVG 动画",
     "Next run": "下次运行",
     "in {{time}}": "还有 {{time}}",
     "Run now": "立即运行",
-    "Preview only, nothing was run": "预览版本，未实际运行",
-    "Preview only, nothing was saved": "预览版本，未保存",
     "Paused off screen": "已暂停（不在可视区域）",
     "This hour: {{status}}": "本小时：{{status}}",
     "{{count}} hours ago: {{status}}": "{{count}} 小时前：{{status}}",
@@ -8126,7 +8123,6 @@
     "Passed after retry": "重试后通过",
     "Not scheduled": "未排期",
     "Auto routing": "自动路由",
-    "Generating · {{seconds}}s": "生成中 · {{seconds}} 秒",
     "Loading…": "加载中…",
     "{{seconds}}s": "{{seconds}} 秒",
     "Tokens in / out": "输入 / 输出 token",
@@ -8151,6 +8147,16 @@
     "Remove {{model}}": "移除 {{model}}",
     "Reasoning effort for {{model}}": "{{model}} 的推理深度",
     "Reasoning: {{level}}": "推理：{{level}}",
-    "Model default": "模型默认"
+    "Model default": "模型默认",
+    "Waiting for the first run": "等待首次运行",
+    "Generating…": "生成中…",
+    "Not run yet": "未运行",
+    "Saved": "已保存",
+    "New probe": "新建巡检",
+    "Probe started": "已开始运行",
+    "No probes yet": "还没有巡检任务",
+    "Send one prompt to the models you choose on a schedule and replay what each one generates.": "按计划把同一条提示词发给你选择的模型，并回放每个模型生成的结果。",
+    "+ New probe": "+ 新建巡检",
+    "Running now": "正在运行"
   }
 }

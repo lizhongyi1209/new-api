@@ -27,72 +27,75 @@ import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
+import { getModelProbeRunOutput } from '../api'
 import { REASONING_EFFORT_OPTIONS } from '../lib/reasoning-effort'
-import type { ProbeRun } from '../types'
+import { QUOTA_PER_YUAN, type TargetResult } from '../lib/runs'
 import { HourStrip } from './hour-strip'
 import { ProbeFrame } from './probe-frame'
 import { STATUS_META } from './status'
 
 type ProbeCardProps = {
-  run: ProbeRun
-  onViewSource: (run: ProbeRun, html: string) => void
+  result: TargetResult
+  onViewSource: (title: string, source: string) => void
 }
 
 export function ProbeCard(props: ProbeCardProps) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
-  const run = props.run
-  const status = STATUS_META[run.status]
+  const target = props.result.target
+  const run = props.result.latest
+  const status = STATUS_META[run?.status ?? 'idle']
 
-  const html = useQuery({
-    queryKey: ['model-probe-html', run.htmlUrl],
-    queryFn: async () => {
-      const response = await fetch(run.htmlUrl as string)
-      if (!response.ok) throw new Error(`HTTP ${response.status}`)
-      return response.text()
-    },
-    enabled: Boolean(run.htmlUrl),
+  const output = useQuery({
+    queryKey: ['model-probes', 'output', run?.id],
+    queryFn: () => getModelProbeRunOutput(run?.id ?? 0),
+    enabled: Boolean(run && run.status !== 'running'),
     staleTime: Infinity,
   })
 
-  const channelLabel =
-    run.target.channelId === null
-      ? t('Auto routing')
-      : `#${run.target.channelId} ${run.channelName}`.trim()
+  const channelId = run?.channel_id || target.channel_id
+  const channelLabel = channelId
+    ? `#${channelId} ${run?.channel_name ?? ''}`.trim()
+    : t('Auto routing')
   const effort = REASONING_EFFORT_OPTIONS.find(
-    (option) => option.value === run.target.reasoningEffort
+    (option) => option.value === target.reasoning_effort
   )
+  const html = output.data?.html ?? ''
+  const source = html || output.data?.raw_text || ''
+
+  let stage = (
+    <div className='bg-muted/60 text-muted-foreground grid aspect-[12/7] w-full place-items-center px-6 text-center text-xs'>
+      {t('Waiting for the first run')}
+    </div>
+  )
+  if (run?.status === 'running') {
+    stage = (
+      <div className='bg-muted relative grid aspect-[12/7] w-full place-items-center'>
+        <Skeleton className='absolute inset-0 rounded-none' />
+        <span className='text-muted-foreground relative text-xs'>
+          {t('Generating…')}
+        </span>
+      </div>
+    )
+  } else if (html) {
+    stage = <ProbeFrame html={html} title={`${target.model} ${channelLabel}`} />
+  } else if (run) {
+    stage = (
+      <div className='bg-muted/60 text-muted-foreground grid aspect-[12/7] w-full place-items-center px-6 text-center text-xs'>
+        {run.error || t('Loading…')}
+      </div>
+    )
+  }
 
   return (
     <article className='bg-card flex min-w-0 flex-col overflow-hidden rounded-xl border'>
-      {run.status === 'running' && (
-        <div className='bg-muted relative grid aspect-[12/7] w-full place-items-center'>
-          <Skeleton className='absolute inset-0 rounded-none' />
-          <span className='text-muted-foreground relative text-xs'>
-            {t('Generating · {{seconds}}s', {
-              seconds: run.elapsedSeconds ?? 0,
-            })}
-          </span>
-        </div>
-      )}
-      {run.status !== 'running' && html.data && (
-        <ProbeFrame
-          html={html.data}
-          title={`${run.target.model} ${channelLabel}`}
-        />
-      )}
-      {run.status !== 'running' && !html.data && (
-        <div className='bg-muted/60 text-muted-foreground grid aspect-[12/7] w-full place-items-center px-6 text-center text-xs'>
-          {run.error ?? t('Loading…')}
-        </div>
-      )}
-
+      {stage}
       <div className='flex flex-col gap-3 border-t p-4'>
-        <div className='flex items-center gap-2'>
+        <div className='flex min-w-0 items-center gap-2'>
           <span className='truncate font-mono text-sm font-medium'>
-            {run.target.model}
+            {target.model}
           </span>
-          <Badge variant='outline' className='max-w-40 font-normal'>
+          <Badge variant='outline' className='max-w-48 font-normal'>
             <span className='truncate'>{channelLabel}</span>
           </Badge>
           {effort?.value && (
@@ -110,30 +113,32 @@ export function ProbeCard(props: ProbeCardProps) {
               className={cn('size-1.5 rounded-full', status.dot)}
               aria-hidden='true'
             />
-            {t(status.label)}
+            {t(run ? status.label : 'Not run yet')}
           </span>
         </div>
 
-        {run.status !== 'running' && (
+        {run && run.status !== 'running' && (
           <dl className='grid grid-cols-3 gap-2 text-xs tabular-nums'>
             <div className='flex flex-col gap-0.5'>
               <dt className='text-muted-foreground'>{t('Duration')}</dt>
               <dd className='text-foreground text-sm font-medium'>
-                {t('{{seconds}}s', { seconds: run.latencySeconds ?? 0 })}
+                {t('{{seconds}}s', {
+                  seconds: Math.round(run.latency_ms / 1000),
+                })}
               </dd>
             </div>
             <div className='flex flex-col gap-0.5'>
               <dt className='text-muted-foreground'>{t('Tokens in / out')}</dt>
               <dd className='text-foreground text-sm font-medium'>
-                {formatNumber(run.promptTokens, locale)} /{' '}
-                {formatNumber(run.completionTokens, locale)}
+                {formatNumber(run.prompt_tokens, locale)} /{' '}
+                {formatNumber(run.completion_tokens, locale)}
               </dd>
             </div>
             <div className='flex flex-col gap-0.5'>
               <dt className='text-muted-foreground'>{t('Cost')}</dt>
               <dd className='text-foreground text-sm font-medium'>
-                ¥{(run.costCny ?? 0).toFixed(2)}
-                {(run.attempts ?? 1) > 1 && (
+                ¥{(run.quota / QUOTA_PER_YUAN).toFixed(2)}
+                {run.attempts > 1 && (
                   <span className='text-muted-foreground ms-1 text-xs font-normal'>
                     {t('{{count}} tries', { count: run.attempts })}
                   </span>
@@ -145,15 +150,15 @@ export function ProbeCard(props: ProbeCardProps) {
 
         <div className='flex items-end gap-3'>
           <div className='min-w-0 flex-1'>
-            <HourStrip hourly={run.hourly} />
+            <HourStrip hourly={props.result.hourly} />
           </div>
-          {html.data && (
+          {source && (
             <Button
               variant='ghost'
               size='icon-sm'
               aria-label={t('View source')}
               title={t('View source')}
-              onClick={() => props.onViewSource(run, html.data)}
+              onClick={() => props.onViewSource(target.model, source)}
             >
               <CodeXml aria-hidden='true' />
             </Button>

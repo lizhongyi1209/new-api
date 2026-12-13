@@ -255,6 +255,16 @@ func SetApiRouter(router *gin.Engine) {
 			customOAuthRoute.PUT("/:id", controller.UpdateCustomOAuthProvider)
 			customOAuthRoute.DELETE("/:id", controller.DeleteCustomOAuthProvider)
 		}
+		modelProbeRoute := apiRouter.Group("/model_probes")
+		modelProbeRoute.Use(middleware.RootAuth())
+		{
+			modelProbeRoute.GET("/", controller.ListModelProbes)
+			modelProbeRoute.POST("/", controller.CreateModelProbe)
+			modelProbeRoute.PUT("/:id", controller.UpdateModelProbe)
+			modelProbeRoute.POST("/:id/run", controller.RunModelProbe)
+			modelProbeRoute.GET("/:id/runs", controller.ListModelProbeRuns)
+		}
+		apiRouter.GET("/model_probe_runs/:run_id/output", middleware.RootAuth(), controller.GetModelProbeRunOutput)
 		performanceRoute := apiRouter.Group("/performance")
 		performanceRoute.Use(middleware.RootAuth())
 		{

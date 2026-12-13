@@ -643,10 +643,12 @@ Aliases: Seedance 视频, Seedance task, 查询视频任务, `/v1/video/generati
 - The separate AIGAS SD 2 and SD 2.5 offering uses the versioned task plugin in `deploy/task-plugins/aigas-seedance/plugin.js`. Its public POST and GET routes are under `/v1/videos`, with per-second billing on the selected model. See `docs/api-site/pages/sd-video.html`.
 - Response, parameter forwarding, and mapping contract coverage: `relay/channel/task/serviceinference/adaptor_test.go`, `relay/channel/task/serviceinference/seedance_max_test.go`, `web/src/features/channels/lib/__tests__/channel-type-options.test.ts`.
 
-## Model probes (preview)
+## Model probes
 
 Aliases: 模型巡检, 智力测试, 降智检测, pelican test, model probes.
 
-- Admin page `/model-probes` (super admin): route `web/src/routes/_authenticated/model-probes/index.tsx`, page `web/src/features/model-probes/index.tsx`, sidebar entry in `web/src/hooks/use-sidebar-data.ts`.
-- Generated HTML plays in a sandboxed `srcdoc` iframe with a no-network CSP: `features/model-probes/components/probe-frame.tsx`. Schedule window and next-run math: `features/model-probes/lib/schedule.ts`, test `features/model-probes/__tests__/schedule.test.ts`.
-- Preview only: data comes from `features/model-probes/lib/sample-data.ts` and `web/public/model-probe-samples/`; no backend API, scheduler or storage exists yet.
+- Admin page `/model-probes` (super admin): route `web/src/routes/_authenticated/model-probes/index.tsx`, page `web/src/features/model-probes/index.tsx`, API client `features/model-probes/api.ts`, sidebar entry in `web/src/hooks/use-sidebar-data.ts`. Targets editor (model search, channel by model, reasoning effort): `features/model-probes/components/probe-target-list.tsx`.
+- Generated HTML plays in a sandboxed `srcdoc` iframe with a no-network CSP: `features/model-probes/components/probe-frame.tsx`. Hourly strip grouping: `features/model-probes/lib/runs.ts`.
+- Backend: routes `/api/model_probes/*` and `/api/model_probe_runs/:run_id/output` in `router/api-router.go` (RootAuth), handlers and validation `controller/model_probe.go`, storage `model/model_probe.go` (tables `model_probes`, `model_probe_runs`).
+- Scheduler and runner: `service/model_probe.go` (30 s tick, round claimed by compare-and-set on `last_round_at`, requests go through the server's own `/v1/responses` with an internal root token per group named `模型巡检-<group>`, channel pinned as `sk-<key>-<channel>`; cost summed from consume logs by request id). Schedule math `service/model_probe_schedule.go`; stream parsing and HTML extraction `service/model_probe_stream.go`.
+- Tests: `service/model_probe_schedule_test.go`, `service/model_probe_stream_test.go`, `controller/model_probe_test.go`, `web/src/features/model-probes/__tests__/runs.test.ts`.

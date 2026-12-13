@@ -18,12 +18,12 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { ReasoningEffort } from '../types'
 
-/** Label keys for each reasoning effort; null leaves the model default. */
+/** Label keys for each reasoning effort; empty leaves the model default. */
 export const REASONING_EFFORT_OPTIONS: {
-  value: ReasoningEffort | null
+  value: ReasoningEffort | ''
   label: string
 }[] = [
-  { value: null, label: 'Model default' },
+  { value: '', label: 'Model default' },
   { value: 'none', label: 'None' },
   { value: 'minimal', label: 'Minimal' },
   { value: 'low', label: 'Low' },

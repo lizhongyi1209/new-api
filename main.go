@@ -179,6 +179,9 @@ func main() {
 	// Resume asynchronous image tasks whose runner stopped (restart or deploy)
 	service.StartImageTaskRecovery()
 	service.StartTemporaryImageCleanupTask()
+	// Scheduled model probes; each round is claimed in the database, so only
+	// one instance runs it.
+	service.StartModelProbeScheduler()
 
 	// Wire task polling adaptor factory (breaks service -> relay import cycle).
 	// Must run before the system task runner starts: the async_task_poll handler
