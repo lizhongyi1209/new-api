@@ -55,3 +55,20 @@ export function summarizeTargets(
 
 /** Quota units per yuan, matching the site's billing. */
 export const QUOTA_PER_YUAN = 500000
+
+/** Targets with the newest results first; targets never run keep their order at the end. */
+export function sortByLatestResult(results: TargetResult[]): TargetResult[] {
+  return results
+    .map((result, index) => ({ result, index }))
+    .sort((a, b) => {
+      const left = a.result.latest
+      const right = b.result.latest
+      if (left && right) {
+        return right.round_at - left.round_at || right.id - left.id
+      }
+      if (left) return -1
+      if (right) return 1
+      return a.index - b.index
+    })
+    .map((entry) => entry.result)
+}

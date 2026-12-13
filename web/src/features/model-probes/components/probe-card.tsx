@@ -37,6 +37,8 @@ import { STATUS_META } from './status'
 type ProbeCardProps = {
   result: TargetResult
   onViewSource: (title: string, source: string) => void
+  /** Small cards show their figures on one line. */
+  compact?: boolean
 }
 
 export function ProbeCard(props: ProbeCardProps) {
@@ -91,34 +93,52 @@ export function ProbeCard(props: ProbeCardProps) {
   return (
     <article className='bg-card flex min-w-0 flex-col overflow-hidden rounded-xl border'>
       {stage}
-      <div className='flex flex-col gap-3 border-t p-4'>
-        <div className='flex min-w-0 items-center gap-2'>
-          <span className='truncate font-mono text-sm font-medium'>
-            {target.model}
-          </span>
-          <Badge variant='outline' className='max-w-48 font-normal'>
-            <span className='truncate'>{channelLabel}</span>
-          </Badge>
-          {effort?.value && (
-            <Badge variant='secondary' className='font-normal'>
-              {t('Reasoning: {{level}}', { level: t(effort.label) })}
-            </Badge>
-          )}
-          <span
-            className={cn(
-              'ms-auto flex shrink-0 items-center gap-1.5 text-xs font-medium',
-              status.text
-            )}
-          >
+      <div
+        className={cn(
+          'flex flex-col border-t',
+          props.compact ? 'gap-2 p-3' : 'gap-3 p-4'
+        )}
+      >
+        <div className='flex min-w-0 flex-col gap-1.5'>
+          <div className='flex min-w-0 items-center gap-2'>
+            <span className='truncate font-mono text-sm font-medium'>
+              {target.model}
+            </span>
             <span
-              className={cn('size-1.5 rounded-full', status.dot)}
-              aria-hidden='true'
-            />
-            {t(run ? status.label : 'Not run yet')}
-          </span>
+              className={cn(
+                'ms-auto flex shrink-0 items-center gap-1.5 text-xs font-medium',
+                status.text
+              )}
+            >
+              <span
+                className={cn('size-1.5 rounded-full', status.dot)}
+                aria-hidden='true'
+              />
+              {t(run ? status.label : 'Not run yet')}
+            </span>
+          </div>
+          <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
+            <Badge variant='outline' className='max-w-full font-normal'>
+              <span className='truncate'>{channelLabel}</span>
+            </Badge>
+            {effort?.value && (
+              <Badge variant='secondary' className='font-normal'>
+                {t('Reasoning: {{level}}', { level: t(effort.label) })}
+              </Badge>
+            )}
+          </div>
         </div>
 
-        {run && run.status !== 'running' && (
+        {props.compact && run && run.status !== 'running' && (
+          <p className='text-muted-foreground truncate text-xs tabular-nums'>
+            {t('{{seconds}}s', { seconds: Math.round(run.latency_ms / 1000) })}
+            {' · '}
+            {t('{{count}} output tokens', { count: run.completion_tokens })}
+            {' · '}¥{(run.quota / QUOTA_PER_YUAN).toFixed(2)}
+          </p>
+        )}
+
+        {!props.compact && run && run.status !== 'running' && (
           <dl className='grid grid-cols-3 gap-2 text-xs tabular-nums'>
             <div className='flex flex-col gap-0.5'>
               <dt className='text-muted-foreground'>{t('Duration')}</dt>

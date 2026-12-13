@@ -8157,6 +8157,11 @@
     "No probes yet": "No probes yet",
     "Send one prompt to the models you choose on a schedule and replay what each one generates.": "Send one prompt to the models you choose on a schedule and replay what each one generates.",
     "+ New probe": "+ New probe",
-    "Running now": "Running now"
+    "Running now": "Running now",
+    "Card size": "Card size",
+    "Large": "Large",
+    "Small": "Small",
+    "Mini": "Mini",
+    "{{count}} output tokens": "{{count}} output tokens"
   }
 }

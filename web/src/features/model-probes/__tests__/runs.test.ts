@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { describe, expect, it } from 'vitest'
 
-import { summarizeTargets } from '../lib/runs'
+import { sortByLatestResult, summarizeTargets } from '../lib/runs'
 import type { ProbeRun, ProbeTarget } from '../types'
 
 const target: ProbeTarget = {
@@ -79,5 +79,22 @@ describe('summarizeTargets', () => {
     const runs = [run(1, new Date(2026, 11, 12, 11, 0), 'success')]
     const [result] = summarizeTargets([target], runs, now)
     expect(result.hourly.every((status) => status === 'idle')).toBe(true)
+  })
+})
+
+describe('sortByLatestResult', () => {
+  const now = new Date(2026, 11, 13, 12, 30)
+  const second: ProbeTarget = { ...target, id: 't2' }
+  const never: ProbeTarget = { ...target, id: 't3' }
+
+  it('with mixed results, puts the newest run first and targets never run last', () => {
+    const runs = [
+      { ...run(2, new Date(2026, 11, 13, 12, 0), 'success'), target_id: 't2' },
+      run(1, new Date(2026, 11, 13, 11, 0), 'success'),
+    ]
+    const sorted = sortByLatestResult(
+      summarizeTargets([never, target, second], runs, now)
+    )
+    expect(sorted.map((result) => result.target.id)).toEqual(['t2', 't1', 't3'])
   })
 })

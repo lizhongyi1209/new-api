@@ -8157,6 +8157,11 @@
     "No probes yet": "还没有巡检任务",
     "Send one prompt to the models you choose on a schedule and replay what each one generates.": "按计划把同一条提示词发给你选择的模型，并回放每个模型生成的结果。",
     "+ New probe": "+ 新建巡检",
-    "Running now": "正在运行"
+    "Running now": "正在运行",
+    "Card size": "卡片大小",
+    "Large": "大",
+    "Small": "小",
+    "Mini": "迷你",
+    "{{count}} output tokens": "输出 {{count}} token"
   }
 }

@@ -39,12 +39,24 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import {
+  SEGMENTED_SWITCH_CLASS,
+  SEGMENTED_SWITCH_ITEM_CLASS,
+} from '@/features/task-plugins/components/plugin-kind-switch'
 import { handleServerError } from '@/lib/handle-server-error'
+import { cn } from '@/lib/utils'
 
 import { listModelProbeRuns, listModelProbes, runModelProbe } from './api'
 import { ProbeCard } from './components/probe-card'
 import { ProbeEditorDrawer } from './components/probe-editor-drawer'
-import { summarizeTargets } from './lib/runs'
+import {
+  GRID_SIZES,
+  readGridSize,
+  saveGridSize,
+  type GridSize,
+} from './lib/grid-size'
+import { sortByLatestResult, summarizeTargets } from './lib/runs'
 
 const NEW_PROBE_ID = 0
 
@@ -69,6 +81,7 @@ export function ModelProbes() {
     null
   )
   const [now, setNow] = useState(() => new Date())
+  const [gridSize, setGridSize] = useState<GridSize>(readGridSize)
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000)
@@ -103,8 +116,11 @@ export function ModelProbes() {
   })
 
   const results = probe
-    ? summarizeTargets(probe.targets, runs.data ?? [], now)
+    ? sortByLatestResult(summarizeTargets(probe.targets, runs.data ?? [], now))
     : []
+  const grid =
+    GRID_SIZES.find((size) => size.value === gridSize) ?? GRID_SIZES[1]
+  const compact = gridSize === 'small' || gridSize === 'mini'
   const nextRun = probe?.next_run_at ? new Date(probe.next_run_at * 1000) : null
   const editingProbe = probeList.find((item) => item.id === editingId)
 
@@ -175,32 +191,61 @@ export function ModelProbes() {
                   {t('+ New probe')}
                 </NativeSelectOption>
               </NativeSelect>
-              <p className='text-muted-foreground text-sm tabular-nums'>
-                {probe.running && (
-                  <span className='text-foreground font-medium'>
-                    {t('Running now')}
-                  </span>
-                )}
-                {!probe.running && nextRun && (
-                  <>
-                    {t('Next run')}{' '}
+              <div className='flex flex-wrap items-center gap-4'>
+                <p className='text-muted-foreground text-sm tabular-nums'>
+                  {probe.running && (
                     <span className='text-foreground font-medium'>
-                      {`${String(nextRun.getHours()).padStart(2, '0')}:${String(nextRun.getMinutes()).padStart(2, '0')}`}
+                      {t('Running now')}
                     </span>
-                    <span className='mx-2 opacity-40'>·</span>
-                    {t('in {{time}}', {
-                      time: formatCountdown(nextRun.getTime() - now.getTime()),
-                    })}
-                  </>
-                )}
-              </p>
+                  )}
+                  {!probe.running && nextRun && (
+                    <>
+                      {t('Next run')}{' '}
+                      <span className='text-foreground font-medium'>
+                        {`${String(nextRun.getHours()).padStart(2, '0')}:${String(nextRun.getMinutes()).padStart(2, '0')}`}
+                      </span>
+                      <span className='mx-2 opacity-40'>·</span>
+                      {t('in {{time}}', {
+                        time: formatCountdown(
+                          nextRun.getTime() - now.getTime()
+                        ),
+                      })}
+                    </>
+                  )}
+                </p>
+                <ToggleGroup
+                  value={[gridSize]}
+                  onValueChange={(values) => {
+                    const next = values.find((value) => value !== gridSize) as
+                      | GridSize
+                      | undefined
+                    if (!next) return
+                    setGridSize(next)
+                    saveGridSize(next)
+                  }}
+                  aria-label={t('Card size')}
+                  spacing={1}
+                  className={SEGMENTED_SWITCH_CLASS}
+                >
+                  {GRID_SIZES.map((size) => (
+                    <ToggleGroupItem
+                      key={size.value}
+                      value={size.value}
+                      className={SEGMENTED_SWITCH_ITEM_CLASS}
+                    >
+                      {t(size.label)}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              </div>
             </div>
 
-            <div className='grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3'>
+            <div className={cn('grid gap-4', grid.className)}>
               {results.map((result) => (
                 <ProbeCard
                   key={result.target.id}
                   result={result}
+                  compact={compact}
                   onViewSource={(title, text) => setSource({ title, text })}
                 />
               ))}
