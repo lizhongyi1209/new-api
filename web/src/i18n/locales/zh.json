@@ -8165,6 +8165,10 @@
     "{{count}} output tokens": "输出 {{count}} token",
     "New round running": "新一轮运行中",
     "Result from {{time}}": "结果生成于 {{time}}",
-    "Back to latest": "返回最新"
+    "Back to latest": "返回最新",
+    "Gemini native": "Gemini 原生",
+    "Interface format for {{model}}": "{{model}} 的接口格式",
+    "Interface: {{format}}": "接口：{{format}}",
+    "Responses": "Responses"
   }
 }

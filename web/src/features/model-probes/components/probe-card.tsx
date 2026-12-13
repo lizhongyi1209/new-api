@@ -145,6 +145,11 @@ export function ProbeCard(props: ProbeCardProps) {
             <Badge variant='outline' className='max-w-full font-normal'>
               <span className='truncate'>{channelLabel}</span>
             </Badge>
+            {run?.api_format === 'gemini' && (
+              <Badge variant='secondary' className='font-normal'>
+                {t('Gemini native')}
+              </Badge>
+            )}
             {effort?.value && (
               <Badge variant='secondary' className='font-normal'>
                 {t('Reasoning: {{level}}', { level: t(effort.label) })}

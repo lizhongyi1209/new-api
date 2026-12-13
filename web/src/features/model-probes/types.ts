@@ -41,7 +41,11 @@ export type ProbeTarget = {
   channel_id: number | null
   /** Empty leaves the model default. */
   reasoning_effort: ReasoningEffort | ''
+  /** Request format; empty picks the native Gemini API for gemini models. */
+  api_format: ApiFormat | ''
 }
+
+export type ApiFormat = 'responses' | 'gemini'
 
 /** Editable fields, as sent to the API. */
 export type ModelProbeInput = {
@@ -76,6 +80,7 @@ export type ProbeRun = {
   channel_id: number
   channel_name: string
   reasoning_effort: ReasoningEffort | ''
+  api_format: ApiFormat | ''
   status: Exclude<ProbeRunStatus, 'idle'>
   attempts: number
   latency_ms: number

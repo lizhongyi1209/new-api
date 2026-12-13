@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -29,6 +31,39 @@ const (
 
 // ModelProbeReasoningEfforts are the accepted reasoning.effort values.
 var ModelProbeReasoningEfforts = []string{"none", "minimal", "low", "medium", "high", "xhigh"}
+
+const (
+	ModelProbeFormatResponses = "responses"
+	ModelProbeFormatGemini    = "gemini"
+)
+
+// ModelProbeFormats are the accepted api_format values; empty means automatic.
+var ModelProbeFormats = []string{ModelProbeFormatResponses, ModelProbeFormatGemini}
+
+// ResolveModelProbeFormat picks the request format: Gemini models use the
+// native Gemini API unless the target names a format.
+func ResolveModelProbeFormat(target model.ModelProbeTarget) string {
+	if target.ApiFormat != "" {
+		return target.ApiFormat
+	}
+	if strings.HasPrefix(strings.ToLower(target.Model), "gemini") {
+		return ModelProbeFormatGemini
+	}
+	return ModelProbeFormatResponses
+}
+
+// geminiThinkingLevel maps a reasoning effort onto Gemini's thinkingLevel.
+func geminiThinkingLevel(effort string) string {
+	switch effort {
+	case "none", "minimal":
+		return "minimal"
+	case "low", "medium":
+		return effort
+	case "high", "xhigh":
+		return "high"
+	}
+	return ""
+}
 
 // activeModelProbes holds the probes with a round in progress on this instance.
 var activeModelProbes sync.Map
@@ -119,6 +154,7 @@ func StartModelProbeRound(probe *model.ModelProbe, roundAt int64) bool {
 			TargetId:        target.Id,
 			Model:           target.Model,
 			ReasoningEffort: target.ReasoningEffort,
+			ApiFormat:       ResolveModelProbeFormat(target),
 			Status:          model.ModelProbeRunRunning,
 		}
 		if target.ChannelId != nil {
@@ -289,9 +325,22 @@ func sendModelProbeRequest(probe *model.ModelProbe, target model.ModelProbeTarge
 	started := time.Now()
 	defer func() { attempt.duration = time.Since(started) }()
 
-	body := map[string]any{"model": target.Model, "input": probe.Prompt, "stream": true}
-	if target.ReasoningEffort != "" {
-		body["reasoning"] = map[string]any{"effort": target.ReasoningEffort}
+	format := ResolveModelProbeFormat(target)
+	path := "/v1/responses"
+	var body map[string]any
+	if format == ModelProbeFormatGemini {
+		path = "/v1beta/models/" + url.PathEscape(target.Model) + ":streamGenerateContent?alt=sse"
+		body = map[string]any{
+			"contents": []any{map[string]any{"role": "user", "parts": []any{map[string]any{"text": probe.Prompt}}}},
+		}
+		if level := geminiThinkingLevel(target.ReasoningEffort); level != "" {
+			body["generationConfig"] = map[string]any{"thinkingConfig": map[string]any{"thinkingLevel": level}}
+		}
+	} else {
+		body = map[string]any{"model": target.Model, "input": probe.Prompt, "stream": true}
+		if target.ReasoningEffort != "" {
+			body["reasoning"] = map[string]any{"effort": target.ReasoningEffort}
+		}
 	}
 	payload, err := common.Marshal(body)
 	if err != nil {
@@ -302,7 +351,7 @@ func sendModelProbeRequest(probe *model.ModelProbe, target model.ModelProbeTarge
 	timeout := time.Duration(max(60, probe.TimeoutSeconds)) * time.Second
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, modelProbeBaseURL()+"/v1/responses", bytes.NewReader(payload))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, modelProbeBaseURL()+path, bytes.NewReader(payload))
 	if err != nil {
 		attempt.err = err
 		return attempt
@@ -311,7 +360,11 @@ func sendModelProbeRequest(probe *model.ModelProbe, target model.ModelProbeTarge
 	if target.ChannelId != nil {
 		key += "-" + strconv.Itoa(*target.ChannelId)
 	}
-	request.Header.Set("Authorization", "Bearer "+key)
+	if format == ModelProbeFormatGemini {
+		request.Header.Set("x-goog-api-key", key)
+	} else {
+		request.Header.Set("Authorization", "Bearer "+key)
+	}
 	request.Header.Set("Content-Type", "application/json")
 
 	response, err := modelProbeHTTPClient.Do(request)
@@ -329,7 +382,13 @@ func sendModelProbeRequest(probe *model.ModelProbe, target model.ModelProbeTarge
 		return attempt
 	}
 
-	result, readErr := ReadModelProbeStream(response.Body)
+	var result ModelProbeStreamResult
+	var readErr error
+	if format == ModelProbeFormatGemini {
+		result, readErr = ReadModelProbeGeminiStream(response.Body)
+	} else {
+		result, readErr = ReadModelProbeStream(response.Body)
+	}
 	attempt.result = result
 	attempt.text = result.Text
 	switch {

@@ -25,11 +25,15 @@ import { Combobox } from '@/components/ui/combobox'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { getEnabledModels, searchChannels } from '@/features/channels/api'
 
-import { REASONING_EFFORT_OPTIONS } from '../lib/reasoning-effort'
-import type { ProbeTarget, ReasoningEffort } from '../types'
+import {
+  API_FORMAT_OPTIONS,
+  REASONING_EFFORT_OPTIONS,
+} from '../lib/reasoning-effort'
+import type { ApiFormat, ProbeTarget, ReasoningEffort } from '../types'
 
 const AUTO_ROUTING = 'auto'
 const MODEL_DEFAULT = 'default'
+const AUTO_FORMAT = 'auto'
 
 type ProbeTargetListProps = {
   targets: ProbeTarget[]
@@ -88,6 +92,7 @@ export function ProbeTargetList(props: ProbeTargetListProps) {
               model,
               channel_id: null,
               reasoning_effort: '',
+              api_format: '',
             },
           ])
         }}
@@ -139,10 +144,10 @@ function ProbeTargetRow(props: ProbeTargetRowProps) {
           <X aria-hidden='true' />
         </Button>
       </div>
-      <div className='grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_9rem]'>
+      <div className='grid grid-cols-1 gap-2 sm:grid-cols-2'>
         <NativeSelect
           size='sm'
-          className='w-full'
+          className='w-full sm:col-span-2'
           aria-label={t('Channel for {{model}}', { model })}
           value={
             props.target.channel_id === null
@@ -188,6 +193,29 @@ function ProbeTargetRow(props: ProbeTargetRowProps) {
               value={option.value || MODEL_DEFAULT}
             >
               {t('Reasoning: {{level}}', { level: t(option.label) })}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+        <NativeSelect
+          size='sm'
+          className='w-full'
+          aria-label={t('Interface format for {{model}}', { model })}
+          value={props.target.api_format || AUTO_FORMAT}
+          onChange={(event) =>
+            props.onChange({
+              api_format:
+                event.target.value === AUTO_FORMAT
+                  ? ''
+                  : (event.target.value as ApiFormat),
+            })
+          }
+        >
+          {API_FORMAT_OPTIONS.map((option) => (
+            <NativeSelectOption
+              key={option.value || AUTO_FORMAT}
+              value={option.value || AUTO_FORMAT}
+            >
+              {t('Interface: {{format}}', { format: t(option.label) })}
             </NativeSelectOption>
           ))}
         </NativeSelect>

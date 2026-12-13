@@ -135,3 +135,76 @@ func ExtractModelProbeHTML(text string) (string, bool) {
 	}
 	return html, true
 }
+
+type probeGeminiChunk struct {
+	Candidates []struct {
+		FinishReason string `json:"finishReason"`
+		Content      struct {
+			Parts []struct {
+				Text    string `json:"text"`
+				Thought bool   `json:"thought"`
+			} `json:"parts"`
+		} `json:"content"`
+	} `json:"candidates"`
+	UsageMetadata *struct {
+		PromptTokenCount     int `json:"promptTokenCount"`
+		CandidatesTokenCount int `json:"candidatesTokenCount"`
+		ThoughtsTokenCount   int `json:"thoughtsTokenCount"`
+	} `json:"usageMetadata"`
+	Error *struct {
+		Message string `json:"message"`
+	} `json:"error"`
+}
+
+// ReadModelProbeGeminiStream collects answer text (thoughts excluded) and
+// usage from a Gemini streamGenerateContent SSE stream. The answer is complete
+// once a candidate reports STOP; any other finish reason is a failure.
+func ReadModelProbeGeminiStream(body io.Reader) (ModelProbeStreamResult, error) {
+	result := ModelProbeStreamResult{}
+	var text strings.Builder
+	reader := bufio.NewReaderSize(body, 64*1024)
+	for {
+		line, readErr := reader.ReadString('\n')
+		line = strings.TrimSpace(line)
+		if data, ok := strings.CutPrefix(line, "data:"); ok {
+			applyProbeGeminiChunk(strings.TrimSpace(data), &text, &result)
+		}
+		if readErr == nil {
+			continue
+		}
+		result.Text = text.String()
+		if errors.Is(readErr, io.EOF) {
+			return result, nil
+		}
+		return result, readErr
+	}
+}
+
+func applyProbeGeminiChunk(data string, text *strings.Builder, result *ModelProbeStreamResult) {
+	var chunk probeGeminiChunk
+	if data == "" || common.UnmarshalJsonStr(data, &chunk) != nil {
+		return
+	}
+	if chunk.Error != nil && chunk.Error.Message != "" {
+		result.FailureMessage = chunk.Error.Message
+	}
+	for _, candidate := range chunk.Candidates {
+		for _, part := range candidate.Content.Parts {
+			if !part.Thought {
+				text.WriteString(part.Text)
+			}
+		}
+		switch candidate.FinishReason {
+		case "":
+		case "STOP":
+			result.Completed = true
+		default:
+			result.FailureMessage = "the model stopped early: " + candidate.FinishReason
+		}
+	}
+	if usage := chunk.UsageMetadata; usage != nil {
+		result.PromptTokens = usage.PromptTokenCount
+		result.CompletionTokens = usage.CandidatesTokenCount
+		result.ReasoningTokens = usage.ThoughtsTokenCount
+	}
+}

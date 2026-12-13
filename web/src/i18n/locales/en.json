@@ -8165,6 +8165,10 @@
     "{{count}} output tokens": "{{count}} output tokens",
     "New round running": "New round running",
     "Result from {{time}}": "Result from {{time}}",
-    "Back to latest": "Back to latest"
+    "Back to latest": "Back to latest",
+    "Gemini native": "Gemini native",
+    "Interface format for {{model}}": "Interface format for {{model}}",
+    "Interface: {{format}}": "Interface: {{format}}",
+    "Responses": "Responses"
   }
 }

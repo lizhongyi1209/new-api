@@ -38,6 +38,8 @@ type ModelProbeTarget struct {
 	Model           string `json:"model"`
 	ChannelId       *int   `json:"channel_id"`
 	ReasoningEffort string `json:"reasoning_effort"`
+	// ApiFormat is "responses", "gemini", or empty to pick by model name.
+	ApiFormat string `json:"api_format"`
 }
 
 const (
@@ -57,6 +59,7 @@ type ModelProbeRun struct {
 	ChannelId        int      `json:"channel_id"`
 	ChannelName      string   `json:"channel_name" gorm:"size:255"`
 	ReasoningEffort  string   `json:"reasoning_effort" gorm:"size:16"`
+	ApiFormat        string   `json:"api_format" gorm:"size:16"`
 	Status           string   `json:"status" gorm:"size:32"`
 	Attempts         int      `json:"attempts"`
 	LatencyMs        int64    `json:"latency_ms" gorm:"bigint"`
@@ -75,7 +78,7 @@ type ModelProbeRun struct {
 // modelProbeRunListColumns leaves the large HTML and raw output out of lists.
 var modelProbeRunListColumns = []string{
 	"id", "probe_id", "round_at", "target_id", "model", "channel_id", "channel_name",
-	"reasoning_effort", "status", "attempts", "latency_ms", "prompt_tokens",
+	"reasoning_effort", "api_format", "status", "attempts", "latency_ms", "prompt_tokens",
 	"completion_tokens", "reasoning_tokens", "quota", "error", "has_html",
 	"created_at", "updated_at",
 }

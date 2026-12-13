@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/QuantumNous/new-api/model"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -72,6 +74,51 @@ func TestExtractModelProbeHTML(t *testing.T) {
 			html, ok := ExtractModelProbeHTML(tc.text)
 			require.Equal(t, tc.wantOK, ok)
 			assert.Equal(t, tc.want, html)
+		})
+	}
+}
+
+func TestReadModelProbeGeminiStreamSkipsThoughtsAndReadsUsage(t *testing.T) {
+	stream := strings.Join([]string{
+		`data: {"candidates":[{"content":{"parts":[{"text":"planning","thought":true}]}}]}`,
+		``,
+		`data: {"candidates":[{"content":{"parts":[{"text":"<html>"}]}}]}`,
+		``,
+		`data: {"candidates":[{"content":{"parts":[{"text":"</html>"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":76,"candidatesTokenCount":12737,"thoughtsTokenCount":182}}`,
+		``,
+	}, "\n")
+
+	result, err := ReadModelProbeGeminiStream(strings.NewReader(stream))
+	require.NoError(t, err)
+	assert.True(t, result.Completed)
+	assert.Equal(t, "<html></html>", result.Text)
+	assert.Equal(t, 76, result.PromptTokens)
+	assert.Equal(t, 12737, result.CompletionTokens)
+	assert.Equal(t, 182, result.ReasoningTokens)
+}
+
+func TestReadModelProbeGeminiStreamReportsAnEarlyStop(t *testing.T) {
+	stream := `data: {"candidates":[{"content":{"parts":[{"text":"<html>"}]},"finishReason":"MAX_TOKENS"}]}` + "\n"
+
+	result, err := ReadModelProbeGeminiStream(strings.NewReader(stream))
+	require.NoError(t, err)
+	assert.False(t, result.Completed)
+	assert.Equal(t, "the model stopped early: MAX_TOKENS", result.FailureMessage)
+}
+
+func TestResolveModelProbeFormat(t *testing.T) {
+	cases := []struct {
+		name   string
+		target model.ModelProbeTarget
+		want   string
+	}{
+		{name: "a gemini model defaults to the native API", target: model.ModelProbeTarget{Model: "gemini-4-neon"}, want: ModelProbeFormatGemini},
+		{name: "other models default to Responses", target: model.ModelProbeTarget{Model: "gpt-6.3-astra"}, want: ModelProbeFormatResponses},
+		{name: "an explicit format wins", target: model.ModelProbeTarget{Model: "gemini-4-neon", ApiFormat: ModelProbeFormatResponses}, want: ModelProbeFormatResponses},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, ResolveModelProbeFormat(tc.target))
 		})
 	}
 }

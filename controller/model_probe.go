@@ -84,6 +84,9 @@ func applyModelProbeRequest(probe *model.ModelProbe, request modelProbeRequest) 
 		if target.ReasoningEffort != "" && !slices.Contains(service.ModelProbeReasoningEfforts, target.ReasoningEffort) {
 			return fmt.Errorf("unknown reasoning effort %q", target.ReasoningEffort)
 		}
+		if target.ApiFormat != "" && !slices.Contains(service.ModelProbeFormats, target.ApiFormat) {
+			return fmt.Errorf("unknown interface format %q", target.ApiFormat)
+		}
 		if target.ChannelId != nil && *target.ChannelId <= 0 {
 			target.ChannelId = nil
 		}

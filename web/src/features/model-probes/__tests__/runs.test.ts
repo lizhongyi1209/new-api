@@ -26,6 +26,7 @@ const target: ProbeTarget = {
   model: 'gpt-6.3-astra',
   channel_id: 533,
   reasoning_effort: '',
+  api_format: '',
 }
 
 const run = (
@@ -41,6 +42,7 @@ const run = (
   channel_id: 533,
   channel_name: 'flownode',
   reasoning_effort: '',
+  api_format: '',
   status,
   attempts: 1,
   latency_ms: 1000,

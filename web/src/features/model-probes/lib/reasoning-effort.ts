@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import type { ReasoningEffort } from '../types'
+import type { ApiFormat, ReasoningEffort } from '../types'
 
 /** Label keys for each reasoning effort; empty leaves the model default. */
 export const REASONING_EFFORT_OPTIONS: {
@@ -30,4 +30,11 @@ export const REASONING_EFFORT_OPTIONS: {
   { value: 'medium', label: 'Medium' },
   { value: 'high', label: 'High' },
   { value: 'xhigh', label: 'Extra high' },
+]
+
+/** Label keys for each request format; empty picks by model name. */
+export const API_FORMAT_OPTIONS: { value: ApiFormat | ''; label: string }[] = [
+  { value: '', label: 'Auto' },
+  { value: 'responses', label: 'Responses' },
+  { value: 'gemini', label: 'Gemini native' },
 ]
