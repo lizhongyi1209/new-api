@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
 import { CodeXml } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
@@ -47,8 +48,11 @@ export function ProbeCard(props: ProbeCardProps) {
   const target = props.result.target
   const latest = props.result.latest
   const running = latest?.status === 'running'
-  // While a round runs, keep showing the previous finished result.
-  const run = props.result.finished
+  const [picked, setPicked] = useState<number | null>(null)
+  const pickedRun = props.result.hourlyRuns.find((item) => item?.id === picked)
+  // A picked hour shows that result; otherwise the newest finished one stays
+  // on screen while a new round runs.
+  const run = pickedRun ?? props.result.finished
   const status = STATUS_META[latest?.status ?? 'idle']
 
   const output = useQuery({
@@ -103,7 +107,7 @@ export function ProbeCard(props: ProbeCardProps) {
     <article className='bg-card flex min-w-0 flex-col overflow-hidden rounded-xl border'>
       <div className='relative'>
         {stage}
-        {running && run && (
+        {running && run && !pickedRun && (
           <span className='bg-background/90 text-foreground absolute top-2 right-2 flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs shadow-sm'>
             <span
               className='size-1.5 animate-pulse rounded-full bg-sky-500'
@@ -192,12 +196,26 @@ export function ProbeCard(props: ProbeCardProps) {
         {finishedLabel && (
           <p className='text-muted-foreground text-xs tabular-nums'>
             {t('Result from {{time}}', { time: finishedLabel })}
+            {pickedRun && (
+              <button
+                type='button'
+                className='text-primary ms-2 underline-offset-2 hover:underline'
+                onClick={() => setPicked(null)}
+              >
+                {t('Back to latest')}
+              </button>
+            )}
           </p>
         )}
 
         <div className='flex items-end gap-3'>
           <div className='min-w-0 flex-1'>
-            <HourStrip hourly={props.result.hourly} />
+            <HourStrip
+              hourly={props.result.hourly}
+              runs={props.result.hourlyRuns}
+              selectedRunId={pickedRun?.id}
+              onSelect={(item) => setPicked(item.id)}
+            />
           </div>
           {source && (
             <Button

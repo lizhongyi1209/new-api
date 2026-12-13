@@ -8164,6 +8164,7 @@
     "Mini": "迷你",
     "{{count}} output tokens": "输出 {{count}} token",
     "New round running": "新一轮运行中",
-    "Result from {{time}}": "结果生成于 {{time}}"
+    "Result from {{time}}": "结果生成于 {{time}}",
+    "Back to latest": "返回最新"
   }
 }

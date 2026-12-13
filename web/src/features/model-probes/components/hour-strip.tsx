@@ -20,11 +20,15 @@ import { useTranslation } from 'react-i18next'
 
 import { cn } from '@/lib/utils'
 
-import type { ProbeRunStatus } from '../types'
+import type { ProbeRun, ProbeRunStatus } from '../types'
 import { STATUS_META } from './status'
 
 type HourStripProps = {
   hourly: ProbeRunStatus[]
+  /** The run behind each cell; finished cells become buttons. */
+  runs?: (ProbeRun | undefined)[]
+  selectedRunId?: number
+  onSelect?: (run: ProbeRun) => void
 }
 
 /** Last 24 hourly results, oldest on the left. */
@@ -34,6 +38,7 @@ export function HourStrip(props: HourStripProps) {
   const cells = props.hourly.map((status, position) => ({
     status,
     hoursAgo: total - 1 - position,
+    run: props.runs?.at(position),
   }))
 
   return (
@@ -51,12 +56,33 @@ export function HourStrip(props: HourStripProps) {
                   count: hoursAgo,
                   status: t(STATUS_META[status].label),
                 })
+          const run = cell.run
+          const className = cn(
+            'rounded-[2px]',
+            STATUS_META[status].bar,
+            run &&
+              run.id === props.selectedRunId &&
+              'ring-foreground ring-2 ring-offset-1'
+          )
+          if (!run || run.status === 'running' || !props.onSelect) {
+            return (
+              <span
+                key={hoursAgo}
+                title={label}
+                aria-label={label}
+                className={className}
+              />
+            )
+          }
           return (
-            <span
+            <button
               key={hoursAgo}
+              type='button'
               title={label}
               aria-label={label}
-              className={cn('rounded-[2px]', STATUS_META[status].bar)}
+              aria-pressed={run.id === props.selectedRunId}
+              className={cn(className, 'cursor-pointer hover:opacity-80')}
+              onClick={() => props.onSelect?.(run)}
             />
           )
         })}

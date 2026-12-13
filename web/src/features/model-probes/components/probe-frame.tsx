@@ -26,6 +26,11 @@ import { cn } from '@/lib/utils'
 const SANDBOX_CSP =
   "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; form-action 'none'\">"
 
+// Every result renders in the same fixed viewport and is scaled to the card,
+// so pages that size themselves once on load look the same at any card size.
+const CANVAS_WIDTH = 1200
+const CANVAS_HEIGHT = 700
+
 type ProbeFrameProps = {
   html: string
   title: string
@@ -37,29 +42,43 @@ export function ProbeFrame(props: ProbeFrameProps) {
   const { t } = useTranslation()
   const boxRef = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(false)
+  const [scale, setScale] = useState(0)
 
   useEffect(() => {
     const box = boxRef.current
     if (!box) return
-    const observer = new IntersectionObserver(
+    const intersection = new IntersectionObserver(
       (entries) => setVisible(entries.some((entry) => entry.isIntersecting)),
       { rootMargin: '200px' }
     )
-    observer.observe(box)
-    return () => observer.disconnect()
+    const resize = new ResizeObserver(() =>
+      setScale(box.clientWidth / CANVAS_WIDTH)
+    )
+    intersection.observe(box)
+    resize.observe(box)
+    return () => {
+      intersection.disconnect()
+      resize.disconnect()
+    }
   }, [])
 
   return (
     <div
       ref={boxRef}
-      className={cn('bg-muted relative aspect-[12/7] w-full', props.className)}
+      className={cn(
+        'bg-muted relative aspect-[12/7] w-full overflow-hidden',
+        props.className
+      )}
     >
-      {visible ? (
+      {visible && scale > 0 ? (
         <iframe
           title={props.title}
           sandbox='allow-scripts'
           srcDoc={SANDBOX_CSP + props.html}
-          className='absolute inset-0 size-full border-0 bg-white'
+          width={CANVAS_WIDTH}
+          height={CANVAS_HEIGHT}
+          style={{ transform: `scale(${scale})` }}
+          className='absolute top-0 left-0 origin-top-left border-0 bg-white'
         />
       ) : (
         <span className='text-muted-foreground absolute inset-0 grid place-items-center text-xs'>

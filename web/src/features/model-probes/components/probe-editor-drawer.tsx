@@ -59,7 +59,7 @@ const NEW_PROBE: ModelProbeInput = {
   concurrency: 4,
   timeout_seconds: 600,
   max_retries: 1,
-  retention_days: 7,
+  retention_days: 1,
 }
 
 type ProbeEditorDrawerProps = {

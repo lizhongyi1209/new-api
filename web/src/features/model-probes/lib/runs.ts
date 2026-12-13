@@ -26,6 +26,8 @@ export type TargetResult = {
   finished?: ProbeRun
   /** One status per hour for the last 24 hours, oldest first. */
   hourly: ProbeRunStatus[]
+  /** The run behind each hourly cell, if any. */
+  hourlyRuns: (ProbeRun | undefined)[]
 }
 
 const HOURS = 24
@@ -46,16 +48,22 @@ export function summarizeTargets(
   return targets.map((target) => {
     const own = runs.filter((run) => run.target_id === target.id)
     const hourly: ProbeRunStatus[] = Array.from({ length: HOURS }, () => 'idle')
+    const hourlyRuns: (ProbeRun | undefined)[] = Array.from(
+      { length: HOURS },
+      () => undefined
+    )
     for (const run of own) {
       const cell = Math.floor((run.round_at - firstHour) / 3600)
       if (cell < 0 || cell >= HOURS || hourly[cell] !== 'idle') continue
       hourly[cell] = run.status
+      hourlyRuns[cell] = run
     }
     return {
       target,
       latest: own[0],
       finished: own.find((run) => run.status !== 'running'),
       hourly,
+      hourlyRuns,
     }
   })
 }
