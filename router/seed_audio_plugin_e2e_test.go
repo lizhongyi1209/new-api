@@ -31,6 +31,7 @@ const seedAudioPrice = `u("task") == "t2a" ? tier("t2a", u("seconds") * 0.016666
 // envelope without being charged when the upstream refuses the request.
 func TestSeedAudioPluginServesTheArkAudioContract(t *testing.T) {
 	harness := newRelayHarnessWith(t, func(engine *gin.Engine) {
+		SetTaskRouter(engine)
 		require.NoError(t, jsplugin.DefaultRegistry.SetGenerationPreparer(newPluginGenerationBuilder(engine.Routes(), nil, productionPluginRouteHandlers).prepare))
 		engine.NoRoute(defaultPluginDispatcher.dispatch)
 	})
@@ -134,6 +135,28 @@ func TestSeedAudioPluginServesTheArkAudioContract(t *testing.T) {
 		assert.Equal(t, constant.TaskPlatform(constant.SeedAudioPlugin), task.Platform)
 		assert.Equal(t, model.TaskStatus(model.TaskStatusSuccess), task.Status)
 		assert.Equal(t, before-quota(), task.Quota)
+
+		// The stored reply keeps the task's files downloadable after the
+		// request: the task log and GET /v1/tasks/:id/artifacts list them.
+		assert.False(t, task.PrivateData.ResultDiscarded)
+		assert.Equal(t, audioURL, gjson.GetBytes(task.Data, "content.audios.0.url").String())
+		request, err := http.NewRequest(http.MethodGet, harness.gateway.URL+"/v1/tasks/"+id+"/artifacts", nil)
+		require.NoError(t, err)
+		request.Header.Set("Authorization", "Bearer "+relayTestToken)
+		response, err := http.DefaultClient.Do(request)
+		require.NoError(t, err)
+		defer response.Body.Close()
+		listed, err := io.ReadAll(response.Body)
+		require.NoError(t, err)
+		require.Equal(t, http.StatusOK, response.StatusCode, string(listed))
+		artifacts := gjson.GetBytes(listed, "artifacts").Array()
+		require.Len(t, artifacts, 2, string(listed))
+		assert.Equal(t, "audio-0", artifacts[0].Get("key").String())
+		assert.Equal(t, "audio", artifacts[0].Get("type").String())
+		assert.Equal(t, "audio/mpeg", artifacts[0].Get("mime_type").String())
+		assert.Equal(t, "subtitle-0", artifacts[1].Get("key").String())
+		assert.Equal(t, "application/x-subrip", artifacts[1].Get("mime_type").String())
+		assert.Contains(t, artifacts[0].Get("content_url").String(), "/v1/tasks/"+id+"/artifacts/audio-0/content?access=")
 	})
 
 	t.Run("a reference video makes the request the video scene", func(t *testing.T) {

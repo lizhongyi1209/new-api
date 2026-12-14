@@ -27,7 +27,7 @@ export const meta = {
   apiVersion: 1,
   key: "tokenmart-seed-audio",
   name: { en: "O1KEY Seed Audio (official format)", zh: "O1KEY Seed Audio（官方格式）" },
-  version: "1.0.0",
+  version: "1.1.0",
   icon: "Doubao.Color",
   author: { name: "O1Key" },
   description: {
@@ -45,7 +45,6 @@ export const meta = {
       models: MODELS,
       decode: "createAudio",
       render: "audioCreated",
-      retainResult: false,
     },
   ],
   usageSchema: {
@@ -135,8 +134,8 @@ export function parseSubmitResponse(ctx, resp) {
   return { taskId: taskId, taskData: body, immediate: { status: "SUCCESS", progress: "100%", url: String(audios[0].url || "") } };
 }
 
-// Every request completes in its submission and is never stored, so there is
-// no task to query.
+// Every request completes in its submission, so there is no task to query.
+// The stored reply serves the task's files through listArtifacts.
 export function buildQueryRequest() {
   throw new Error("Seed Audio requests complete synchronously and have no task to query");
 }
@@ -152,6 +151,64 @@ export function extractUsageOnComplete(ctx, _result, body) {
   const ms = Number(usage.duration_ms);
   if (!Number.isFinite(ms) || ms < 0) return null;
   return { seconds: Math.min(ms / 1000, 3600) };
+}
+
+// The files of a stored reply, in the order Ark returns them: every audio
+// track, the subtitles, the source-language subtitles and the dubbed video.
+const ARTIFACT_LISTS = [
+  ["audios", "audio"],
+  ["subtitles", "subtitle"],
+  ["subtitles_source", "subtitle-source"],
+];
+const ARTIFACT_TYPES = {
+  mp3: ["audio", "audio/mpeg"],
+  wav: ["audio", "audio/wav"],
+  pcm: ["audio", "audio/pcm"],
+  ogg: ["audio", "audio/ogg"],
+  opus: ["audio", "audio/ogg"],
+  srt: ["file", "application/x-subrip"],
+  jsonl: ["file", "application/jsonl"],
+  mp4: ["video", "video/mp4"],
+  mov: ["video", "video/quicktime"],
+};
+
+// taskFiles maps each artifact key of a stored reply to its file link.
+function taskFiles(data) {
+  const files = [];
+  if (!isObject(data) || !isObject(data.content)) return files;
+  ARTIFACT_LISTS.forEach(function (entry) {
+    const list = data.content[entry[0]];
+    if (!Array.isArray(list)) return;
+    list.forEach(function (item, index) {
+      const url = isObject(item) && typeof item.url === "string" ? item.url.trim() : "";
+      if (url) files.push({ key: entry[1] + "-" + index, url: url, fallback: entry[1] === "audio" ? "audio" : "file" });
+    });
+  });
+  const video = typeof data.content.video_url === "string" ? data.content.video_url.trim() : "";
+  if (video) files.push({ key: "video", url: video, fallback: "video" });
+  return files;
+}
+
+function fileType(file) {
+  const match = /\.([A-Za-z0-9]+)$/.exec(file.url.split(/[?#]/)[0]);
+  const known = match && ARTIFACT_TYPES[match[1].toLowerCase()];
+  if (known) return { key: file.key, type: known[0], mimeType: known[1] };
+  return { key: file.key, type: file.fallback };
+}
+
+export function listArtifacts(task) {
+  if (task.status !== "SUCCESS") return [];
+  return taskFiles(task.data).map(fileType);
+}
+
+// The stored files are public links (the gateway's result storage, or Ark's
+// 24-hour storage when storing failed), fetched without channel credentials.
+export function buildContentRequest(ctx) {
+  const file = taskFiles(ctx.data).find(function (item) {
+    return item.key === ctx.artifactKey;
+  });
+  if (!file) throw new Error("artifact_not_found");
+  return { url: file.url, method: ctx.clientRequest.method, credentialless: true };
 }
 
 export const native = {
