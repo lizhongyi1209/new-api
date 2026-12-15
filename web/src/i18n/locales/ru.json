@@ -7857,6 +7857,22 @@
     "Zoom out": "Уменьшить",
     "Zoom in": "Увеличить",
     "Full screen": "Во весь экран",
-    "Exit full screen": "Выйти из полноэкранного режима"
+    "Exit full screen": "Выйти из полноэкранного режима",
+    "Per-model group ratios": "Коэффициенты группы по моделям",
+    "Set a ratio for individual models inside a group. It replaces the group's ratio for those models only.": "Задайте коэффициент для отдельных моделей группы. Он заменяет коэффициент группы только для этих моделей.",
+    "Match by the model name the customer requests. An exact name wins over a prefix; among prefixes, the longest wins.": "Сопоставление идёт по имени модели из запроса клиента. Точное имя важнее префикса; из префиксов побеждает самый длинный.",
+    "Users with a special ratio for the group keep their proportion: model ratio × special ratio ÷ group ratio.": "Пользователи со специальным коэффициентом для группы сохраняют пропорцию: коэффициент модели × специальный коэффициент ÷ коэффициент группы.",
+    "New requests use the change within 30 seconds; tasks already submitted keep their ratio.": "Новые запросы используют изменение в течение 30 секунд; уже отправленные задачи сохраняют свой коэффициент.",
+    "No per-model group ratios configured": "Коэффициенты группы по моделям не настроены",
+    "Model or prefix*": "Модель или префикс*",
+    "Group ratio": "Коэффициент группы",
+    "No enabled model matches this rule": "Ни одна включённая модель не подходит под это правило",
+    "Save per-model group ratios": "Сохранить коэффициенты по моделям",
+    "Fix the highlighted rules before saving": "Исправьте отмеченные правила перед сохранением",
+    "Enter a model name or a prefix ending with *": "Введите имя модели или префикс, оканчивающийся на *",
+    "This group already has a rule for this model": "В этой группе уже есть правило для этой модели",
+    "Ratio must be greater than 0 and at most {{max}}": "Коэффициент должен быть больше 0 и не больше {{max}}",
+    "Group default ratio": "Коэффициент группы по умолчанию",
+    "Model ratio in group": "Коэффициент модели в группе"
   }
 }

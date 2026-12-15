@@ -78,6 +78,14 @@ type ResellerModelPricing struct {
 	AudioCompletionRatio *float64 `json:"audio_completion_ratio,omitempty"`
 	VideoCompletionRatio *float64 `json:"video_completion_ratio,omitempty"`
 	EnableGroups         []string `json:"enable_groups"`
+	// GroupRatios overrides the group's official and cost ratios for this
+	// model where a per-model group ratio (GroupModelRatio option) applies.
+	GroupRatios map[string]ResellerModelGroupRatio `json:"group_ratios,omitempty"`
+}
+
+type ResellerModelGroupRatio struct {
+	OfficialRatio float64 `json:"official_ratio"`
+	CostRatio     float64 `json:"cost_ratio"`
 }
 
 type ResellerPricingCatalog struct {

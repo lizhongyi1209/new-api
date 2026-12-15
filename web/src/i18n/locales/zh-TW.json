@@ -7864,6 +7864,22 @@
     "Zoom out": "縮小",
     "Zoom in": "放大",
     "Full screen": "全螢幕",
-    "Exit full screen": "退出全螢幕"
+    "Exit full screen": "退出全螢幕",
+    "Per-model group ratios": "分組內按模型倍率",
+    "Set a ratio for individual models inside a group. It replaces the group's ratio for those models only.": "為分組內的單個模型設定倍率，僅對這些模型取代分組倍率。",
+    "Match by the model name the customer requests. An exact name wins over a prefix; among prefixes, the longest wins.": "依客戶請求的模型名稱比對。精確名稱優先於前綴；多個前綴符合時，最長的前綴優先。",
+    "Users with a special ratio for the group keep their proportion: model ratio × special ratio ÷ group ratio.": "對該分組有專屬倍率的使用者保持原有比例：模型倍率 × 專屬倍率 ÷ 分組倍率。",
+    "New requests use the change within 30 seconds; tasks already submitted keep their ratio.": "新請求會在 30 秒內使用新設定；已提交的任務保持原倍率。",
+    "No per-model group ratios configured": "尚未設定按模型倍率",
+    "Model or prefix*": "模型名稱或前綴*",
+    "Group ratio": "分組倍率",
+    "No enabled model matches this rule": "沒有已啟用的模型符合此規則",
+    "Save per-model group ratios": "儲存按模型倍率",
+    "Fix the highlighted rules before saving": "請先修正標紅的規則再儲存",
+    "Enter a model name or a prefix ending with *": "請輸入模型名稱，或以 * 結尾的前綴",
+    "This group already has a rule for this model": "該分組已有此模型的規則",
+    "Ratio must be greater than 0 and at most {{max}}": "倍率必須大於 0 且不超過 {{max}}",
+    "Group default ratio": "分組預設倍率",
+    "Model ratio in group": "分組內模型倍率"
   }
 }

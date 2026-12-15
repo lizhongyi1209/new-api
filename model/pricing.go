@@ -42,6 +42,10 @@ type Pricing struct {
 	BillingPluginVariants  []PricingPluginVariant               `json:"billing_plugin_variants,omitempty"`
 	HasOrdinaryChannel     bool                                 `json:"has_ordinary_channel,omitempty"`
 	PricingVersion         string                               `json:"pricing_version,omitempty"`
+	// GroupModelRatios holds, per group, this model's group ratio for the
+	// viewer where a per-model rule (GroupModelRatio option) replaces the
+	// group's default ratio. Groups without a rule use the group ratio.
+	GroupModelRatios map[string]float64 `json:"group_model_ratios,omitempty"`
 }
 
 type PricingPluginVariant struct {

@@ -8169,6 +8169,22 @@
     "Gemini native": "Gemini 原生",
     "Interface format for {{model}}": "{{model}} 的接口格式",
     "Interface: {{format}}": "接口：{{format}}",
-    "Responses": "Responses"
+    "Responses": "Responses",
+    "Per-model group ratios": "分组内按模型倍率",
+    "Set a ratio for individual models inside a group. It replaces the group's ratio for those models only.": "为分组内的单个模型设置倍率，仅对这些模型替换分组倍率。",
+    "Match by the model name the customer requests. An exact name wins over a prefix; among prefixes, the longest wins.": "按客户请求的模型名匹配。精确名优先于前缀；多个前缀命中时，最长的前缀优先。",
+    "Users with a special ratio for the group keep their proportion: model ratio × special ratio ÷ group ratio.": "对该分组有专属倍率的用户保持原有比例：模型倍率 × 专属倍率 ÷ 分组倍率。",
+    "New requests use the change within 30 seconds; tasks already submitted keep their ratio.": "新请求会在 30 秒内使用新设置；已提交的任务保持原倍率。",
+    "No per-model group ratios configured": "尚未配置按模型倍率",
+    "Model or prefix*": "模型名或前缀*",
+    "Group ratio": "分组倍率",
+    "No enabled model matches this rule": "没有已启用的模型命中此规则",
+    "Save per-model group ratios": "保存按模型倍率",
+    "Fix the highlighted rules before saving": "请先修正标红的规则再保存",
+    "Enter a model name or a prefix ending with *": "请输入模型名，或以 * 结尾的前缀",
+    "This group already has a rule for this model": "该分组已有此模型的规则",
+    "Ratio must be greater than 0 and at most {{max}}": "倍率必须大于 0 且不超过 {{max}}",
+    "Group default ratio": "分组默认倍率",
+    "Model ratio in group": "分组内模型倍率"
   }
 }

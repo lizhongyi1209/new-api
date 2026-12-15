@@ -19,6 +19,11 @@ type GroupRatioInfo struct {
 	GroupRatio        float64
 	GroupSpecialRatio float64
 	HasSpecialRatio   bool
+	// GroupDefaultRatio and GroupModelRatio are set when a per-model group
+	// ratio (GroupModelRatio option) replaced the group's default ratio.
+	GroupDefaultRatio float64
+	GroupModelRatio   float64
+	HasModelRatio     bool
 }
 
 type PriceData struct {

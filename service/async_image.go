@@ -658,6 +658,9 @@ func RecordAsyncImageSubmitLog(c *gin.Context, task *model.Task, imageReq *dto.A
 	other["group_ratio"] = relayInfo.PriceData.GroupRatioInfo.GroupRatio
 	other["model_price"] = relayInfo.PriceData.ModelPrice
 	other["user_group_ratio"] = relayInfo.PriceData.GroupRatioInfo.GroupSpecialRatio
+	for key, value := range GroupModelRatioLogFields(relayInfo.PriceData.GroupRatioInfo) {
+		other[key] = value
+	}
 	other["async_task_id"] = task.TaskID
 	other["request_path"] = c.Request.URL.Path
 	other["per_call_billing"] = relayInfo.PriceData.UsePrice
@@ -721,6 +724,9 @@ func RecordAsyncGeminiSubmitLog(c *gin.Context, task *model.Task, modelName stri
 	other["group_ratio"] = relayInfo.PriceData.GroupRatioInfo.GroupRatio
 	other["model_price"] = relayInfo.PriceData.ModelPrice
 	other["user_group_ratio"] = relayInfo.PriceData.GroupRatioInfo.GroupSpecialRatio
+	for key, value := range GroupModelRatioLogFields(relayInfo.PriceData.GroupRatioInfo) {
+		other[key] = value
+	}
 	other["async_task_id"] = task.TaskID
 	other["request_path"] = "/async/v1beta/models/" + modelName + ":generateContent"
 	other["per_call_billing"] = relayInfo.PriceData.UsePrice

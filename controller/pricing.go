@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"maps"
 	"net/http"
 	"strconv"
 
@@ -39,6 +40,24 @@ func filterPricingByUsableGroups(pricing []model.Pricing, usableGroup map[string
 	return filtered
 }
 
+// groupModelRatiosForViewer returns the viewer's group ratio for modelName in
+// every visible group where a per-model rule applies, using the same rule as
+// billing (ratio_setting.ResolveGroupRatio).
+func groupModelRatiosForViewer(userGroup, modelName string, ruleGroups []string) map[string]float64 {
+	var ratios map[string]float64
+	for _, group := range ruleGroups {
+		resolved := ratio_setting.ResolveGroupRatio(userGroup, group, modelName)
+		if !resolved.HasModelRatio {
+			continue
+		}
+		if ratios == nil {
+			ratios = make(map[string]float64)
+		}
+		ratios[group] = resolved.Ratio
+	}
+	return ratios
+}
+
 func GetPricing(c *gin.Context) {
 	userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
 	usableGroup := service.GetUserUsableGroups(userGroup)
@@ -56,8 +75,20 @@ func GetPricing(c *gin.Context) {
 		}
 	}
 
+	var ruleGroups []string
+	for group := range ratio_setting.GetGroupModelRatioCopy() {
+		if _, ok := groupRatio[group]; ok {
+			ruleGroups = append(ruleGroups, group)
+		}
+	}
 	for i := range pricing {
-		pricing[i] = model.CustomerVideoPricing(pricing[i], groupRatio)
+		pricing[i].GroupModelRatios = groupModelRatiosForViewer(userGroup, pricing[i].ModelName, ruleGroups)
+		itemGroupRatio := groupRatio
+		if len(pricing[i].GroupModelRatios) > 0 {
+			itemGroupRatio = maps.Clone(groupRatio)
+			maps.Copy(itemGroupRatio, pricing[i].GroupModelRatios)
+		}
+		pricing[i] = model.CustomerVideoPricing(pricing[i], itemGroupRatio)
 	}
 	// This response can contain prices specific to the signed-in customer.
 	c.Header("Cache-Control", "private, no-store")

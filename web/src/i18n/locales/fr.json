@@ -7857,6 +7857,22 @@
     "Zoom out": "Dézoomer",
     "Zoom in": "Zoomer",
     "Full screen": "Plein écran",
-    "Exit full screen": "Quitter le plein écran"
+    "Exit full screen": "Quitter le plein écran",
+    "Per-model group ratios": "Ratios de groupe par modèle",
+    "Set a ratio for individual models inside a group. It replaces the group's ratio for those models only.": "Définissez un ratio pour des modèles précis d'un groupe. Il remplace le ratio du groupe pour ces modèles uniquement.",
+    "Match by the model name the customer requests. An exact name wins over a prefix; among prefixes, the longest wins.": "La correspondance utilise le nom de modèle demandé par le client. Un nom exact l'emporte sur un préfixe ; entre préfixes, le plus long l'emporte.",
+    "Users with a special ratio for the group keep their proportion: model ratio × special ratio ÷ group ratio.": "Les utilisateurs ayant un ratio spécial pour le groupe gardent leur proportion : ratio du modèle × ratio spécial ÷ ratio du groupe.",
+    "New requests use the change within 30 seconds; tasks already submitted keep their ratio.": "Les nouvelles requêtes appliquent le changement sous 30 secondes ; les tâches déjà soumises gardent leur ratio.",
+    "No per-model group ratios configured": "Aucun ratio de groupe par modèle configuré",
+    "Model or prefix*": "Modèle ou préfixe*",
+    "Group ratio": "Ratio du groupe",
+    "No enabled model matches this rule": "Aucun modèle activé ne correspond à cette règle",
+    "Save per-model group ratios": "Enregistrer les ratios par modèle",
+    "Fix the highlighted rules before saving": "Corrigez les règles signalées avant d'enregistrer",
+    "Enter a model name or a prefix ending with *": "Saisissez un nom de modèle ou un préfixe terminé par *",
+    "This group already has a rule for this model": "Ce groupe a déjà une règle pour ce modèle",
+    "Ratio must be greater than 0 and at most {{max}}": "Le ratio doit être supérieur à 0 et au plus {{max}}",
+    "Group default ratio": "Ratio par défaut du groupe",
+    "Model ratio in group": "Ratio du modèle dans le groupe"
   }
 }

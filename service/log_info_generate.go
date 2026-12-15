@@ -143,6 +143,19 @@ func AppendClientRequestAuditInfo(ctx *gin.Context, other *model.LogOther) {
 	}
 }
 
+// GroupModelRatioLogFields describes, for the usage log, a per-model group
+// ratio that replaced the group's default ratio. group_ratio stays the ratio
+// actually billed.
+func GroupModelRatioLogFields(info hosttypes.GroupRatioInfo) map[string]any {
+	if !info.HasModelRatio {
+		return nil
+	}
+	return map[string]any{
+		"group_default_ratio": info.GroupDefaultRatio,
+		"group_model_ratio":   info.GroupModelRatio,
+	}
+}
+
 func GenerateTextOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, modelRatio, groupRatio, completionRatio float64,
 	cacheTokens int, cacheRatio float64, modelPrice float64, userGroupRatio float64) *model.LogOther {
 	MarkRequestPolicySuccess(ctx, relayInfo.StreamStatus)
@@ -154,6 +167,7 @@ func GenerateTextOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, m
 	other.SetPublic("cache_ratio", cacheRatio)
 	other.SetPublic("model_price", modelPrice)
 	other.SetPublic("user_group_ratio", userGroupRatio)
+	other.MergePublic(GroupModelRatioLogFields(relayInfo.PriceData.GroupRatioInfo))
 	other.SetPublic("frt", float64(relayInfo.FirstResponseTime.UnixMilli()-relayInfo.StartTime.UnixMilli()))
 	if relayInfo.ReasoningEffort != "" {
 		other.SetPublic("reasoning_effort", relayInfo.ReasoningEffort)
@@ -390,6 +404,7 @@ func GenerateMjOtherInfo(relayInfo *relaycommon.RelayInfo, priceData hosttypes.P
 	if priceData.GroupRatioInfo.HasSpecialRatio {
 		other.SetPublic("user_group_ratio", priceData.GroupRatioInfo.GroupSpecialRatio)
 	}
+	other.MergePublic(GroupModelRatioLogFields(priceData.GroupRatioInfo))
 	appendRequestPath(nil, relayInfo, other)
 	appendRequestPluginRecord(relayInfo, other)
 	return other
