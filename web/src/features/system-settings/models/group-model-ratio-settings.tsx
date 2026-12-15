@@ -589,29 +589,27 @@ function RuleRow(props: RuleRowProps) {
         ) : null}
       </div>
       <div className='flex items-start gap-3'>
-        <div className='flex flex-col gap-1'>
-          <div className='flex items-center gap-1.5'>
-            <Input
-              type='number'
-              min={0}
-              step={0.01}
-              value={props.row.ratio}
-              onChange={(e) => props.onRatioChange(e.target.value)}
-              aria-label={`${t('Ratio')}: ${props.row.pattern}`}
-              aria-invalid={!valid}
-              className='w-24 tabular-nums'
-            />
-            <span className='text-muted-foreground text-sm'>x</span>
-          </div>
+        <div className='flex items-center gap-1.5'>
+          <Input
+            type='number'
+            min={0}
+            step={0.01}
+            value={props.row.ratio}
+            onChange={(e) => props.onRatioChange(e.target.value)}
+            aria-label={`${t('Ratio')}: ${props.row.pattern}`}
+            aria-invalid={!valid}
+            className='w-24 tabular-nums'
+          />
+          <span className='text-muted-foreground text-sm'>x</span>
+        </div>
+        <div className='flex w-44 flex-col pt-1 text-xs tabular-nums'>
           {!valid ? (
-            <span className='text-destructive text-xs'>
+            <span className='text-destructive'>
               {t('Ratio must be greater than 0 and at most {{max}}', {
                 max: MAX_GROUP_MODEL_RATIO,
               })}
             </span>
           ) : null}
-        </div>
-        <div className='flex w-36 flex-col pt-1.5 text-xs tabular-nums'>
           {valid ? (
             <>
               <span>
