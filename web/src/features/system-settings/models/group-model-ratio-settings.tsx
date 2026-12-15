@@ -447,7 +447,7 @@ function GroupNode(props: GroupNodeProps) {
           render={
             <button
               type='button'
-              className='hover:bg-muted -ml-1 flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-left'
+              className='hover:bg-muted -ml-1 flex min-w-0 flex-1 basis-full flex-wrap items-center gap-x-2 gap-y-1 rounded-md px-1 py-1 text-left sm:basis-auto'
             />
           }
         >
@@ -457,15 +457,15 @@ function GroupNode(props: GroupNodeProps) {
               !open && '-rotate-90'
             )}
           />
-          <span className='truncate font-medium'>{props.group}</span>
+          <span className='min-w-0 font-medium break-all'>{props.group}</span>
           <Badge variant='secondary' className='tabular-nums'>
             {t('Group ratio')} {formatRatio(props.defaultRatio ?? 1)}x
           </Badge>
-          <span className='text-muted-foreground text-xs'>
+          <span className='text-muted-foreground text-xs whitespace-nowrap'>
             {t('{{count}} models', { count: props.rows.length })}
           </span>
         </CollapsibleTrigger>
-        <div className='flex items-center gap-1'>
+        <div className='ml-auto flex items-center gap-1'>
           <Button size='sm' variant='outline' onClick={props.onPickModels}>
             <Plus className='size-4' />
             {t('Add models')}
