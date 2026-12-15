@@ -17,6 +17,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 
@@ -87,15 +88,23 @@ func GetImageFromUrlWithLimit(url string, maxSizeMB int) (mimeType string, data 
 	return mimeType, base64.StdEncoding.EncodeToString(imageBytes), nil
 }
 
-// GetImageBytesFromUrl downloads an image and returns its original bytes.
-func GetImageBytesFromUrl(url string) (mimeType string, data []byte, err error) {
-	return GetImageBytesFromUrlWithLimit(url, 0)
+// GetImageBytesFromUrl downloads an image and returns its original bytes and
+// the number of connections the download used (0 when no HTTP download ran).
+func GetImageBytesFromUrl(url string) (mimeType string, data []byte, attempts int, err error) {
+	return downloadImageBytes(url, 0)
 }
 
 // GetImageBytesFromUrlWithLimit downloads an image without Base64-encoding it,
 // allowing object-storage upload paths to preserve the original byte stream.
 func GetImageBytesFromUrlWithLimit(url string, maxSizeMB int) (mimeType string, data []byte, err error) {
+	mimeType, data, _, err = downloadImageBytes(url, maxSizeMB)
+	return mimeType, data, err
+}
+
+func downloadImageBytes(url string, maxSizeMB int) (mimeType string, data []byte, attempts int, err error) {
 	var body io.ReadCloser
+	var stats *OutputDownloadStats
+	defer func() { attempts = stats.Attempts() }()
 	var contentType string
 	var contentLength int64 = -1
 	if objectKey, ownR2Input := r2OwnedInputImageKey(url); ownR2Input {
@@ -109,7 +118,7 @@ func GetImageBytesFromUrlWithLimit(url string, maxSizeMB int) (mimeType string, 
 		})
 		if getErr != nil {
 			common.SysLog(fmt.Sprintf("image_reference_fetch source=r2_sdk result=error duration_ms=%.3f", time.Since(startedAt).Seconds()*1000))
-			return "", nil, fmt.Errorf("failed to download image from R2: %w", getErr)
+			return "", nil, 0, fmt.Errorf("failed to download image from R2: %w", getErr)
 		}
 		body = object.Body
 		contentType = aws.ToString(object.ContentType)
@@ -128,9 +137,9 @@ func GetImageBytesFromUrlWithLimit(url string, maxSizeMB int) (mimeType string, 
 		const maxHTTPRetries = 3
 		var resp *http.Response
 		for retry := 0; retry <= maxHTTPRetries; retry++ {
-			resp, err = DoDownloadRequest(url)
+			resp, stats, err = downloadImageResponse(url)
 			if err != nil {
-				return "", nil, fmt.Errorf("failed to download image: %w", err)
+				return "", nil, 0, fmt.Errorf("failed to download image: %w", err)
 			}
 			if (resp.StatusCode != 522 && resp.StatusCode != 525) || retry == maxHTTPRetries {
 				break
@@ -139,7 +148,7 @@ func GetImageBytesFromUrlWithLimit(url string, maxSizeMB int) (mimeType string, 
 		}
 		if resp.StatusCode != http.StatusOK {
 			_ = resp.Body.Close()
-			return "", nil, fmt.Errorf("failed to download image: HTTP %d", resp.StatusCode)
+			return "", nil, 0, fmt.Errorf("failed to download image: HTTP %d", resp.StatusCode)
 		}
 		body = resp.Body
 		contentType = resp.Header.Get("Content-Type")
@@ -148,7 +157,7 @@ func GetImageBytesFromUrlWithLimit(url string, maxSizeMB int) (mimeType string, 
 	defer body.Close()
 
 	if contentType != "application/octet-stream" && !strings.HasPrefix(contentType, "image/") {
-		return "", nil, fmt.Errorf("invalid content type: %s, required image/*", contentType)
+		return "", nil, 0, fmt.Errorf("invalid content type: %s, required image/*", contentType)
 	}
 
 	// Use custom limit or default
@@ -161,7 +170,7 @@ func GetImageBytesFromUrlWithLimit(url string, maxSizeMB int) (mimeType string, 
 
 	// Check Content-Length if available
 	if contentLength > maxImageSize {
-		return "", nil, fmt.Errorf("image size %d exceeds maximum allowed size of %d bytes", contentLength, maxImageSize)
+		return "", nil, 0, fmt.Errorf("image size %d exceeds maximum allowed size of %d bytes", contentLength, maxImageSize)
 	}
 
 	// Read one byte beyond the limit so an image exactly at the limit remains valid.
@@ -170,10 +179,10 @@ func GetImageBytesFromUrlWithLimit(url string, maxSizeMB int) (mimeType string, 
 
 	written, err := io.Copy(buffer, limitReader)
 	if err != nil {
-		return "", nil, fmt.Errorf("failed to read image data: %w", err)
+		return "", nil, 0, fmt.Errorf("failed to read image data: %w", err)
 	}
 	if written > maxImageSize {
-		return "", nil, fmt.Errorf("image size exceeds maximum allowed size of %d bytes", maxImageSize)
+		return "", nil, 0, fmt.Errorf("image size exceeds maximum allowed size of %d bytes", maxImageSize)
 	}
 
 	data = buffer.Bytes()
@@ -183,12 +192,29 @@ func GetImageBytesFromUrlWithLimit(url string, maxSizeMB int) (mimeType string, 
 	if mimeType == "application/octet-stream" {
 		_, detectedContentType, err := detectImageUploadFormat(data)
 		if err != nil {
-			return "", nil, err
+			return "", nil, 0, err
 		}
 		mimeType = detectedContentType
 	}
 
-	return mimeType, data, nil
+	return mimeType, data, 0, nil
+}
+
+// downloadImageResponse fetches an image URL. Through the configured Worker
+// it is a single request; directly it is an output download with low-speed
+// retries on new connections (stats is nil for the Worker).
+func downloadImageResponse(url string) (*http.Response, *OutputDownloadStats, error) {
+	if system_setting.EnableWorker() {
+		resp, err := DoDownloadRequest(url)
+		return resp, nil, err
+	}
+	if err := ValidateSSRFProtectedFetchURL(url); err != nil {
+		return nil, nil, fmt.Errorf("request reject: %v", err)
+	}
+	common.SysLog(common.LogText("downloading from origin: %s, reason: ", common.MaskSensitiveInfo(url)))
+	return DownloadOutput(context.Background(), GetSSRFProtectedHTTPClient(), CurrentOutputDownloadPolicy(), func(ctx context.Context) (*http.Request, error) {
+		return http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	})
 }
 
 func r2OwnedInputImageKey(rawURL string) (string, bool) {

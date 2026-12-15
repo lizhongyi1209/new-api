@@ -129,11 +129,9 @@ func cacheSeedAudioFile(ctx context.Context, source string, httpClient *http.Cli
 	if err != nil || parsedURL.Scheme != "https" || parsedURL.Host == "" {
 		return "", fmt.Errorf("invalid remote audio URL")
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, source, nil)
-	if err != nil {
-		return "", fmt.Errorf("create remote audio request: %w", err)
-	}
-	response, err := httpClient.Do(request)
+	response, _, err := DownloadOutput(ctx, httpClient, CurrentOutputDownloadPolicy(), func(attemptCtx context.Context) (*http.Request, error) {
+		return http.NewRequestWithContext(attemptCtx, http.MethodGet, source, nil)
+	})
 	if err != nil {
 		return "", fmt.Errorf("download remote audio: %w", err)
 	}

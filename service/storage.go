@@ -755,16 +755,21 @@ func cacheVideoOutput(ctx context.Context, source string, httpClient *http.Clien
 		if err != nil || parsedURL.Scheme != "https" || parsedURL.Host == "" {
 			return "", fmt.Errorf("invalid remote video URL")
 		}
-		request, err := http.NewRequestWithContext(ctx, http.MethodGet, source, nil)
-		if err != nil {
-			return "", fmt.Errorf("create remote video request: %w", err)
-		}
-		for name, values := range headers {
-			for _, value := range values {
-				request.Header.Add(name, value)
+		response, stats, err := DownloadOutput(ctx, httpClient, CurrentOutputDownloadPolicy(), func(attemptCtx context.Context) (*http.Request, error) {
+			request, err := http.NewRequestWithContext(attemptCtx, http.MethodGet, source, nil)
+			if err != nil {
+				return nil, err
 			}
+			for name, values := range headers {
+				for _, value := range values {
+					request.Header.Add(name, value)
+				}
+			}
+			return request, nil
+		})
+		if transfer, ok := ctx.Value(videoOutputTransferKey{}).(*VideoOutputTransfer); ok && transfer != nil {
+			transfer.DownloadStats = stats
 		}
-		response, err := httpClient.Do(request)
 		if err != nil {
 			return "", fmt.Errorf("download remote video: %w", err)
 		}
@@ -895,6 +900,8 @@ type VideoOutputTransfer struct {
 	Bytes    int64
 	Download time.Duration
 	Upload   time.Duration
+	// DownloadStats counts the upstream connections; nil for data: URLs.
+	DownloadStats *OutputDownloadStats
 }
 
 type videoOutputTransferKey struct{}

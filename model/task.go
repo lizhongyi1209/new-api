@@ -254,16 +254,17 @@ type TaskPluginAuthorSnapshot struct {
 // generation is ResultReadyAtMs - SubmittedAtMs, so it includes the delay of
 // the poll that noticed the result.
 type VideoTaskTimingAudit struct {
-	ClientRequestBytes  int64   `json:"client_request_bytes,omitempty"`
-	ClientBodyReceiveMs float64 `json:"client_body_receive_ms,omitempty"`
-	UpstreamSubmitMs    float64 `json:"upstream_submit_ms,omitempty"`
-	SubmitTotalMs       float64 `json:"submit_total_ms,omitempty"`
-	SubmittedAtMs       int64   `json:"submitted_at_ms,omitempty"`
-	ResultReadyAtMs     int64   `json:"result_ready_at_ms,omitempty"`
-	OutputStorage       string  `json:"output_storage,omitempty"`
-	OutputBytes         int64   `json:"output_bytes,omitempty"`
-	OutputDownloadMs    float64 `json:"output_download_ms,omitempty"`
-	OutputUploadMs      float64 `json:"output_upload_ms,omitempty"`
+	ClientRequestBytes     int64   `json:"client_request_bytes,omitempty"`
+	ClientBodyReceiveMs    float64 `json:"client_body_receive_ms,omitempty"`
+	UpstreamSubmitMs       float64 `json:"upstream_submit_ms,omitempty"`
+	SubmitTotalMs          float64 `json:"submit_total_ms,omitempty"`
+	SubmittedAtMs          int64   `json:"submitted_at_ms,omitempty"`
+	ResultReadyAtMs        int64   `json:"result_ready_at_ms,omitempty"`
+	OutputStorage          string  `json:"output_storage,omitempty"`
+	OutputBytes            int64   `json:"output_bytes,omitempty"`
+	OutputDownloadMs       float64 `json:"output_download_ms,omitempty"`
+	OutputDownloadAttempts int     `json:"output_download_attempts,omitempty"`
+	OutputUploadMs         float64 `json:"output_upload_ms,omitempty"`
 }
 
 // GenerateImageTimingAudit records only aggregate durations and byte counts.
@@ -293,11 +294,12 @@ type GenerateImageTimingAudit struct {
 	UpstreamAttempts         int     `json:"upstream_attempts,omitempty"`
 	UpstreamStatus           int     `json:"upstream_status,omitempty"`
 
-	OutputBytes      int64   `json:"output_bytes,omitempty"`
-	OutputDownloadMs float64 `json:"output_download_ms,omitempty"`
-	OutputUploadMs   float64 `json:"output_upload_ms,omitempty"`
-	OutputTotalMs    float64 `json:"output_total_ms,omitempty"`
-	OutputStorage    string  `json:"output_storage,omitempty"`
+	OutputBytes            int64   `json:"output_bytes,omitempty"`
+	OutputDownloadMs       float64 `json:"output_download_ms,omitempty"`
+	OutputDownloadAttempts int     `json:"output_download_attempts,omitempty"`
+	OutputUploadMs         float64 `json:"output_upload_ms,omitempty"`
+	OutputTotalMs          float64 `json:"output_total_ms,omitempty"`
+	OutputStorage          string  `json:"output_storage,omitempty"`
 }
 
 // TaskRequestSnapshot 是异步任务的审计请求快照，只保存计费与排障需要的参数，

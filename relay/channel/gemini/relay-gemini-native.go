@@ -119,7 +119,7 @@ func replaceInlineDataWithStorageURLs(c *gin.Context, resp *dto.GeminiChatRespon
 			part := &resp.Candidates[ci].Content.Parts[pi]
 			if part.FileData != nil && upstreamLinks[strings.TrimSpace(part.FileData.FileUri)] {
 				downloadStartedAt := time.Now()
-				mimeType, imageBytes, err := service.GetImageBytesFromUrl(part.FileData.FileUri)
+				mimeType, imageBytes, downloadAttempts, err := service.GetImageBytesFromUrl(part.FileData.FileUri)
 				if err != nil {
 					return err
 				}
@@ -129,7 +129,7 @@ func replaceInlineDataWithStorageURLs(c *gin.Context, resp *dto.GeminiChatRespon
 				if err != nil {
 					return err
 				}
-				relaycommon.RecordOutputStorageTiming(c, strategy, len(imageBytes), downloadDuration, time.Since(uploadStartedAt))
+				relaycommon.RecordOutputStorageTiming(c, strategy, len(imageBytes), downloadDuration, downloadAttempts, time.Since(uploadStartedAt))
 				part.FileData = &dto.GeminiFileData{MimeType: mimeType, FileUri: url}
 				continue
 			}
@@ -141,7 +141,7 @@ func replaceInlineDataWithStorageURLs(c *gin.Context, resp *dto.GeminiChatRespon
 			if err != nil {
 				return err
 			}
-			relaycommon.RecordOutputStorageTiming(c, strategy, len(part.InlineData.Data)*3/4, 0, time.Since(uploadStartedAt))
+			relaycommon.RecordOutputStorageTiming(c, strategy, len(part.InlineData.Data)*3/4, 0, 0, time.Since(uploadStartedAt))
 			mimeType := part.InlineData.MimeType
 			part.FileData = &dto.GeminiFileData{
 				MimeType: mimeType,

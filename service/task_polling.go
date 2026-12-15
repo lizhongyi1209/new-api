@@ -833,6 +833,7 @@ func ApplyVideoOutputStrategy(ctx context.Context, ch *model.Channel, task *mode
 		timing.OutputStorage = strategy
 		timing.OutputBytes = transfer.Bytes
 		timing.OutputDownloadMs = transfer.Download.Seconds() * 1000
+		timing.OutputDownloadAttempts = transfer.DownloadStats.Attempts()
 		timing.OutputUploadMs = transfer.Upload.Seconds() * 1000
 	}
 	taskResult.Url = storedURL
