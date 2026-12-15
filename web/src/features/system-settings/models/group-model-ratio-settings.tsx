@@ -101,8 +101,9 @@ export function GroupModelRatioSettings(props: GroupModelRatioSettingsProps) {
 
   const errors = useMemo(() => {
     const map = new Map<number, GroupModelRatioRowError>()
-    for (const row of rows)
+    for (const row of rows) {
       map.set(row.id, validateGroupModelRatioRow(row, rows))
+    }
     return map
   }, [rows])
   const hasErrors = [...errors.values()].some(Boolean)
@@ -123,7 +124,11 @@ export function GroupModelRatioSettings(props: GroupModelRatioSettingsProps) {
   }, [rows, models])
 
   const savedValue = useMemo(
-    () => JSON.stringify(parseGroupModelRatios(props.defaultValue)),
+    // Rows are sorted, so compare against the saved rules in the same order.
+    () =>
+      JSON.stringify(
+        rowsToRatios(ratiosToRows(parseGroupModelRatios(props.defaultValue)))
+      ),
     [props.defaultValue]
   )
   const currentValue = useMemo(() => rowsToRatios(rows), [rows])
@@ -248,6 +253,7 @@ export function GroupModelRatioSettings(props: GroupModelRatioSettingsProps) {
             {
               id: 'pattern',
               header: t('Model or prefix*'),
+              className: 'min-w-[280px]',
               cell: (row) => {
                 const error = errors.get(row.id)
                 const invalid = error === 'pattern' || error === 'duplicate'
@@ -304,6 +310,7 @@ export function GroupModelRatioSettings(props: GroupModelRatioSettingsProps) {
             {
               id: 'matches',
               header: t('Matched models'),
+              className: 'w-[32%]',
               cell: (row) => {
                 const matched =
                   previews.get(row.group.trim())?.get(row.pattern.trim()) ?? []
