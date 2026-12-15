@@ -46,7 +46,7 @@ func TestEnsureResponsesTimingRecordsRequestAndStorageTiming(t *testing.T) {
 		info := &relaycommon.RelayInfo{RelayMode: relayconstant.RelayModeImagesGenerations}
 
 		ensureResponsesTiming(ctx, info)
-		relaycommon.RecordOutputStorageTiming(ctx, "r2", 2048, 300*time.Millisecond, 2, 1500*time.Millisecond)
+		relaycommon.RecordOutputStorageTiming(ctx, "r2", 2048, 300*time.Millisecond, 2, 1, 1500*time.Millisecond)
 
 		require.NotNil(t, info.ResponsesTiming)
 		assert.Equal(t, "r2", info.ResponsesTiming.OutputStorage)
