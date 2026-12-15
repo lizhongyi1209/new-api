@@ -19,13 +19,13 @@ For commercial licensing, please contact support@quantumnous.com
 import { describe, expect, test } from 'vitest'
 
 import {
+  diffGroupModelRatios,
+  isValidGroupModelPattern,
+  isValidGroupModelRatio,
   matchGroupModelRule,
   parseGroupModelRatios,
-  previewGroupModelRules,
   ratiosToRows,
   rowsToRatios,
-  validateGroupModelRatioRow,
-  type GroupModelRatioRow,
 } from '../group-model-ratio'
 
 describe('group model ratio rules', () => {
@@ -51,17 +51,6 @@ describe('group model ratio rules', () => {
     expect(matchGroupModelRule(patterns, 'dreamina-seedance-2-5')).toBeNull()
   })
 
-  test('the preview lists each model under the rule that applies to it', () => {
-    const preview = previewGroupModelRules(
-      ['doubao-seedance-2*', 'doubao-seedance-2-0-mini*'],
-      ['doubao-seedance-2-0-mini', 'doubao-seedance-2-5', 'gpt-5']
-    )
-    expect(preview.get('doubao-seedance-2*')).toEqual(['doubao-seedance-2-5'])
-    expect(preview.get('doubao-seedance-2-0-mini*')).toEqual([
-      'doubao-seedance-2-0-mini',
-    ])
-  })
-
   test('rows round-trip the stored option', () => {
     const stored =
       '{"seedance":{"doubao-seedance-2-5*":0.7,"doubao-seedance-2-0-fast*":0.5}}'
@@ -76,33 +65,46 @@ describe('group model ratio rules', () => {
   })
 
   test('validation rejects what the server rejects', () => {
-    const row = (
-      id: number,
-      group: string,
-      pattern: string,
-      ratio: string
-    ): GroupModelRatioRow => ({ id, group, pattern, ratio })
-    const rows = [row(1, 'g', 'm*', '0.5'), row(2, 'g', 'm*', '0.6')]
-    expect(
-      validateGroupModelRatioRow(row(3, 'g', 'model', '0.5'), rows)
-    ).toBeNull()
-    expect(
-      validateGroupModelRatioRow(row(3, 'g', 'p*', '100'), rows)
-    ).toBeNull()
-    expect(validateGroupModelRatioRow(rows[1], rows)).toBe('duplicate')
-    expect(validateGroupModelRatioRow(row(3, '', 'm', '1'), rows)).toBe('group')
-    expect(validateGroupModelRatioRow(row(3, 'g', '*', '1'), rows)).toBe(
-      'pattern'
-    )
-    expect(validateGroupModelRatioRow(row(3, 'g', 'a*b', '1'), rows)).toBe(
-      'pattern'
-    )
-    expect(validateGroupModelRatioRow(row(3, 'g', 'm', '0'), rows)).toBe(
-      'ratio'
-    )
-    expect(validateGroupModelRatioRow(row(3, 'g', 'm', '100.5'), rows)).toBe(
-      'ratio'
-    )
-    expect(validateGroupModelRatioRow(row(3, 'g', 'm', ''), rows)).toBe('ratio')
+    for (const ok of ['0.5', '100', '0.01'])
+      expect(isValidGroupModelRatio(ok)).toBe(true)
+    for (const bad of ['', '0', '-1', '100.5', 'abc'])
+      expect(isValidGroupModelRatio(bad)).toBe(false)
+    for (const ok of ['model', 'prefix*'])
+      expect(isValidGroupModelPattern(ok)).toBe(true)
+    for (const bad of ['', '*', 'a*b', '  '])
+      expect(isValidGroupModelPattern(bad)).toBe(false)
+  })
+
+  test('the save summary lists added, changed and removed rules', () => {
+    const saved = {
+      seedance: { 'doubao-seedance-2-5': 0.7, 'doubao-seedance-2-0-fast': 0.5 },
+      old: { m: 1 },
+    }
+    const next = {
+      seedance: {
+        'doubao-seedance-2-5': 0.6,
+        'doubao-seedance-2-0-fast': 0.5,
+        'doubao-seedance-2-0-mini': 0.4,
+      },
+    }
+    expect(diffGroupModelRatios(saved, next)).toEqual({
+      added: [
+        { group: 'seedance', pattern: 'doubao-seedance-2-0-mini', after: 0.4 },
+      ],
+      changed: [
+        {
+          group: 'seedance',
+          pattern: 'doubao-seedance-2-5',
+          before: 0.7,
+          after: 0.6,
+        },
+      ],
+      removed: [{ group: 'old', pattern: 'm', before: 1 }],
+    })
+    expect(diffGroupModelRatios(saved, saved)).toEqual({
+      added: [],
+      changed: [],
+      removed: [],
+    })
   })
 })

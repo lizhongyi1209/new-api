@@ -27,13 +27,6 @@ export type GroupModelRatioRow = {
   ratio: string
 }
 
-export type GroupModelRatioRowError =
-  | 'group'
-  | 'pattern'
-  | 'duplicate'
-  | 'ratio'
-  | null
-
 /** {group: {model name or "prefix*": ratio}} as stored in GroupModelRatio. */
 export type GroupModelRatios = Record<string, Record<string, number>>
 
@@ -89,30 +82,6 @@ export function rowsToRatios(rows: GroupModelRatioRow[]): GroupModelRatios {
   return result
 }
 
-/** Same checks as the server (ratio_setting.CheckGroupModelRatio). */
-export function validateGroupModelRatioRow(
-  row: GroupModelRatioRow,
-  rows: GroupModelRatioRow[]
-): GroupModelRatioRowError {
-  if (!row.group.trim()) return 'group'
-  const pattern = row.pattern.trim()
-  const name = pattern.endsWith('*') ? pattern.slice(0, -1) : pattern
-  if (!name.trim() || name.includes('*')) return 'pattern'
-  const duplicate = rows.some(
-    (other) =>
-      other.id !== row.id &&
-      other.group.trim() === row.group.trim() &&
-      other.pattern.trim() === pattern
-  )
-  if (duplicate) return 'duplicate'
-  if (row.ratio.trim() === '') return 'ratio'
-  const ratio = Number(row.ratio)
-  if (!Number.isFinite(ratio) || ratio <= 0 || ratio > MAX_GROUP_MODEL_RATIO) {
-    return 'ratio'
-  }
-  return null
-}
-
 /**
  * The rule that applies to modelName within one group, mirroring the server:
  * an exact name wins, otherwise the longest matching "prefix*" rule.
@@ -136,15 +105,55 @@ export function matchGroupModelRule(
   return best
 }
 
-/** Models (from the given list) that each rule of a group actually applies to. */
-export function previewGroupModelRules(
-  patterns: string[],
-  models: string[]
-): Map<string, string[]> {
-  const preview = new Map<string, string[]>(patterns.map((p) => [p, []]))
-  for (const model of models) {
-    const rule = matchGroupModelRule(patterns, model)
-    if (rule) preview.get(rule)?.push(model)
+/** Same ratio bounds as the server; returns false for empty input. */
+export function isValidGroupModelRatio(value: string): boolean {
+  if (value.trim() === '') return false
+  const ratio = Number(value)
+  return Number.isFinite(ratio) && ratio > 0 && ratio <= MAX_GROUP_MODEL_RATIO
+}
+
+/** A model name, or a prefix whose only * is the last character. */
+export function isValidGroupModelPattern(value: string): boolean {
+  const pattern = value.trim()
+  const name = pattern.endsWith('*') ? pattern.slice(0, -1) : pattern
+  return name.trim() !== '' && !name.includes('*')
+}
+
+export type GroupModelRatioChange = {
+  group: string
+  pattern: string
+  before?: number
+  after?: number
+}
+
+export type GroupModelRatioDiff = {
+  added: GroupModelRatioChange[]
+  changed: GroupModelRatioChange[]
+  removed: GroupModelRatioChange[]
+}
+
+/** What saving `next` changes compared with the stored `saved` rules. */
+export function diffGroupModelRatios(
+  saved: GroupModelRatios,
+  next: GroupModelRatios
+): GroupModelRatioDiff {
+  const diff: GroupModelRatioDiff = { added: [], changed: [], removed: [] }
+  const groups = new Set([...Object.keys(saved), ...Object.keys(next)])
+  for (const group of [...groups].sort()) {
+    const before = saved[group] ?? {}
+    const after = next[group] ?? {}
+    const patterns = new Set([...Object.keys(before), ...Object.keys(after)])
+    for (const pattern of [...patterns].sort()) {
+      const from = before[pattern]
+      const to = after[pattern]
+      if (from === undefined && to !== undefined) {
+        diff.added.push({ group, pattern, after: to })
+      } else if (from !== undefined && to === undefined) {
+        diff.removed.push({ group, pattern, before: from })
+      } else if (from !== to) {
+        diff.changed.push({ group, pattern, before: from, after: to })
+      }
+    }
   }
-  return preview
+  return diff
 }
