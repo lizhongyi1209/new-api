@@ -574,8 +574,6 @@ function RuleRow(props: RuleRowProps) {
   const { t } = useTranslation()
   const valid = isValidGroupModelRatio(props.row.ratio)
   const ratio = Number(props.row.ratio)
-  const base = props.defaultRatio ?? 1
-  const change = valid && base > 0 ? Math.round((ratio / base - 1) * 100) : null
 
   return (
     <li className='flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4'>
@@ -611,30 +609,7 @@ function RuleRow(props: RuleRowProps) {
             </span>
           ) : null}
           {valid ? (
-            <>
-              <span>
-                {t('{{pct}}% of list price', {
-                  pct: formatRatio(ratio * 100),
-                })}
-              </span>
-              {change !== null && change !== 0 ? (
-                <span
-                  className={
-                    change < 0
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-amber-600 dark:text-amber-400'
-                  }
-                >
-                  {t('{{change}}% vs group ratio', {
-                    change: change > 0 ? `+${change}` : change,
-                  })}
-                </span>
-              ) : (
-                <span className='text-muted-foreground'>
-                  {t('Same as group ratio')}
-                </span>
-              )}
-            </>
+            <RatioChange ratio={ratio} groupRatio={props.defaultRatio ?? 1} />
           ) : null}
         </div>
         <Button
@@ -647,6 +622,30 @@ function RuleRow(props: RuleRowProps) {
         </Button>
       </div>
     </li>
+  )
+}
+
+/** How a model ratio moves the price relative to the group ratio. */
+function RatioChange(props: { ratio: number; groupRatio: number }) {
+  const { t } = useTranslation()
+  if (!(props.groupRatio > 0)) return null
+  const change = Math.round((props.ratio / props.groupRatio - 1) * 100)
+  if (change === 0) {
+    return (
+      <span className='text-muted-foreground'>{t('Same as group ratio')}</span>
+    )
+  }
+  if (change < 0) {
+    return (
+      <span className='text-emerald-600 dark:text-emerald-400'>
+        {t('{{pct}}% below group ratio', { pct: -change })}
+      </span>
+    )
+  }
+  return (
+    <span className='text-amber-600 dark:text-amber-400'>
+      {t('{{pct}}% above group ratio', { pct: change })}
+    </span>
   )
 }
 
@@ -787,10 +786,11 @@ function ModelPickerDialog(props: ModelPickerDialogProps) {
               </span>
             ) : null}
             {ratioValid ? (
-              <span className='text-muted-foreground text-xs'>
-                {t('{{pct}}% of list price', {
-                  pct: formatRatio(Number(ratio) * 100),
-                })}
+              <span className='text-xs'>
+                <RatioChange
+                  ratio={Number(ratio)}
+                  groupRatio={props.defaultRatio ?? 1}
+                />
               </span>
             ) : null}
           </div>

@@ -7887,8 +7887,8 @@
     "Review and save": "Xem lại và lưu",
     "Same as group ratio": "Bằng hệ số nhóm",
     "These changes apply to new requests within 30 seconds.": "Các thay đổi này áp dụng cho yêu cầu mới trong vòng 30 giây.",
-    "{{change}}% vs group ratio": "{{change}}% so với hệ số nhóm",
     "{{count}} unsaved changes": "{{count}} thay đổi chưa lưu",
-    "{{pct}}% of list price": "{{pct}}% giá niêm yết"
+    "{{pct}}% below group ratio": "Thấp hơn hệ số nhóm {{pct}}%",
+    "{{pct}}% above group ratio": "Cao hơn hệ số nhóm {{pct}}%"
   }
 }

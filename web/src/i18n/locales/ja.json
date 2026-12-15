@@ -7887,8 +7887,8 @@
     "Review and save": "確認して保存",
     "Same as group ratio": "グループ倍率と同じ",
     "These changes apply to new requests within 30 seconds.": "これらの変更は 30 秒以内に新しいリクエストへ反映されます。",
-    "{{change}}% vs group ratio": "グループ倍率比 {{change}}%",
     "{{count}} unsaved changes": "未保存の変更 {{count}} 件",
-    "{{pct}}% of list price": "定価の {{pct}}%"
+    "{{pct}}% below group ratio": "グループ倍率より {{pct}}% 低い",
+    "{{pct}}% above group ratio": "グループ倍率より {{pct}}% 高い"
   }
 }

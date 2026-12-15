@@ -7887,8 +7887,8 @@
     "Review and save": "Vérifier et enregistrer",
     "Same as group ratio": "Identique au ratio du groupe",
     "These changes apply to new requests within 30 seconds.": "Ces changements s'appliquent aux nouvelles requêtes sous 30 secondes.",
-    "{{change}}% vs group ratio": "{{change}} % par rapport au groupe",
     "{{count}} unsaved changes": "{{count}} modifications non enregistrées",
-    "{{pct}}% of list price": "{{pct}} % du prix catalogue"
+    "{{pct}}% below group ratio": "{{pct}} % sous le ratio du groupe",
+    "{{pct}}% above group ratio": "{{pct}} % au-dessus du ratio du groupe"
   }
 }

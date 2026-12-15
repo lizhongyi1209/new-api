@@ -7894,8 +7894,8 @@
     "Review and save": "檢查並儲存",
     "Same as group ratio": "與分組倍率相同",
     "These changes apply to new requests within 30 seconds.": "以下變更會在 30 秒內對新請求生效。",
-    "{{change}}% vs group ratio": "比分組倍率 {{change}}%",
     "{{count}} unsaved changes": "{{count}} 處變更未儲存",
-    "{{pct}}% of list price": "原價的 {{pct}}%"
+    "{{pct}}% below group ratio": "比分組倍率低 {{pct}}%",
+    "{{pct}}% above group ratio": "比分組倍率高 {{pct}}%"
   }
 }

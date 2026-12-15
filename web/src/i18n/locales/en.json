@@ -8199,8 +8199,8 @@
     "Review and save": "Review and save",
     "Same as group ratio": "Same as group ratio",
     "These changes apply to new requests within 30 seconds.": "These changes apply to new requests within 30 seconds.",
-    "{{change}}% vs group ratio": "{{change}}% vs group ratio",
     "{{count}} unsaved changes": "{{count}} unsaved changes",
-    "{{pct}}% of list price": "{{pct}}% of list price"
+    "{{pct}}% below group ratio": "{{pct}}% below group ratio",
+    "{{pct}}% above group ratio": "{{pct}}% above group ratio"
   }
 }

@@ -7887,8 +7887,8 @@
     "Review and save": "Проверить и сохранить",
     "Same as group ratio": "Как коэффициент группы",
     "These changes apply to new requests within 30 seconds.": "Эти изменения применятся к новым запросам в течение 30 секунд.",
-    "{{change}}% vs group ratio": "{{change}}% к коэффициенту группы",
     "{{count}} unsaved changes": "Несохранённых изменений: {{count}}",
-    "{{pct}}% of list price": "{{pct}}% от базовой цены"
+    "{{pct}}% below group ratio": "на {{pct}}% ниже коэффициента группы",
+    "{{pct}}% above group ratio": "на {{pct}}% выше коэффициента группы"
   }
 }

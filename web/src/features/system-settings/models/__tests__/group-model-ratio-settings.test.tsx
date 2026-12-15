@@ -60,8 +60,8 @@ test('saved rules render as a group with one row per model', () => {
   renderEditor('{"seedance":{"doubao-seedance-2-0-mini":0.4}}')
   expect(screen.getByText('seedance')).toBeVisible()
   expect(screen.getByText('doubao-seedance-2-0-mini')).toBeVisible()
-  expect(screen.getByText('40% of list price')).toBeVisible()
-  expect(screen.getByText('-56% vs group ratio')).toBeVisible()
+  expect(screen.getByText('56% below group ratio')).toBeVisible()
+  expect(screen.queryByText(/list price/)).toBeNull()
   expect(screen.getByRole('button', { name: 'Review and save' })).toBeDisabled()
 })
 
