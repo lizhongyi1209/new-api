@@ -21,10 +21,11 @@ import (
 // (for example US West to Singapore during the evening peak) can collapse to a
 // few KB/s while a fresh connection is fast again, so an output download:
 //
-//   - asks for "Range: bytes=0-" first. When the upstream answers 206 for a file
-//     of at least ParallelMinBytes, the file is split into ParallelChunks ranges
-//     fetched on separate connections at once (the first connection keeps the
-//     first range) and assembled in a temporary file;
+//   - asks for "Range: bytes=0-" first. When parallel ranges are enabled and the
+//     upstream answers 206 for a file of at least ParallelMinBytes, the file is
+//     split into ParallelChunks ranges fetched on separate connections at once
+//     (the first connection keeps the first range) and assembled in a
+//     temporary file;
 //   - otherwise streams the body on one connection;
 //   - abandons a connection whose response headers take longer than
 //     HeaderTimeout, or whose throughput over the last LowSpeedWindow stays below
@@ -57,19 +58,25 @@ type OutputDownloadPolicy struct {
 
 // CurrentOutputDownloadPolicy reads the policy from the environment:
 //
-//	OUTPUT_DOWNLOAD_MAX_ATTEMPTS               connections per range (default 3)
+//	OUTPUT_DOWNLOAD_MAX_ATTEMPTS               connections per range (default 6)
 //	OUTPUT_DOWNLOAD_LOW_SPEED_BYTES_PER_SECOND per-connection floor (default 131072; 0 disables)
 //	OUTPUT_DOWNLOAD_LOW_SPEED_SECONDS          window for that floor (default 3)
 //	OUTPUT_DOWNLOAD_HEADER_TIMEOUT_SECONDS     wait for response headers (default 5; 0 disables)
-//	OUTPUT_DOWNLOAD_PARALLEL_CHUNKS            ranges fetched at once (default 4; 1 disables)
+//	OUTPUT_DOWNLOAD_PARALLEL_CHUNKS            ranges fetched at once (default 1, off)
+//
+// Parallel ranges are off by default: measured against Volcengine TOS
+// Singapore at the evening peak, 4 or 2 ranges had worse tails (97-110 s) than
+// one connection, because each extra connection is another chance to land on
+// a slow path. One connection replaced after 3 s stayed within 15 s.
+//
 //	OUTPUT_DOWNLOAD_PARALLEL_MIN_BYTES         smallest file split into ranges (default 1048576)
 func CurrentOutputDownloadPolicy() OutputDownloadPolicy {
 	return OutputDownloadPolicy{
-		MaxAttempts:       max(common.GetEnvOrDefault("OUTPUT_DOWNLOAD_MAX_ATTEMPTS", 3), 1),
+		MaxAttempts:       max(common.GetEnvOrDefault("OUTPUT_DOWNLOAD_MAX_ATTEMPTS", 6), 1),
 		MinBytesPerSecond: int64(max(common.GetEnvOrDefault("OUTPUT_DOWNLOAD_LOW_SPEED_BYTES_PER_SECOND", 128*1024), 0)),
 		LowSpeedWindow:    time.Duration(max(common.GetEnvOrDefault("OUTPUT_DOWNLOAD_LOW_SPEED_SECONDS", 3), 1)) * time.Second,
 		HeaderTimeout:     time.Duration(max(common.GetEnvOrDefault("OUTPUT_DOWNLOAD_HEADER_TIMEOUT_SECONDS", 5), 0)) * time.Second,
-		ParallelChunks:    max(common.GetEnvOrDefault("OUTPUT_DOWNLOAD_PARALLEL_CHUNKS", 4), 1),
+		ParallelChunks:    max(common.GetEnvOrDefault("OUTPUT_DOWNLOAD_PARALLEL_CHUNKS", 1), 1),
 		ParallelMinBytes:  int64(max(common.GetEnvOrDefault("OUTPUT_DOWNLOAD_PARALLEL_MIN_BYTES", 1024*1024), 0)),
 	}
 }
