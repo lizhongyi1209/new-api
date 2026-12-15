@@ -755,9 +755,7 @@ func cacheVideoOutput(ctx context.Context, source string, httpClient *http.Clien
 		if err != nil || parsedURL.Scheme != "https" || parsedURL.Host == "" {
 			return "", fmt.Errorf("invalid remote video URL")
 		}
-		policy := CurrentOutputDownloadPolicy()
-		policy.SizeLimit = maxVideoOutputBytes
-		response, stats, err := DownloadOutput(ctx, httpClient, policy, func(attemptCtx context.Context) (*http.Request, error) {
+		response, stats, err := DownloadOutput(ctx, httpClient, CurrentOutputDownloadPolicy(), func(attemptCtx context.Context) (*http.Request, error) {
 			request, err := http.NewRequestWithContext(attemptCtx, http.MethodGet, source, nil)
 			if err != nil {
 				return nil, err
@@ -891,10 +889,6 @@ func storeOutputObject(ctx context.Context, sourceBody io.Reader, maxBytes int64
 	if transfer, ok := ctx.Value(videoOutputTransferKey{}).(*VideoOutputTransfer); ok && transfer != nil {
 		transfer.Bytes = written
 		transfer.Download = downloadDuration
-		if transfer.DownloadStats != nil {
-			// A parallel download finished before this copy started.
-			transfer.Download = transfer.DownloadStats.Elapsed()
-		}
 		transfer.Upload = time.Since(uploadStartedAt)
 	}
 	return publicBase + "/" + objectKey, nil

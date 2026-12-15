@@ -139,7 +139,7 @@ func downloadImageBytes(url string, maxSizeMB int) (mimeType string, data []byte
 		const maxHTTPRetries = 3
 		var resp *http.Response
 		for retry := 0; retry <= maxHTTPRetries; retry++ {
-			resp, stats, err = downloadImageResponse(url, maxImageSize)
+			resp, stats, err = downloadImageResponse(url)
 			if err != nil {
 				return "", nil, stats, fmt.Errorf("failed to download image: %w", err)
 			}
@@ -197,7 +197,7 @@ func downloadImageBytes(url string, maxSizeMB int) (mimeType string, data []byte
 // downloadImageResponse fetches an image URL. Through the configured Worker
 // it is a single request; directly it is an output download with low-speed
 // retries on new connections (stats is nil for the Worker).
-func downloadImageResponse(url string, sizeLimit int64) (*http.Response, *OutputDownloadStats, error) {
+func downloadImageResponse(url string) (*http.Response, *OutputDownloadStats, error) {
 	if system_setting.EnableWorker() {
 		resp, err := DoDownloadRequest(url)
 		return resp, nil, err
@@ -206,9 +206,7 @@ func downloadImageResponse(url string, sizeLimit int64) (*http.Response, *Output
 		return nil, nil, fmt.Errorf("request reject: %v", err)
 	}
 	common.SysLog(common.LogText("downloading from origin: %s, reason: ", common.MaskSensitiveInfo(url)))
-	policy := CurrentOutputDownloadPolicy()
-	policy.SizeLimit = sizeLimit
-	return DownloadOutput(context.Background(), GetSSRFProtectedHTTPClient(), policy, func(ctx context.Context) (*http.Request, error) {
+	return DownloadOutput(context.Background(), GetSSRFProtectedHTTPClient(), CurrentOutputDownloadPolicy(), func(ctx context.Context) (*http.Request, error) {
 		return http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	})
 }

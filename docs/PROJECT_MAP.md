@@ -386,7 +386,7 @@ Aliases: 图片输出策略, 媒体输出策略, 视频输出策略, image outpu
 | --- | --- |
 | Strategy constants, validation, temporary/storage classification | `dto/channel_settings.go` |
 | Provider selection, object-storage upload, and CF/ESA domain dispatch | `service/storage.go` |
-| Fetching an upstream result URL before re-hosting (images, videos, Seed Audio): parallel Range chunks, header timeout and low-speed detection with resume on a new connection, `output_download_attempts`/`output_download_chunks` in timing; env `OUTPUT_DOWNLOAD_*` documented on `CurrentOutputDownloadPolicy` | `service/output_download.go` (tests `service/output_download_test.go`); callers `service/image.go`, `cacheVideoOutput` in `service/storage.go`, `service/seed_audio_output.go` |
+| Fetching an upstream result URL before re-hosting (images, videos, Seed Audio): header timeout and low-speed detection with Range resume on a new connection, `output_download_attempts` in timing; env `OUTPUT_DOWNLOAD_*` documented on `CurrentOutputDownloadPolicy` | `service/output_download.go` (tests `service/output_download_test.go`); callers `service/image.go`, `cacheVideoOutput` in `service/storage.go`, `service/seed_audio_output.go` |
 | Completed video output-strategy application in background polling | `service/task_polling.go` |
 | Completed Gemini/Vertex video output-strategy application during real-time lookup | `relay/relay_task.go` |
 | Stored video output URL preference for the public content proxy | `controller/video_proxy.go`, `controller/video_proxy_gemini.go` |

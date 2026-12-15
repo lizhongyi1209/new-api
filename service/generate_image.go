@@ -1656,8 +1656,8 @@ func processGenerateImageGemini(ctx context.Context, c *gin.Context, task *model
 	images, outputTiming, err := prepareGenerateImageResultsWithStrategyTiming(ctx, images, task.Properties.RequestHost, imageOutputStrategy)
 	outputTiming.applyToAudit(audit)
 	logger.LogInfo(ctx, fmt.Sprintf(
-		"generate_image_timing: phase=output_storage task=%s request_id=%s provider=gemini channel=%d strategy=%s images=%d source_base64=%d source_url=%d download_ms=%.3f download_attempts=%d download_chunks=%d upload_ms=%.3f upload_mbps=%.3f upload_transport_attempts=%d upload_connection_wait_ms=%.3f upload_request_write_ms=%.3f upload_server_wait_ms=%.3f upload_conn_reused=%t total_ms=%.3f output_bytes=%d storage_error=%t",
-		task.TaskID, task.PrivateData.RequestID, task.ChannelId, imageOutputStrategy, len(images), outputTiming.SourceBase64, outputTiming.SourceURL, outputTiming.Download.Seconds()*1000, outputTiming.DownloadAttempts, outputTiming.DownloadChunks, outputTiming.Upload.Seconds()*1000, outputTiming.UploadMegabitsPerSecond(), outputTiming.UploadTransportAttempts, outputTiming.UploadConnectionWaitMilliseconds, outputTiming.UploadRequestWriteMilliseconds, outputTiming.UploadServerWaitMilliseconds, outputTiming.UploadConnectionReused, outputTiming.Total.Seconds()*1000, outputTiming.OutputBytes, err != nil,
+		"generate_image_timing: phase=output_storage task=%s request_id=%s provider=gemini channel=%d strategy=%s images=%d source_base64=%d source_url=%d download_ms=%.3f download_attempts=%d upload_ms=%.3f upload_mbps=%.3f upload_transport_attempts=%d upload_connection_wait_ms=%.3f upload_request_write_ms=%.3f upload_server_wait_ms=%.3f upload_conn_reused=%t total_ms=%.3f output_bytes=%d storage_error=%t",
+		task.TaskID, task.PrivateData.RequestID, task.ChannelId, imageOutputStrategy, len(images), outputTiming.SourceBase64, outputTiming.SourceURL, outputTiming.Download.Seconds()*1000, outputTiming.DownloadAttempts, outputTiming.Upload.Seconds()*1000, outputTiming.UploadMegabitsPerSecond(), outputTiming.UploadTransportAttempts, outputTiming.UploadConnectionWaitMilliseconds, outputTiming.UploadRequestWriteMilliseconds, outputTiming.UploadServerWaitMilliseconds, outputTiming.UploadConnectionReused, outputTiming.Total.Seconds()*1000, outputTiming.OutputBytes, err != nil,
 	))
 	if err != nil {
 		failGenerateImageTask(task, fmt.Sprintf("上传图片到对象存储失败: %v", err))
@@ -2022,8 +2022,8 @@ func processGenerateImageOpenAI(ctx context.Context, c *gin.Context, task *model
 	images, outputTiming, err := prepareGenerateImageResultsWithStrategyTiming(ctx, images, task.Properties.RequestHost, imageOutputStrategy)
 	outputTiming.applyToAudit(audit)
 	logger.LogInfo(ctx, fmt.Sprintf(
-		"generate_image_timing: phase=output_storage task=%s request_id=%s provider=openai channel=%d strategy=%s images=%d source_base64=%d source_url=%d download_ms=%.3f download_attempts=%d download_chunks=%d upload_ms=%.3f upload_mbps=%.3f upload_transport_attempts=%d upload_connection_wait_ms=%.3f upload_request_write_ms=%.3f upload_server_wait_ms=%.3f upload_conn_reused=%t total_ms=%.3f output_bytes=%d storage_error=%t",
-		task.TaskID, task.PrivateData.RequestID, task.ChannelId, imageOutputStrategy, len(images), outputTiming.SourceBase64, outputTiming.SourceURL, outputTiming.Download.Seconds()*1000, outputTiming.DownloadAttempts, outputTiming.DownloadChunks, outputTiming.Upload.Seconds()*1000, outputTiming.UploadMegabitsPerSecond(), outputTiming.UploadTransportAttempts, outputTiming.UploadConnectionWaitMilliseconds, outputTiming.UploadRequestWriteMilliseconds, outputTiming.UploadServerWaitMilliseconds, outputTiming.UploadConnectionReused, outputTiming.Total.Seconds()*1000, outputTiming.OutputBytes, err != nil,
+		"generate_image_timing: phase=output_storage task=%s request_id=%s provider=openai channel=%d strategy=%s images=%d source_base64=%d source_url=%d download_ms=%.3f download_attempts=%d upload_ms=%.3f upload_mbps=%.3f upload_transport_attempts=%d upload_connection_wait_ms=%.3f upload_request_write_ms=%.3f upload_server_wait_ms=%.3f upload_conn_reused=%t total_ms=%.3f output_bytes=%d storage_error=%t",
+		task.TaskID, task.PrivateData.RequestID, task.ChannelId, imageOutputStrategy, len(images), outputTiming.SourceBase64, outputTiming.SourceURL, outputTiming.Download.Seconds()*1000, outputTiming.DownloadAttempts, outputTiming.Upload.Seconds()*1000, outputTiming.UploadMegabitsPerSecond(), outputTiming.UploadTransportAttempts, outputTiming.UploadConnectionWaitMilliseconds, outputTiming.UploadRequestWriteMilliseconds, outputTiming.UploadServerWaitMilliseconds, outputTiming.UploadConnectionReused, outputTiming.Total.Seconds()*1000, outputTiming.OutputBytes, err != nil,
 	))
 	if err != nil {
 		failGenerateImageTask(task, fmt.Sprintf("上传图片到对象存储失败: %v", err))
@@ -2041,7 +2041,6 @@ type generateImageOutputTiming struct {
 	OutputBytes                      int64
 	Download                         time.Duration
 	DownloadAttempts                 int
-	DownloadChunks                   int
 	Upload                           time.Duration
 	Total                            time.Duration
 	UploadTransportAttempts          int
@@ -2061,7 +2060,6 @@ func (timing generateImageOutputTiming) applyToAudit(audit *model.GenerateImageT
 	audit.OutputBytes += timing.OutputBytes
 	audit.OutputDownloadMs += timing.Download.Seconds() * 1000
 	audit.OutputDownloadAttempts += timing.DownloadAttempts
-	audit.OutputDownloadChunks += timing.DownloadChunks
 	audit.OutputUploadMs += timing.Upload.Seconds() * 1000
 	audit.OutputTotalMs += timing.Total.Seconds() * 1000
 }
@@ -2158,7 +2156,6 @@ func prepareGenerateImageResultsWithStrategyTiming(ctx context.Context, images [
 				mimeType, imageBytes, downloadStats, err := GetImageBytesFromUrl(image.Url)
 				timing.Download += time.Since(downloadStartedAt)
 				timing.DownloadAttempts += downloadStats.Attempts()
-				timing.DownloadChunks += downloadStats.Chunks()
 				if err != nil {
 					timing.Total = time.Since(startedAt)
 					return nil, timing, err

@@ -36,11 +36,9 @@ type ResponsesTimingAudit struct {
 	// inside the response path. Download covers fetching an upstream URL.
 	OutputBytes      int64   `json:"output_bytes,omitempty"`
 	OutputDownloadMs float64 `json:"output_download_ms,omitempty"`
-	// OutputDownloadAttempts counts upstream connections across downloads and
-	// OutputDownloadChunks the ranges fetched in parallel; attempts exceed
-	// chunks when a slow connection was replaced.
+	// OutputDownloadAttempts counts upstream connections across downloads; it
+	// exceeds the file count when a slow connection was replaced.
 	OutputDownloadAttempts int     `json:"output_download_attempts,omitempty"`
-	OutputDownloadChunks   int     `json:"output_download_chunks,omitempty"`
 	OutputUploadMs         float64 `json:"output_upload_ms,omitempty"`
 	OutputStorage          string  `json:"output_storage,omitempty"`
 
@@ -55,8 +53,8 @@ type ResponsesTimingAudit struct {
 }
 
 // RecordOutputStorage adds the time spent re-hosting one generated file.
-// download, downloadAttempts and downloadChunks are zero when the upstream returned the file inline.
-func (a *ResponsesTimingAudit) RecordOutputStorage(strategy string, bytes int, download time.Duration, downloadAttempts, downloadChunks int, upload time.Duration) {
+// download and downloadAttempts are zero when the upstream returned the file inline.
+func (a *ResponsesTimingAudit) RecordOutputStorage(strategy string, bytes int, download time.Duration, downloadAttempts int, upload time.Duration) {
 	if a == nil {
 		return
 	}
@@ -64,7 +62,6 @@ func (a *ResponsesTimingAudit) RecordOutputStorage(strategy string, bytes int, d
 	a.OutputBytes += int64(bytes)
 	a.OutputDownloadMs += download.Seconds() * 1000
 	a.OutputDownloadAttempts += downloadAttempts
-	a.OutputDownloadChunks += downloadChunks
 	a.OutputUploadMs += upload.Seconds() * 1000
 }
 
@@ -81,7 +78,7 @@ func AttachResponsesTiming(c *gin.Context, audit *ResponsesTimingAudit) {
 
 // RecordOutputStorageTiming adds one re-hosted file to the request's timing
 // audit, if the request has one.
-func RecordOutputStorageTiming(c *gin.Context, strategy string, bytes int, download time.Duration, downloadAttempts, downloadChunks int, upload time.Duration) {
+func RecordOutputStorageTiming(c *gin.Context, strategy string, bytes int, download time.Duration, downloadAttempts int, upload time.Duration) {
 	if c == nil {
 		return
 	}
@@ -90,5 +87,5 @@ func RecordOutputStorageTiming(c *gin.Context, strategy string, bytes int, downl
 		return
 	}
 	audit, _ := value.(*ResponsesTimingAudit)
-	audit.RecordOutputStorage(strategy, bytes, download, downloadAttempts, downloadChunks, upload)
+	audit.RecordOutputStorage(strategy, bytes, download, downloadAttempts, upload)
 }

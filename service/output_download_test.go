@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -21,8 +20,6 @@ var testOutputPolicy = OutputDownloadPolicy{
 	MinBytesPerSecond: 64 * 1024,
 	LowSpeedWindow:    300 * time.Millisecond,
 	HeaderTimeout:     300 * time.Millisecond,
-	ParallelChunks:    4,
-	ParallelMinBytes:  1024,
 }
 
 type recordedOutputRequest struct {
@@ -96,10 +93,9 @@ func sendThenStall(w http.ResponseWriter, r *http.Request, status int, header ma
 }
 
 type outputResult struct {
-	status        int
-	contentLength int64
-	body          []byte
-	stats         *OutputDownloadStats
+	status int
+	body   []byte
+	stats  *OutputDownloadStats
 }
 
 func fetchOutput(t *testing.T, url string, policy OutputDownloadPolicy) (outputResult, error) {
@@ -112,7 +108,7 @@ func fetchOutput(t *testing.T, url string, policy OutputDownloadPolicy) (outputR
 	}
 	defer response.Body.Close()
 	body, err := io.ReadAll(response.Body)
-	return outputResult{status: response.StatusCode, contentLength: response.ContentLength, body: body, stats: stats}, err
+	return outputResult{status: response.StatusCode, body: body, stats: stats}, err
 }
 
 func distinctAddrs(requests []recordedOutputRequest) int {
@@ -123,50 +119,9 @@ func distinctAddrs(requests []recordedOutputRequest) int {
 	return len(addrs)
 }
 
-func TestDownloadOutputFetchesRangesInParallelOnSeparateConnections(t *testing.T) {
-	payload := testOutputPayload()
-	server, url := newOutputServer(t, payload, nil)
-
-	result, err := fetchOutput(t, url, testOutputPolicy)
-	require.NoError(t, err)
-	assert.Equal(t, payload, result.body)
-	assert.Equal(t, http.StatusOK, result.status)
-	assert.Equal(t, int64(len(payload)), result.contentLength)
-	assert.Equal(t, 4, result.stats.Chunks())
-	assert.Equal(t, 4, result.stats.Attempts())
-
-	assert.ElementsMatch(t, []string{"bytes=0-", "bytes=16384-32767", "bytes=32768-49151", "bytes=49152-65535"}, server.ranges())
-	requests := server.recorded()
-	assert.Equal(t, len(requests), distinctAddrs(requests))
-	for _, request := range requests {
-		assert.True(t, request.close)
-	}
-}
-
-func TestDownloadOutputRefetchesOnlyTheStalledRange(t *testing.T) {
-	payload := testOutputPayload()
-	server, url := newOutputServer(t, payload, func(w http.ResponseWriter, r *http.Request, seen int) bool {
-		if r.Header.Get("Range") != "bytes=32768-49151" || seen > 1 {
-			return false
-		}
-		part := payload[32768:49152]
-		sendThenStall(w, r, http.StatusPartialContent, map[string]string{"Content-Range": "bytes 32768-49151/65536"}, part, 1000)
-		return true
-	})
-
-	result, err := fetchOutput(t, url, testOutputPolicy)
-	require.NoError(t, err)
-	assert.Equal(t, payload, result.body)
-	assert.Equal(t, 4, result.stats.Chunks())
-	assert.Equal(t, 5, result.stats.Attempts())
-	assert.Contains(t, server.ranges(), "bytes=33768-49151", "the stalled range continues from the bytes it already has")
-	requests := server.recorded()
-	assert.Equal(t, len(requests), distinctAddrs(requests))
-}
-
-// ignoreRange serves the whole payload with 200, like an upstream without
-// Range support; the first request stalls after 10000 bytes.
-func ignoreRange(payload []byte) func(w http.ResponseWriter, r *http.Request, seen int) bool {
+// stallFirst sends the first 10000 bytes on the first request and then
+// holds the connection open; later requests are served normally.
+func stallFirst(payload []byte, ignoreRange bool) func(w http.ResponseWriter, r *http.Request, seen int) bool {
 	var mu sync.Mutex
 	calls := 0
 	return func(w http.ResponseWriter, r *http.Request, _ int) bool {
@@ -178,57 +133,47 @@ func ignoreRange(payload []byte) func(w http.ResponseWriter, r *http.Request, se
 			sendThenStall(w, r, http.StatusOK, map[string]string{"Content-Type": "image/png"}, payload, 10000)
 			return true
 		}
-		w.Header().Set("Content-Type", "image/png")
-		_, _ = w.Write(payload)
-		return true
+		if ignoreRange {
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write(payload)
+			return true
+		}
+		return false
 	}
 }
 
-func TestDownloadOutputStreamsOneConnectionWhenRangeIsUnsupported(t *testing.T) {
+func TestDownloadOutputResumesAStalledBodyOnANewConnection(t *testing.T) {
 	payload := testOutputPayload()
-	server, url := newOutputServer(t, payload, ignoreRange(payload))
+	server, url := newOutputServer(t, payload, stallFirst(payload, false))
 
 	result, err := fetchOutput(t, url, testOutputPolicy)
 	require.NoError(t, err)
 	assert.Equal(t, payload, result.body)
-	assert.Equal(t, 1, result.stats.Chunks())
+	assert.Equal(t, http.StatusOK, result.status)
 	assert.Equal(t, 2, result.stats.Attempts())
-	// The retry still asks for the rest; the upstream answers 200 again and the
-	// received prefix is skipped.
-	assert.Equal(t, []string{"bytes=0-", "bytes=10000-"}, server.ranges())
+	assert.Equal(t, []string{"", "bytes=10000-"}, server.ranges())
 	requests := server.recorded()
-	assert.Equal(t, len(requests), distinctAddrs(requests))
+	assert.Equal(t, len(requests), distinctAddrs(requests), "the retry must use a new connection")
+	for _, request := range requests {
+		assert.True(t, request.close)
+	}
 }
 
-func TestDownloadOutputKeepsSmallFilesOnOneConnection(t *testing.T) {
-	payload := testOutputPayload()[:512]
-	server, url := newOutputServer(t, payload, nil)
+func TestDownloadOutputSkipsTheReceivedPrefixWhenRangeIsIgnored(t *testing.T) {
+	payload := testOutputPayload()
+	server, url := newOutputServer(t, payload, stallFirst(payload, true))
 
 	result, err := fetchOutput(t, url, testOutputPolicy)
 	require.NoError(t, err)
 	assert.Equal(t, payload, result.body)
-	assert.Equal(t, http.StatusOK, result.status, "a bytes=0- answer is reported as the whole file")
-	assert.Equal(t, int64(512), result.contentLength)
-	assert.Equal(t, 1, result.stats.Chunks())
-	assert.Equal(t, []string{"bytes=0-"}, server.ranges())
-}
-
-func TestDownloadOutputKeepsFilesOverTheSizeLimitOutOfTheParallelPath(t *testing.T) {
-	payload := testOutputPayload()
-	_, url := newOutputServer(t, payload, nil)
-	policy := testOutputPolicy
-	policy.SizeLimit = 1000
-
-	result, err := fetchOutput(t, url, policy)
-	require.NoError(t, err)
-	assert.Equal(t, int64(len(payload)), result.contentLength, "the caller sees the real size and can reject it")
-	assert.Equal(t, 1, result.stats.Chunks())
+	assert.Equal(t, 2, result.stats.Attempts())
+	assert.Equal(t, []string{"", "bytes=10000-"}, server.ranges())
 }
 
 func TestDownloadOutputReopensAConnectionWithoutHeaders(t *testing.T) {
 	payload := testOutputPayload()
 	_, url := newOutputServer(t, payload, func(w http.ResponseWriter, r *http.Request, seen int) bool {
-		if r.Header.Get("Range") == "bytes=0-" && seen == 1 {
+		if seen == 1 {
 			<-r.Context().Done()
 			return true
 		}
@@ -238,8 +183,7 @@ func TestDownloadOutputReopensAConnectionWithoutHeaders(t *testing.T) {
 	result, err := fetchOutput(t, url, testOutputPolicy)
 	require.NoError(t, err)
 	assert.Equal(t, payload, result.body)
-	assert.Equal(t, 4, result.stats.Chunks())
-	assert.Equal(t, 5, result.stats.Attempts())
+	assert.Equal(t, 2, result.stats.Attempts())
 }
 
 func TestDownloadOutputLetsTheLastAttemptFinishSlowly(t *testing.T) {
@@ -281,24 +225,8 @@ func TestDownloadOutputReturnsErrorStatusesWithoutRetrying(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, http.StatusForbidden, result.status)
 	assert.Equal(t, "expired\n", string(result.body))
-	assert.Equal(t, []string{"bytes=0-"}, server.ranges())
-}
-
-func TestDownloadOutputAsksAgainWithoutRangeAfter416(t *testing.T) {
-	server, url := newOutputServer(t, nil, func(w http.ResponseWriter, r *http.Request, _ int) bool {
-		if r.Header.Get("Range") != "" {
-			w.WriteHeader(http.StatusRequestedRangeNotSatisfiable)
-			return true
-		}
-		w.WriteHeader(http.StatusOK)
-		return true
-	})
-
-	result, err := fetchOutput(t, url, testOutputPolicy)
-	require.NoError(t, err)
-	assert.Equal(t, http.StatusOK, result.status)
-	assert.Empty(t, result.body)
-	assert.Equal(t, []string{"bytes=0-", ""}, server.ranges())
+	assert.Equal(t, 1, result.stats.Attempts())
+	assert.Len(t, server.recorded(), 1)
 }
 
 func TestDownloadOutputRejectsAResumeAtTheWrongOffset(t *testing.T) {
@@ -325,17 +253,12 @@ func TestDownloadOutputRejectsAResumeAtTheWrongOffset(t *testing.T) {
 	assert.Contains(t, err.Error(), "unexpected Content-Range")
 }
 
-func TestDownloadOutputFailsWhenARangeKeepsBreaking(t *testing.T) {
+func TestDownloadOutputFailsAfterTheLastAttemptBreaks(t *testing.T) {
 	payload := testOutputPayload()
 	_, url := newOutputServer(t, payload, func(w http.ResponseWriter, r *http.Request, _ int) bool {
-		rangeHeader := r.Header.Get("Range")
-		if !strings.HasPrefix(rangeHeader, "bytes=49") {
-			return false
-		}
-		// Promise more than is sent, then drop the connection.
-		w.Header().Set("Content-Range", "bytes "+strings.TrimPrefix(rangeHeader, "bytes=")+"/65536")
-		w.Header().Set("Content-Length", "100000")
-		w.WriteHeader(http.StatusPartialContent)
+		// Promise the whole file, send 100 bytes, then drop the connection.
+		w.Header().Set("Content-Length", strconv.Itoa(len(payload)))
+		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write(payload[:100])
 		w.(http.Flusher).Flush()
 		if conn, _, err := w.(http.Hijacker).Hijack(); err == nil {
@@ -343,9 +266,10 @@ func TestDownloadOutputFailsWhenARangeKeepsBreaking(t *testing.T) {
 		}
 		return true
 	})
+	policy := testOutputPolicy
+	policy.MaxAttempts = 2
 
-	result, err := fetchOutput(t, url, testOutputPolicy)
+	result, err := fetchOutput(t, url, policy)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "range 49152-65535")
-	assert.Equal(t, 4, result.stats.Chunks())
+	assert.Equal(t, 2, result.stats.Attempts())
 }

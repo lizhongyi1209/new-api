@@ -264,7 +264,6 @@ type VideoTaskTimingAudit struct {
 	OutputBytes            int64   `json:"output_bytes,omitempty"`
 	OutputDownloadMs       float64 `json:"output_download_ms,omitempty"`
 	OutputDownloadAttempts int     `json:"output_download_attempts,omitempty"`
-	OutputDownloadChunks   int     `json:"output_download_chunks,omitempty"`
 	OutputUploadMs         float64 `json:"output_upload_ms,omitempty"`
 }
 
@@ -298,7 +297,6 @@ type GenerateImageTimingAudit struct {
 	OutputBytes            int64   `json:"output_bytes,omitempty"`
 	OutputDownloadMs       float64 `json:"output_download_ms,omitempty"`
 	OutputDownloadAttempts int     `json:"output_download_attempts,omitempty"`
-	OutputDownloadChunks   int     `json:"output_download_chunks,omitempty"`
 	OutputUploadMs         float64 `json:"output_upload_ms,omitempty"`
 	OutputTotalMs          float64 `json:"output_total_ms,omitempty"`
 	OutputStorage          string  `json:"output_storage,omitempty"`

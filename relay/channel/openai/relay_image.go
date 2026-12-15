@@ -492,7 +492,7 @@ func uploadOpenAIImagesToStorage(c *gin.Context, body []byte, strategy string) (
 		if err != nil {
 			return nil, fmt.Errorf("image storage upload: %w", err)
 		}
-		relaycommon.RecordOutputStorageTiming(c, strategy, len(imageBytes)+len(b64)*3/4, downloadDuration, downloadStats.Attempts(), downloadStats.Chunks(), time.Since(uploadStartedAt))
+		relaycommon.RecordOutputStorageTiming(c, strategy, len(imageBytes)+len(b64)*3/4, downloadDuration, downloadStats.Attempts(), time.Since(uploadStartedAt))
 		items[i].Url = url
 		items[i].B64Json = ""
 	}
@@ -540,7 +540,7 @@ func uploadOpenAIStreamImageToStorage(c *gin.Context, body []byte, strategy stri
 	if err != nil {
 		return nil, err
 	}
-	relaycommon.RecordOutputStorageTiming(c, strategy, len(imageBytes)+len(b64)*3/4, downloadDuration, downloadStats.Attempts(), downloadStats.Chunks(), time.Since(uploadStartedAt))
+	relaycommon.RecordOutputStorageTiming(c, strategy, len(imageBytes)+len(b64)*3/4, downloadDuration, downloadStats.Attempts(), time.Since(uploadStartedAt))
 	rewritten, err := sjson.SetBytes(body, "url", url)
 	if err != nil {
 		return nil, err
