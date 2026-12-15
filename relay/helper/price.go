@@ -35,11 +35,6 @@ func modelPriceNotConfiguredError(c *gin.Context, modelName string, userId int) 
 
 // HandleGroupRatio checks for "auto_group" in the context and updates the group ratio and relayInfo.UsingGroup if present
 func HandleGroupRatio(ctx *gin.Context, relayInfo *relaycommon.RelayInfo) hosttypes.GroupRatioInfo {
-	groupRatioInfo := hosttypes.GroupRatioInfo{
-		GroupRatio:        1.0, // default ratio
-		GroupSpecialRatio: -1,
-	}
-
 	// check auto group
 	autoGroup, exists := ctx.Get("auto_group")
 	if exists {
@@ -47,18 +42,27 @@ func HandleGroupRatio(ctx *gin.Context, relayInfo *relaycommon.RelayInfo) hostty
 		relayInfo.UsingGroup = autoGroup.(string)
 	}
 
-	// check user group special ratio
-	userGroupRatio, ok := ratio_setting.GetGroupGroupRatio(relayInfo.UserGroup, relayInfo.UsingGroup)
-	if ok {
-		// user group special ratio
-		groupRatioInfo.GroupSpecialRatio = userGroupRatio
-		groupRatioInfo.GroupRatio = userGroupRatio
-		groupRatioInfo.HasSpecialRatio = true
-	} else {
-		// normal group ratio
-		groupRatioInfo.GroupRatio = ratio_setting.GetGroupRatio(relayInfo.UsingGroup)
-	}
+	resolved := ratio_setting.ResolveGroupRatio(relayInfo.UserGroup, relayInfo.UsingGroup, relayInfo.OriginModelName)
+	return GroupRatioInfoFromResolution(resolved)
+}
 
+// GroupRatioInfoFromResolution converts the shared group ratio rule into the
+// price data carried by a request. When a user-group special ratio applies,
+// GroupSpecialRatio stays equal to the billed GroupRatio, as before.
+func GroupRatioInfoFromResolution(resolved ratio_setting.GroupRatioResolution) hosttypes.GroupRatioInfo {
+	groupRatioInfo := hosttypes.GroupRatioInfo{
+		GroupRatio:        resolved.Ratio,
+		GroupSpecialRatio: -1,
+	}
+	if resolved.HasSpecialRatio {
+		groupRatioInfo.GroupSpecialRatio = resolved.Ratio
+		groupRatioInfo.HasSpecialRatio = true
+	}
+	if resolved.HasModelRatio {
+		groupRatioInfo.GroupDefaultRatio = resolved.DefaultRatio
+		groupRatioInfo.GroupModelRatio = resolved.ModelRatio
+		groupRatioInfo.HasModelRatio = true
+	}
 	return groupRatioInfo
 }
 

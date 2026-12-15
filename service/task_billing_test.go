@@ -2376,3 +2376,58 @@ func TestSettle_TokenRecalcFallsBackToCompletionTokens(t *testing.T) {
 		})
 	}
 }
+
+// A task billed with a per-model group ratio records the group's default ratio
+// and the model ratio beside the billed group_ratio, both when it is submitted
+// and when it settles; tasks without such a rule log exactly as before.
+func TestTaskLogsRecordGroupModelRatio(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		groupInfo types.GroupRatioInfo
+		want      map[string]any
+	}{
+		{"no rule", types.GroupRatioInfo{GroupRatio: 0.7, GroupSpecialRatio: -1}, nil},
+		{"model rule", types.GroupRatioInfo{GroupRatio: 0.4, GroupSpecialRatio: -1, GroupDefaultRatio: 0.7, GroupModelRatio: 0.4, HasModelRatio: true},
+			map[string]any{"group_default_ratio": 0.7, "group_model_ratio": 0.4}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			truncate(t)
+			const userID, channelID = 42, 42
+			seedUser(t, userID, 10_000)
+			seedChannel(t, channelID)
+			task := makeTask(userID, channelID, 100, 0, BillingSourceWallet, 0)
+			info := &relaycommon.RelayInfo{
+				UserId:          userID,
+				OriginModelName: "doubao-seedance-2-0-mini",
+				UsingGroup:      "seedance",
+				ChannelMeta:     &relaycommon.ChannelMeta{ChannelId: channelID},
+				TaskRelayInfo:   &relaycommon.TaskRelayInfo{Action: "GENERATE"},
+				PriceData:       types.PriceData{ModelPrice: 0.02, Quota: 100, GroupRatioInfo: tc.groupInfo},
+			}
+
+			log := callLogTaskConsumption(t, info, task)
+			var submitted map[string]any
+			require.NoError(t, common.UnmarshalJsonStr(log.Other, &submitted))
+			billing, ok := submitted["billing"].(map[string]any)
+			require.True(t, ok)
+			assert.Equal(t, tc.groupInfo.GroupRatio, submitted["group_ratio"])
+
+			task.PrivateData.BillingContext.GroupRatio = tc.groupInfo.GroupRatio
+			task.PrivateData.BillingContext.GroupDefaultRatio = tc.groupInfo.GroupDefaultRatio
+			task.PrivateData.BillingContext.GroupModelRatio = tc.groupInfo.GroupModelRatio
+			settled := taskBillingOther(task).Snapshot()
+
+			for _, key := range []string{"group_default_ratio", "group_model_ratio"} {
+				if tc.want == nil {
+					assert.NotContains(t, submitted, key)
+					assert.NotContains(t, billing, key)
+					assert.NotContains(t, settled, key)
+					continue
+				}
+				assert.Equal(t, tc.want[key], submitted[key], key)
+				assert.Equal(t, tc.want[key], billing[key], key)
+				assert.Equal(t, tc.want[key], settled[key], key)
+			}
+		})
+	}
+}

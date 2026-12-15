@@ -23,6 +23,20 @@ func GetGroups(c *gin.Context) {
 	})
 }
 
+// GetGroupModels lists, for every configured group, the models its enabled
+// channels serve. The per-model group ratio editor offers these models.
+func GetGroupModels(c *gin.Context) {
+	groupModels := make(map[string][]string)
+	for groupName := range ratio_setting.GetGroupRatioCopy() {
+		groupModels[groupName] = model.GetGroupEnabledModels(groupName)
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": "",
+		"data":    groupModels,
+	})
+}
+
 func GetUserGroups(c *gin.Context) {
 	usableGroups := make(map[string]map[string]any)
 	userGroup := ""

@@ -290,6 +290,9 @@ export interface LogOtherData {
   model_price?: number
   group_ratio?: number
   user_group_ratio?: number
+  /** Set when a per-model group ratio replaced the group's default ratio. */
+  group_default_ratio?: number
+  group_model_ratio?: number
   cache_ratio?: number
   cache_creation_ratio?: number
   cache_creation_ratio_5m?: number

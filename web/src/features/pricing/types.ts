@@ -91,6 +91,11 @@ export type PricingModel = {
   supported_endpoint_types?: string[]
   key?: string
   group_ratio?: Record<string, number>
+  /**
+   * Groups whose ratio for this model is set by a per-model rule; the value
+   * is the viewer's billed ratio and overrides `group_ratio` for this model.
+   */
+  group_model_ratios?: Record<string, number>
   /** Billing mode (e.g. "tiered_expr") used to flag dynamic pricing */
   billing_mode?: string
   /** Raw expression describing dynamic / tiered billing */

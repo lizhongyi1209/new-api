@@ -40,6 +40,19 @@ export function getAvailableGroups(
 }
 
 /**
+ * The group ratios a model is billed with: per-model group ratios (from the
+ * GroupModelRatio option, already resolved for the viewer by the server)
+ * replace the group ratio for that model only.
+ */
+export function modelGroupRatios(
+  groupRatio: Record<string, number>,
+  model: Pick<PricingModel, 'group_model_ratios'>
+): Record<string, number> {
+  if (!model.group_model_ratios) return groupRatio
+  return { ...groupRatio, ...model.group_model_ratios }
+}
+
+/**
  * Read a configured group ratio while preserving valid zero ratios.
  */
 export function getConfiguredGroupRatio(

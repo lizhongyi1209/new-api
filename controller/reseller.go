@@ -78,6 +78,25 @@ func GetResellerPricing(c *gin.Context) {
 		costRatios,
 		specialGroups,
 	)
+	ruleGroups := ratio_setting.GetGroupModelRatioCopy()
+	for i := range catalog.Models {
+		for group := range ruleGroups {
+			if _, ok := usableGroups[group]; !ok {
+				continue
+			}
+			official := ratio_setting.ResolveGroupRatio("", group, catalog.Models[i].ModelName)
+			if !official.HasModelRatio {
+				continue
+			}
+			if catalog.Models[i].GroupRatios == nil {
+				catalog.Models[i].GroupRatios = make(map[string]model.ResellerModelGroupRatio)
+			}
+			catalog.Models[i].GroupRatios[group] = model.ResellerModelGroupRatio{
+				OfficialRatio: official.Ratio,
+				CostRatio:     ratio_setting.ResolveGroupRatio(user.Group, group, catalog.Models[i].ModelName).Ratio,
+			}
+		}
+	}
 	catalog.AsOf = time.Now().Unix()
 	c.Header("Cache-Control", "private, no-store")
 	common.ApiSuccess(c, catalog)

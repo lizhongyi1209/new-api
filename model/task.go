@@ -349,6 +349,10 @@ type TaskBillingContext struct {
 	TieredSnapshot       json.RawMessage                  `json:"tiered_snapshot,omitempty"`
 	TieredRequestBody    json.RawMessage                  `json:"tiered_request_body,omitempty"`
 	VideoBilling         *commonRelay.VideoBillingDetails `json:"video_billing,omitempty"`
+	// GroupDefaultRatio/GroupModelRatio record a per-model group ratio that
+	// replaced the group's default ratio at submission (GroupModelRatio option).
+	GroupDefaultRatio float64 `json:"group_default_ratio,omitempty"`
+	GroupModelRatio   float64 `json:"group_model_ratio,omitempty"`
 }
 
 // GetUpstreamTaskID 获取上游真实 task ID（用于与 provider 通信）

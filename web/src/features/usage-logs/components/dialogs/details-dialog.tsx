@@ -91,6 +91,7 @@ import {
   renderLogContent,
 } from '../../lib/format'
 import { buildQuotaAuditOperation } from '../../lib/quota-audit-operation'
+import { buildRequestTiming } from '../../lib/request-timing'
 import {
   getLogTypeConfig,
   isPerCallBilling,
@@ -103,7 +104,6 @@ import {
   RequestPluginAdminSteps,
   RequestPluginRecord,
 } from '../request-plugin-record'
-import { buildRequestTiming } from '../../lib/request-timing'
 import { DetailRow, DetailSection } from './log-detail-layout'
 import { RequestTimingSection } from './request-timing-section'
 
@@ -247,6 +247,22 @@ function BillingBreakdown(props: {
   const userGR = other.user_group_ratio
   const isUserGR = userGR != null && Number.isFinite(userGR) && userGR !== -1
   const effectiveGR = isUserGR ? userGR : other.group_ratio
+  if (
+    other.group_model_ratio != null &&
+    other.group_default_ratio != null &&
+    Number.isFinite(other.group_model_ratio)
+  ) {
+    rows.push(
+      {
+        label: t('Group default ratio'),
+        value: `${formatRatio(other.group_default_ratio)}x`,
+      },
+      {
+        label: t('Model ratio in group'),
+        value: `${formatRatio(other.group_model_ratio)}x`,
+      }
+    )
+  }
   if (effectiveGR != null && Number.isFinite(effectiveGR)) {
     rows.push({
       label: isUserGR ? t('User Exclusive Ratio') : t('Group Ratio'),

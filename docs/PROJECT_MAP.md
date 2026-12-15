@@ -203,10 +203,11 @@ Aliases: 模型管理, 厂商管理, 模型可见性, 元数据同步, 定价冲
 
 ## Group pricing and special ratio rules
 
-Aliases: 分组定价, 特殊倍率, 闪电快速设置, GroupGroupRatio, GroupRatio, UserUsableGroups.
+Aliases: 分组定价, 特殊倍率, 闪电快速设置, 分组内按模型倍率, GroupGroupRatio, GroupRatio, GroupModelRatio, UserUsableGroups.
 
 - Active frontend form and visual editor: `web/src/features/system-settings/models/group-ratio-form.tsx`, `web/src/features/system-settings/models/group-ratio-visual-editor.tsx`; the lightning quick-add dialog is `web/src/features/system-settings/models/group-quick-add-dialog.tsx` and batches selectable target groups into `GroupGroupRatio` overrides. Focused UI coverage: `web/src/features/system-settings/models/__tests__/group-ratio-quick-add.test.tsx`.
 - Option persistence and effective ratios: `model/option.go`, `setting/ratio_setting/group_ratio.go`.
+- Per-model group ratios (`GroupModelRatio` option, `{group: {model or prefix*: ratio}}`): the single billing rule is `ResolveGroupRatio` in `setting/ratio_setting/group_model_ratio.go` (a model rule replaces the group ratio; a user special ratio keeps its proportion), reached through `HandleGroupRatio` in `relay/helper/price.go` and the realtime path in `service/quota.go`. Display: `controller/pricing.go` (`group_model_ratios` per model), `controller/reseller.go`; log fields `group_default_ratio`/`group_model_ratio` from `service/log_info_generate.go` and `service/task_billing.go`. Editor (group tree with a model picker fed by admin `GET /api/group/models` in `controller/group.go`): `web/src/features/system-settings/models/group-model-ratio-settings.tsx` on the Group Pricing page. Tests: `setting/ratio_setting/group_model_ratio_test.go`, `relay/helper/group_model_ratio_test.go`, `controller/pricing_group_model_ratio_test.go`.
 
 ## Pricing input currency and readonly time conditions
 
