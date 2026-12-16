@@ -265,14 +265,14 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
         props.className
       )}
     >
-      {/* Both rows share one set of columns: the date range is 290px wide,
+      {/* Both rows share one set of columns: the date range is 350px wide (the whole range shows),
           the other filters of the first row split the rest evenly. */}
       <div className='flex items-start gap-2'>
         <div
           className='grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-(--logs-filter-columns)'
           style={
             {
-              '--logs-filter-columns': `290px repeat(${Math.max(primaryCount - 1, 1)}, minmax(0, 1fr))`,
+              '--logs-filter-columns': `350px repeat(${Math.max(primaryCount - 1, 1)}, minmax(0, 1fr))`,
             } as CSSProperties
           }
         >
