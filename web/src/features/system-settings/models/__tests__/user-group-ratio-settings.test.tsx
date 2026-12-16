@@ -129,6 +129,8 @@ test('saved rules render as user → group → model rows', async () => {
   renderEditor()
   expect(await screen.findByText('qinxiaofeng')).toBeVisible()
   expect(screen.getByText('deepseek-hs')).toBeVisible()
+  expect(screen.queryByText('Follows the group')).toBeNull()
+  fireEvent.click(screen.getByText('Show 1 models that follow the group'))
   expect(screen.getByText('Follows the group')).toBeVisible()
   expect(
     screen.getByLabelText('Ratio: qinxiaofeng · deepseek-v4.1-flash-1214')

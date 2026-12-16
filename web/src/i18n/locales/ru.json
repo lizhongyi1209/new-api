@@ -7921,6 +7921,8 @@
     "User special prices": "Спеццены пользователей",
     "Varies by model": "Зависит от модели",
     "{{count}} rules": "Правил: {{count}}",
-    "{{count}} users with unsaved changes": "Пользователей с несохранёнными изменениями: {{count}}"
+    "{{count}} users with unsaved changes": "Пользователей с несохранёнными изменениями: {{count}}",
+    "Hide models that follow the group": "Скрыть модели, следующие группе",
+    "Show {{count}} models that follow the group": "Показать моделей, следующих группе: {{count}}"
   }
 }

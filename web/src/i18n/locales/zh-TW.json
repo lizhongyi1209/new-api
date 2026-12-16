@@ -7928,6 +7928,8 @@
     "User special prices": "使用者專屬倍率",
     "Varies by model": "依模型不同",
     "{{count}} rules": "{{count}} 條規則",
-    "{{count}} users with unsaved changes": "{{count}} 個使用者有未儲存的變更"
+    "{{count}} users with unsaved changes": "{{count}} 個使用者有未儲存的變更",
+    "Hide models that follow the group": "收起沿用分組的模型",
+    "Show {{count}} models that follow the group": "顯示 {{count}} 個沿用分組的模型"
   }
 }

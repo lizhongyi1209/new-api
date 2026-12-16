@@ -7921,6 +7921,8 @@
     "User special prices": "Giá riêng người dùng",
     "Varies by model": "Tùy mô hình",
     "{{count}} rules": "{{count}} quy tắc",
-    "{{count}} users with unsaved changes": "{{count}} người dùng có thay đổi chưa lưu"
+    "{{count}} users with unsaved changes": "{{count}} người dùng có thay đổi chưa lưu",
+    "Hide models that follow the group": "Ẩn các mô hình theo nhóm",
+    "Show {{count}} models that follow the group": "Hiện {{count}} mô hình theo nhóm"
   }
 }

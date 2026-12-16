@@ -605,6 +605,7 @@ function ruleStatus(
 function GroupRows(props: GroupRowsProps) {
   const { t } = useTranslation()
   const { group, draft, config } = props
+  const [showInherited, setShowInherited] = useState(false)
   const defaultRatio = config.groupRatio[group] ?? 1
   const special = config.special[draft.user_group]?.[group]
   const groupKey = ruleKey(group, '')
@@ -616,6 +617,9 @@ function GroupRows(props: GroupRowsProps) {
     .filter((key) => key.startsWith(`${group}\u0000`) && key !== groupKey)
     .map((key) => key.split('\u0000')[1])
   const listed = [...new Set([...props.models, ...ownModels])].sort()
+  const inheritedCount = listed.filter(
+    (model) => !ownModels.includes(model)
+  ).length
 
   const statusLabel = (status: ReturnType<typeof ruleStatus>) => {
     switch (status) {
@@ -673,71 +677,76 @@ function GroupRows(props: GroupRowsProps) {
         </div>
       </div>
 
-      {listed.map((model) => {
-        const key = ruleKey(group, model)
-        const own = draft.ratios[key]
-        const inherited = own === undefined
-        const effective = effectiveUserRatio(
-          config,
-          { ...draft, ratios: { ...draft.ratios, [key]: '' } },
-          group,
-          model
+      {listed
+        .filter(
+          (model) =>
+            showInherited || draft.ratios[ruleKey(group, model)] !== undefined
         )
-        return (
-          <div
-            key={model}
-            className={cn(
-              GRID,
-              'h-12 border-b border-border/60 px-[18px]',
-              !inherited && 'bg-primary/5'
-            )}
-          >
-            <span className='truncate pl-12 font-mono text-[13px]'>
-              {model}
-            </span>
-            <span className='text-xs'>
+        .map((model) => {
+          const key = ruleKey(group, model)
+          const own = draft.ratios[key]
+          const inherited = own === undefined
+          const effective = effectiveUserRatio(
+            config,
+            { ...draft, ratios: { ...draft.ratios, [key]: '' } },
+            group,
+            model
+          )
+          return (
+            <div
+              key={model}
+              className={cn(
+                GRID,
+                'h-12 border-b border-border/60 px-[18px]',
+                !inherited && 'bg-primary/5'
+              )}
+            >
+              <span className='truncate pl-12 font-mono text-[13px]'>
+                {model}
+              </span>
+              <span className='text-xs'>
+                {inherited ? (
+                  <span className='text-muted-foreground'>
+                    {t('Follows the group')}
+                  </span>
+                ) : (
+                  statusLabel(ruleStatus(draft, props.saved, key))
+                )}
+              </span>
               {inherited ? (
-                <span className='text-muted-foreground'>
-                  {t('Follows the group')}
+                <span className='text-muted-foreground pl-3 text-sm tabular-nums'>
+                  {formatRatio(effective)}
                 </span>
               ) : (
-                statusLabel(ruleStatus(draft, props.saved, key))
+                <RatioInput
+                  value={own}
+                  label={`${draft.username} · ${model}`}
+                  invalid={!isValidGroupModelRatio(own)}
+                  onChange={(value) => props.onRatio(group, model, value)}
+                />
               )}
-            </span>
-            {inherited ? (
-              <span className='text-muted-foreground pl-3 text-sm tabular-nums'>
-                {formatRatio(effective)}
-              </span>
-            ) : (
-              <RatioInput
-                value={own}
-                label={`${draft.username} · ${model}`}
-                invalid={!isValidGroupModelRatio(own)}
-                onChange={(value) => props.onRatio(group, model, value)}
+              <CompareCell
+                value={inherited ? '' : own}
+                fallback={effective}
+                defaultRatio={defaultRatio}
               />
-            )}
-            <CompareCell
-              value={inherited ? '' : own}
-              fallback={effective}
-              defaultRatio={defaultRatio}
-            />
-            <div className='flex justify-end'>
-              {inherited ? null : (
-                <Button
-                  size='icon'
-                  variant='ghost'
-                  aria-label={t('Delete')}
-                  onClick={() => props.onRatio(group, model, null)}
-                >
-                  <Trash2 className='text-destructive size-4' />
-                </Button>
-              )}
+              <div className='flex justify-end'>
+                {inherited ? null : (
+                  <Button
+                    size='icon'
+                    variant='ghost'
+                    aria-label={t('Delete')}
+                    onClick={() => props.onRatio(group, model, null)}
+                  >
+                    <Trash2 className='text-destructive size-4' />
+                  </Button>
+                )}
+              </div>
             </div>
-          </div>
-        )
-      })}
+          )
+        })}
 
-      <div className='flex h-11 items-center border-b px-[18px]'>
+      <div className='flex h-11 items-center gap-5 border-b px-[18px]'>
         <button
           type='button'
           className='text-primary ml-12 h-8 text-sm'
@@ -745,6 +754,20 @@ function GroupRows(props: GroupRowsProps) {
         >
           ＋ {t('Add models')}
         </button>
+        {inheritedCount > 0 ? (
+          <button
+            type='button'
+            className='text-muted-foreground hover:text-foreground h-8 text-sm'
+            onClick={() => setShowInherited((v) => !v)}
+            aria-expanded={showInherited}
+          >
+            {showInherited
+              ? t('Hide models that follow the group')
+              : t('Show {{count}} models that follow the group', {
+                  count: inheritedCount,
+                })}
+          </button>
+        ) : null}
       </div>
     </>
   )

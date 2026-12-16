@@ -7921,6 +7921,8 @@
     "User special prices": "ユーザー専用倍率",
     "Varies by model": "モデルにより異なる",
     "{{count}} rules": "{{count}} 件のルール",
-    "{{count}} users with unsaved changes": "未保存の変更があるユーザー {{count}} 人"
+    "{{count}} users with unsaved changes": "未保存の変更があるユーザー {{count}} 人",
+    "Hide models that follow the group": "グループに従うモデルを隠す",
+    "Show {{count}} models that follow the group": "グループに従うモデル {{count}} 件を表示"
   }
 }
