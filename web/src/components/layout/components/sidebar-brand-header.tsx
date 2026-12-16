@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Link } from '@tanstack/react-router'
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -29,6 +30,9 @@ import { cn } from '@/lib/utils'
 
 /** The O1KEY gradient ring. */
 export function BrandRing({ size = 24 }: { size?: number }) {
+  // Each ring needs its own gradient id: a gradient defined inside a hidden
+  // element (the phone bar on desktop) does not paint.
+  const gradientId = useId()
   return (
     <svg
       width={size}
@@ -38,7 +42,7 @@ export function BrandRing({ size = 24 }: { size?: number }) {
       className='shrink-0'
     >
       <defs>
-        <linearGradient id='brand-ring' x1='0' y1='0' x2='1' y2='1'>
+        <linearGradient id={gradientId} x1='0' y1='0' x2='1' y2='1'>
           <stop offset='0' stopColor='#3b82f6' />
           <stop offset='.5' stopColor='#8b5cf6' />
           <stop offset='1' stopColor='#ec4899' />
@@ -49,7 +53,7 @@ export function BrandRing({ size = 24 }: { size?: number }) {
         cy='14'
         r='10'
         fill='none'
-        stroke='url(#brand-ring)'
+        stroke={`url(#${gradientId})`}
         strokeWidth='5'
       />
     </svg>
@@ -88,7 +92,7 @@ export function SidebarBrandHeader() {
             {name}
           </span>
           {version && (
-            <span className='text-muted-foreground truncate font-mono text-[10.5px]'>
+            <span className='text-muted-foreground truncate font-mono text-[10px] tracking-tight'>
               {version}
             </span>
           )}

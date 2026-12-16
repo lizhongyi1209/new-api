@@ -168,6 +168,7 @@ export function SidebarAccount() {
               side={collapsed ? 'right' : 'top'}
               align={collapsed ? 'end' : 'start'}
               sideOffset={8}
+              positionerClassName='z-70'
               className={cn('w-64', !collapsed && 'min-w-(--anchor-width)')}
             >
               <div className='flex items-center gap-2.5 px-2 py-2'>
@@ -245,7 +246,7 @@ export function SidebarAccount() {
                     {currentLanguageLabel}
                   </span>
                 </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>
+                <DropdownMenuSubContent positionerClassName='z-70'>
                   {INTERFACE_LANGUAGE_OPTIONS.map((lang) => (
                     <DropdownMenuItem
                       key={lang.code}
