@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import {
-  Activity,
   Box,
   ClipboardList,
   CreditCard,
@@ -32,7 +31,6 @@ import {
   PlugZap,
   Radar,
   Radio,
-  ReceiptText,
   ServerCog,
   Settings,
   ShieldCheck,
@@ -87,13 +85,8 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
         title: t('General'),
         items: [
           {
-            title: t('Overview'),
-            url: '/dashboard/overview',
-            icon: Activity,
-          },
-          {
             title: t('Dashboard'),
-            url: '/dashboard/models',
+            url: '/dashboard',
             icon: LayoutDashboard,
           },
           {
@@ -144,11 +137,6 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             title: t('Wallet'),
             url: '/wallet',
             icon: Wallet,
-          },
-          {
-            title: t('Bill'),
-            url: '/wallet/bill',
-            icon: ReceiptText,
           },
           {
             title: t('Profile'),

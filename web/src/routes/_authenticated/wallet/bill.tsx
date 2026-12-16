@@ -16,10 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
-import { WalletBill } from '@/features/wallet/bill-page'
-
+// The bill is part of the dashboard now.
 export const Route = createFileRoute('/_authenticated/wallet/bill')({
-  component: WalletBill,
+  beforeLoad: () => {
+    throw redirect({ to: '/dashboard', replace: true })
+  },
 })

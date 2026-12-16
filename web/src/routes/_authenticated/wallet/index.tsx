@@ -33,7 +33,7 @@ export const Route = createFileRoute('/_authenticated/wallet/')({
   validateSearch: walletSearchSchema,
   beforeLoad: ({ search }) => {
     if (search.tab === 'bill') {
-      throw redirect({ to: '/wallet/bill' })
+      throw redirect({ to: '/dashboard' })
     }
   },
 })
