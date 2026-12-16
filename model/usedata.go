@@ -229,3 +229,24 @@ func GetUserBillQuotaData(userId int, tokenId int, startTime int64, endTime int6
 	err := tx.Group("created_at, model_name, token_id, use_group").Find(&rows).Error
 	return rows, err
 }
+
+// GetDashboardQuotaData sums the hourly usage summary for the dashboard, for
+// one user or for the whole site when userId is 0.
+func GetDashboardQuotaData(userId int, startTime int64, endTime int64) ([]*QuotaData, error) {
+	var rows []*QuotaData
+	tx := DB.Table("quota_data").
+		Select("created_at, model_name, token_id, use_group, channel_id, user_id, username, sum(count) as count, sum(quota) as quota, sum(refund_quota) as refund_quota, sum(prompt_tokens) as prompt_tokens, sum(completion_tokens) as completion_tokens, sum(cache_read_tokens) as cache_read_tokens, sum(cache_creation_tokens) as cache_creation_tokens").
+		Where("created_at >= ? and created_at <= ?", startTime, endTime)
+	if userId > 0 {
+		tx = tx.Where("user_id = ?", userId)
+	}
+	err := tx.Group("created_at, model_name, token_id, use_group, channel_id, user_id, username").Find(&rows).Error
+	return rows, err
+}
+
+// CountUsersCreatedBetween counts accounts created in a time range.
+func CountUsersCreatedBetween(startTime int64, endTime int64) (int64, error) {
+	var count int64
+	err := DB.Model(&User{}).Where("created_at >= ? and created_at <= ?", startTime, endTime).Count(&count).Error
+	return count, err
+}

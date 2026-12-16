@@ -57,7 +57,7 @@ func RecordRelayResult(ctx context.Context, info *relaycommon.RelayInfo, apiErr 
 	if generationMs <= 0 {
 		generationMs = latencyMs
 	}
-	Record(Sample{
+	sample := Sample{
 		Model:        info.OriginModelName,
 		Group:        info.UsingGroup,
 		LatencyMs:    latencyMs,
@@ -66,7 +66,15 @@ func RecordRelayResult(ctx context.Context, info *relaycommon.RelayInfo, apiErr 
 		Success:      outcome == OutcomeSuccess,
 		OutputTokens: info.PerformanceOutputTokens,
 		GenerationMs: generationMs,
-	})
+		UserId:       info.UserId,
+	}
+	if info.ChannelMeta != nil {
+		sample.ChannelId = info.ChannelId
+	}
+	if !sample.Success {
+		sample.FailureReason = relayFailureReason(ctx, info, apiErr)
+	}
+	Record(sample)
 }
 
 // RecordTaskResult samples one async task exactly once, at its terminal
@@ -86,9 +94,14 @@ func RecordTaskResult(task *model.Task, result *relaycommon.TaskInfo) {
 		endTs = time.Now().Unix()
 	}
 	sample := Sample{
-		Model:   modelName,
-		Group:   task.Group,
-		Success: task.Status == model.TaskStatusSuccess,
+		Model:     modelName,
+		Group:     task.Group,
+		Success:   task.Status == model.TaskStatusSuccess,
+		UserId:    task.UserId,
+		ChannelId: task.ChannelId,
+	}
+	if !sample.Success {
+		sample.FailureReason = FailureTaskFailed
 	}
 	if task.SubmitTime > 0 && endTs > task.SubmitTime {
 		sample.LatencyMs = (endTs - task.SubmitTime) * 1000
@@ -114,6 +127,10 @@ func RecordImmediateTaskResult(info *relaycommon.RelayInfo, result *relaycommon.
 		Group:     info.UsingGroup,
 		LatencyMs: time.Since(info.StartTime).Milliseconds(),
 		Success:   true,
+		UserId:    info.UserId,
+	}
+	if info.ChannelMeta != nil {
+		sample.ChannelId = info.ChannelId
 	}
 	if tokens := int64(cmp.Or(result.TotalTokens, result.CompletionTokens)); tokens > 0 {
 		sample.OutputTokens = tokens
@@ -141,6 +158,7 @@ func Record(sample Sample) {
 	}
 	actual, _ := hotBuckets.LoadOrStore(key, &atomicBucket{})
 	actual.(*atomicBucket).add(sample)
+	recordUser(sample)
 	gopool.Go(func() {
 		recordRedis(key, sample)
 	})

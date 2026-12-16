@@ -440,6 +440,11 @@ func SetApiRouter(router *gin.Engine) {
 		dataRoute.GET("/users", middleware.AdminAuth(), controller.GetQuotaDatesByUser)
 		dataRoute.GET("/self", middleware.UserAuth(), controller.GetUserQuotaDates)
 		dataRoute.GET("/self/bill", middleware.DisableCache(), middleware.UserAuth(), controller.GetUserBill)
+		dataRoute.GET("/self/dashboard", middleware.DisableCache(), middleware.UserAuth(), controller.GetSelfDashboard)
+		dataRoute.GET("/dashboard", middleware.DisableCache(), middleware.AdminAuth(), controller.GetSiteDashboard)
+		dataRoute.GET("/self/perf", middleware.DisableCache(), middleware.UserAuth(), controller.GetSelfPerf)
+		dataRoute.GET("/perf", middleware.DisableCache(), middleware.AdminAuth(), controller.GetUserPerf)
+		dataRoute.GET("/perf/channels", middleware.DisableCache(), middleware.AdminAuth(), controller.GetChannelPerf)
 		dataRoute.GET("/flow", middleware.AdminAuth(), controller.GetAllFlowQuotaDates)
 		dataRoute.GET("/flow/self", middleware.UserAuth(), controller.GetUserFlowQuotaDates)
 

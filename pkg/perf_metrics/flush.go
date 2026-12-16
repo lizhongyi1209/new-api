@@ -18,6 +18,7 @@ func flushLoop() {
 			continue
 		}
 		flushCompletedBuckets()
+		flushUserBuckets()
 		cleanupExpiredMetrics(setting.RetentionDays)
 	}
 }
@@ -73,6 +74,9 @@ func cleanupExpiredMetrics(retentionDays int) {
 	cutoff := time.Now().Add(-time.Duration(retentionDays) * 24 * time.Hour).Unix()
 	if err := model.DeletePerfMetricsBefore(cutoff); err != nil {
 		common.SysError(common.LogText("failed to cleanup expired perf metrics: %s", err.Error()))
+	}
+	if err := model.DeleteUserPerfBefore(cutoff); err != nil {
+		common.SysError(common.LogText("failed to cleanup expired user perf metrics: %s", err.Error()))
 	}
 }
 

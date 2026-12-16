@@ -16,6 +16,11 @@ type Sample struct {
 	Success      bool
 	OutputTokens int64
 	GenerationMs int64
+	// UserId and ChannelId feed the per-user statistics; FailureReason sorts
+	// a failed sample (see user.go).
+	UserId        int
+	ChannelId     int
+	FailureReason string
 }
 
 type QueryParams struct {

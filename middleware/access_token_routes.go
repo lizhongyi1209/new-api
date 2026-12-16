@@ -266,6 +266,11 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/data/flow":                        accessTokenScopeRule("log:read"),
 	"GET /api/data/flow/self":                   accessTokenScopeRule("usage:read"),
 	"GET /api/data/self/bill":                   accessTokenScopeRule("usage:read"),
+	"GET /api/data/self/dashboard":              accessTokenScopeRule("usage:read"),
+	"GET /api/data/dashboard":                   accessTokenScopeRule("log:read"),
+	"GET /api/data/self/perf":                   accessTokenScopeRule("usage:read"),
+	"GET /api/data/perf":                        accessTokenScopeRule("log:read"),
+	"GET /api/data/perf/channels":               accessTokenScopeRule("log:read"),
 
 	// router/api-router.go: /api/group, /api/prefill_group
 	"GET /api/group/":               accessTokenScopeRule("group:read"),
