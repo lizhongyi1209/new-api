@@ -16,9 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { DataTableViewModeToggle } from '@/components/data-table'
 import { PageTransition } from '@/components/page-transition'
 
 import {
@@ -26,11 +27,11 @@ import {
   EmptyState,
   SearchBar,
   PricingTable,
-  PricingToolbar,
   ModelCardGrid,
   ModelDetailsDrawer,
 } from './components'
-import { EXCLUDED_GROUPS, VIEW_MODES } from './constants'
+import { VendorFilterBar } from './components/vendor-filter-bar'
+import { FILTER_ALL, VIEW_MODES } from './constants'
 import { useFilters } from './hooks/use-filters'
 import { usePricingData } from './hooks/use-pricing-data'
 
@@ -55,7 +56,6 @@ export function Pricing() {
 
   const {
     searchInput,
-    sortBy,
     vendorFilter,
     groupFilter,
     quotaTypeFilter,
@@ -65,19 +65,14 @@ export function Pricing() {
     viewMode,
     showRechargePrice,
     setSearchInput,
-    setSortBy,
     setVendorFilter,
     setGroupFilter,
     setQuotaTypeFilter,
     setEndpointTypeFilter,
     setTagFilter,
-    setTokenUnit,
     setViewMode,
-    setShowRechargePrice,
     filteredModels,
     hasActiveFilters,
-    activeFilterCount,
-    availableTags,
     clearFilters,
     clearSearch,
   } = useFilters(models || [], modelOrder)
@@ -96,13 +91,24 @@ export function Pricing() {
     [models, selectedModelName]
   )
 
-  const availableGroups = useMemo(
-    () =>
-      Object.keys(usableGroup || {}).filter(
-        (g) => !EXCLUDED_GROUPS.includes(g)
-      ),
-    [usableGroup]
-  )
+  // The console model square filters by vendor only. Filters set by older
+  // links (group, billing type, endpoint, tag) are cleared so nothing hidden
+  // narrows the list.
+  useEffect(() => {
+    if (groupFilter !== FILTER_ALL) setGroupFilter(FILTER_ALL)
+    if (quotaTypeFilter !== FILTER_ALL) setQuotaTypeFilter(FILTER_ALL)
+    if (endpointTypeFilter !== FILTER_ALL) setEndpointTypeFilter(FILTER_ALL)
+    if (tagFilter !== FILTER_ALL) setTagFilter(FILTER_ALL)
+  }, [
+    groupFilter,
+    quotaTypeFilter,
+    endpointTypeFilter,
+    tagFilter,
+    setGroupFilter,
+    setQuotaTypeFilter,
+    setEndpointTypeFilter,
+    setTagFilter,
+  ])
 
   const handleClearAll = useCallback(() => {
     clearFilters()
@@ -167,49 +173,30 @@ export function Pricing() {
           </p>
         </header>
 
-        <SearchBar
-          value={searchInput}
-          onChange={setSearchInput}
-          onClear={clearSearch}
-          placeholder={t('Search model name, provider, endpoint, or tag...')}
-          className='max-w-xl'
+        <div className='flex flex-wrap items-center gap-3'>
+          <SearchBar
+            value={searchInput}
+            onChange={setSearchInput}
+            onClear={clearSearch}
+            placeholder={t('Search model name, provider, endpoint, or tag...')}
+            className='w-full max-w-xl min-w-0 flex-1'
+          />
+          <span className='text-muted-foreground text-sm'>
+            {t('{{count}} models', { count: filteredModels.length })}
+          </span>
+          <div className='ms-auto'>
+            <DataTableViewModeToggle value={viewMode} onChange={setViewMode} />
+          </div>
+        </div>
+
+        <VendorFilterBar
+          vendors={vendors || []}
+          models={models || []}
+          value={vendorFilter}
+          onChange={setVendorFilter}
         />
 
-        <main className='min-w-0 space-y-4'>
-          <PricingToolbar
-            alwaysShowFilterButton
-            filteredCount={filteredModels.length}
-            totalCount={models?.length}
-            sortBy={sortBy}
-            onSortChange={setSortBy}
-            tokenUnit={tokenUnit}
-            onTokenUnitChange={setTokenUnit}
-            showRechargePrice={showRechargePrice}
-            onRechargePriceChange={setShowRechargePrice}
-            viewMode={viewMode}
-            onViewModeChange={setViewMode}
-            quotaTypeFilter={quotaTypeFilter}
-            endpointTypeFilter={endpointTypeFilter}
-            vendorFilter={vendorFilter}
-            groupFilter={groupFilter}
-            tagFilter={tagFilter}
-            onQuotaTypeChange={setQuotaTypeFilter}
-            onEndpointTypeChange={setEndpointTypeFilter}
-            onVendorChange={setVendorFilter}
-            onGroupChange={setGroupFilter}
-            onTagChange={setTagFilter}
-            vendors={vendors || []}
-            groups={availableGroups}
-            groupRatios={groupRatio}
-            tags={availableTags}
-            models={models || []}
-            hasActiveFilters={hasActiveFilters}
-            activeFilterCount={activeFilterCount}
-            onClearFilters={clearFilters}
-          />
-
-          {renderPricingContent()}
-        </main>
+        <main className='min-w-0'>{renderPricingContent()}</main>
 
         {selectedModel && (
           <ModelDetailsDrawer

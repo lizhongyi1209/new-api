@@ -37,10 +37,6 @@ export function SearchBar(props: SearchBarProps) {
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-        e.preventDefault()
-        inputRef.current?.focus()
-      }
       if (e.key === 'Escape' && document.activeElement === inputRef.current) {
         inputRef.current?.blur()
       }
@@ -67,7 +63,7 @@ export function SearchBar(props: SearchBarProps) {
         aria-label={t('Search models')}
       />
       <div className='absolute top-1/2 right-2.5 flex -translate-y-1/2 items-center gap-1'>
-        {props.value ? (
+        {props.value && (
           <Button
             variant='ghost'
             size='icon'
@@ -77,10 +73,6 @@ export function SearchBar(props: SearchBarProps) {
           >
             <X className='size-4' />
           </Button>
-        ) : (
-          <kbd className='bg-muted text-muted-foreground pointer-events-none hidden rounded border px-1.5 py-0.5 font-mono text-[10px] sm:inline-block'>
-            ⌘K
-          </kbd>
         )}
       </div>
     </div>
