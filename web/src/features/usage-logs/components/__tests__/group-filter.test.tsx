@@ -102,6 +102,14 @@ async function renderFilter(
     await userEvent.click(
       await screen.findByRole('button', { name: /^Filter/ })
     )
+  } else {
+    // The group filter sits in the expanded row of the desktop toolbar.
+    const expand = await screen.findByRole('button', {
+      name: /Expand|Collapse/,
+    })
+    if (expand.getAttribute('aria-expanded') === 'false') {
+      await userEvent.click(expand)
+    }
   }
   await screen.findByRole('combobox', { name: 'Group' })
   return router

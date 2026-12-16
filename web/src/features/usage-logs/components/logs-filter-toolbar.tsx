@@ -18,7 +18,14 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { Table } from '@tanstack/react-table'
 import { ChevronDown, Loader2 } from 'lucide-react'
-import { useState, type ComponentProps, type ReactNode } from 'react'
+import {
+  Children,
+  isValidElement,
+  useState,
+  type ComponentProps,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -91,8 +98,17 @@ export function LogsFilterInput(props: ComponentProps<typeof Input>) {
 }
 
 export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
+  // Filters hidden by permission render as null; count the visible ones.
+  const primaryCount = Children.toArray(
+    isValidElement<{ children?: ReactNode }>(props.primaryFilters)
+      ? props.primaryFilters.props.children
+      : props.primaryFilters
+  ).length
   const { t } = useTranslation()
-  const [advancedOpen, setAdvancedOpen] = useState(false)
+  // Open when a filter of the expanded row is already set (e.g. from the URL).
+  const [advancedOpen, setAdvancedOpen] = useState(
+    Boolean(props.hasAdvancedActiveFilters)
+  )
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const isMobile = useMediaQuery('(max-width: 640px)')
 
@@ -249,10 +265,17 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
         props.className
       )}
     >
-      {/* All filters share one grid: on a wide screen they fit on one line,
-          narrower screens wrap. The first track is for the date range. */}
-      <div className='flex flex-wrap items-start gap-2'>
-        <div className='grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-[minmax(21rem,2fr)_repeat(auto-fit,minmax(8.5rem,1fr))]'>
+      {/* Both rows share one set of columns: the date range is 290px wide,
+          the other filters of the first row split the rest evenly. */}
+      <div className='flex items-start gap-2'>
+        <div
+          className='grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-(--logs-filter-columns)'
+          style={
+            {
+              '--logs-filter-columns': `290px repeat(${Math.max(primaryCount - 1, 1)}, minmax(0, 1fr))`,
+            } as CSSProperties
+          }
+        >
           {props.primaryFilters}
           {advancedOpen && props.advancedFilters}
         </div>
