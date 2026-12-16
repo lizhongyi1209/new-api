@@ -482,10 +482,10 @@ function UserCard(props: UserCardProps) {
           <span className='truncate text-[15px] font-semibold'>
             {draft.username}
           </span>
-          <span className='bg-muted text-muted-foreground rounded-full px-2 text-xs leading-5'>
+          <span className='bg-muted text-muted-foreground shrink-0 rounded-full px-2 text-xs leading-5 whitespace-nowrap'>
             ID {draft.user_id}
           </span>
-          <span className='bg-muted text-muted-foreground rounded-full px-2 text-xs leading-5'>
+          <span className='bg-muted text-muted-foreground shrink-0 rounded-full px-2 text-xs leading-5 whitespace-nowrap'>
             {draft.user_group}
           </span>
           <span className='text-muted-foreground text-xs whitespace-nowrap'>
