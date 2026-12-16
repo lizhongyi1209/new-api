@@ -252,7 +252,7 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
       {/* All filters share one grid: on a wide screen they fit on one line,
           narrower screens wrap. The first track is for the date range. */}
       <div className='flex flex-wrap items-start gap-2'>
-        <div className='grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-[minmax(19rem,2fr)_repeat(auto-fit,minmax(8.5rem,1fr))]'>
+        <div className='grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-[minmax(21rem,2fr)_repeat(auto-fit,minmax(8.5rem,1fr))]'>
           {props.primaryFilters}
           {advancedOpen && props.advancedFilters}
         </div>
