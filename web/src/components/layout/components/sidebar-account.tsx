@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useNavigate } from '@tanstack/react-router'
 import {
   BookOpen,
   Check,
@@ -25,10 +24,6 @@ import {
   Languages,
   LogOut,
   Palette,
-  Settings,
-  ShieldCheck,
-  User,
-  Wallet,
 } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -54,7 +49,6 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import { useTheme } from '@/context/theme-provider'
-import { useIsSidebarModuleVisible } from '@/hooks/use-sidebar-config'
 import { useStatus } from '@/hooks/use-status'
 import { useUserDisplay } from '@/hooks/use-user-display'
 import {
@@ -64,19 +58,16 @@ import {
 import { api } from '@/lib/api'
 import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
 import { parseHeaderNavModulesFromStatus } from '@/lib/nav-modules'
-import { ROLE } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
 /**
- * The account card at the bottom of the console sidebar. Its menu holds the
- * account pages, docs, language, theme settings and sign out (formerly in the
- * top bar).
+ * The account card at the bottom of the console sidebar. Its menu holds what
+ * the sidebar does not: docs, language, theme settings and sign out.
  */
 export function SidebarAccount() {
   const { t, i18n } = useTranslation()
-  const navigate = useNavigate()
-  const { state, isMobile, setOpenMobile } = useSidebar()
+  const { state, isMobile } = useSidebar()
   const collapsed = state === 'collapsed' && !isMobile
   const { status } = useStatus()
   const { theme } = useTheme()
@@ -84,9 +75,6 @@ export function SidebarAccount() {
   const { displayName, roleLabel } = useUserDisplay(user)
   const [signOutOpen, setSignOutOpen] = useState(false)
   const [themeOpen, setThemeOpen] = useState(false)
-  const isSuperAdmin = user?.role === ROLE.SUPER_ADMIN
-  const isWalletVisible = useIsSidebarModuleVisible('/wallet')
-  const isSecurityVisible = useIsSidebarModuleVisible('/security')
 
   const avatarName = user?.username || displayName
   const avatarFallback = getUserAvatarFallback(avatarName)
@@ -122,11 +110,6 @@ export function SidebarAccount() {
     },
     [i18n, user]
   )
-
-  const go = (to: string, params?: Record<string, string>) => {
-    if (isMobile) setOpenMobile(false)
-    navigate({ to, params } as Parameters<typeof navigate>[0])
-  }
 
   const avatar = (size: 'sm' | 'md') => (
     <Avatar className={size === 'sm' ? 'size-8' : 'size-9'}>
@@ -184,37 +167,6 @@ export function SidebarAccount() {
                   )}
                 </div>
               </div>
-              <DropdownMenuSeparator />
-
-              <DropdownMenuItem onClick={() => go('/profile')}>
-                <User className='size-4' />
-                {t('Profile')}
-              </DropdownMenuItem>
-              {isSecurityVisible && (
-                <DropdownMenuItem onClick={() => go('/security')}>
-                  <ShieldCheck className='size-4' />
-                  {t('Security & Access')}
-                </DropdownMenuItem>
-              )}
-              {isWalletVisible && (
-                <DropdownMenuItem onClick={() => go('/wallet')}>
-                  <Wallet className='size-4' />
-                  {t('Wallet')}
-                </DropdownMenuItem>
-              )}
-              {isSuperAdmin && (
-                <DropdownMenuItem
-                  onClick={() =>
-                    go('/system-settings/site/$section', {
-                      section: 'system-info',
-                    })
-                  }
-                >
-                  <Settings className='size-4' />
-                  {t('System Settings')}
-                </DropdownMenuItem>
-              )}
-
               <DropdownMenuSeparator />
 
               {showDocs &&

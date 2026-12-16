@@ -129,7 +129,7 @@ export function UserAgreementDialog({
           className={cn(
             'fixed z-50 flex flex-col overflow-hidden bg-white text-[#0f172a] outline-none',
             isDesktop
-              ? 'data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 top-1/2 left-1/2 h-[min(740px,calc(100dvh-2rem))] w-[min(640px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-2xl shadow-[0_24px_64px_rgba(15,23,42,.3)]'
+              ? 'data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 top-1/2 left-1/2 h-[min(740px,calc(100dvh-2rem))] w-[min(640px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-[16px] shadow-[0_24px_64px_rgba(15,23,42,.3)]'
               : 'data-open:animate-in data-open:slide-in-from-bottom inset-x-0 top-16 bottom-0 rounded-t-[20px]'
           )}
           style={{
@@ -160,7 +160,7 @@ export function UserAgreementDialog({
             </DialogPrimitive.Title>
             <DialogPrimitive.Close
               aria-label={t('Close')}
-              className='flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-[#f1f5f9] text-[#334155] hover:bg-[#e2e8f0]'
+              className='flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[8px] border-0 bg-[#f1f5f9] text-[#334155] hover:bg-[#e2e8f0]'
             >
               <X className='h-4 w-4' aria-hidden='true' />
             </DialogPrimitive.Close>
@@ -219,7 +219,7 @@ export function UserAgreementDialog({
                     'border-0 font-semibold transition-colors',
                     isDesktop
                       ? 'h-10 rounded-[10px] px-[18px] text-sm'
-                      : 'h-12 rounded-xl text-[15px]',
+                      : 'h-12 rounded-[12px] text-[15px]',
                     read
                       ? 'cursor-pointer bg-[#2563eb] text-white hover:bg-[#1d4ed8]'
                       : 'cursor-not-allowed bg-[#cbd5e1] text-[#f8fafc]'
@@ -234,7 +234,7 @@ export function UserAgreementDialog({
                   'cursor-pointer border-0 bg-[#2563eb] font-semibold text-white hover:bg-[#1d4ed8]',
                   isDesktop
                     ? 'ml-auto h-10 rounded-[10px] px-[18px] text-sm'
-                    : 'h-12 rounded-xl text-[15px]'
+                    : 'h-12 rounded-[12px] text-[15px]'
                 )}
               >
                 {t('Close')}

@@ -127,7 +127,7 @@ function AuthHeading({
       {tab && registrationOpen && (
         <nav
           aria-label={t('Sign in or sign up')}
-          className='grid grid-cols-2 gap-1 rounded-xl bg-[#f1f5f9] p-1'
+          className='grid grid-cols-2 gap-1 rounded-[12px] bg-[#f1f5f9] p-1'
         >
           <AuthTabLink to='/sign-in' active={tab === 'sign-in'} mobile={mobile}>
             {t('Sign in')}
