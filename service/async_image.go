@@ -1363,6 +1363,7 @@ func ProcessAsyncGeminiTask(ctx context.Context, task *model.Task, requestData .
 		return
 	}
 	defer endImageTaskRun(task)
+	defer recordImageTaskOutcome(task, model.TaskStatusInProgress)
 	// 失败时退还预扣额度；没有交付图片即按 0 张全额退还
 	defer func() {
 		if task.Status == model.TaskStatusFailure {

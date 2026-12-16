@@ -390,7 +390,13 @@ func GetSelfDashboard(c *gin.Context) {
 	respondDashboard(c, c.GetInt("id"), false)
 }
 
-// GetSiteDashboard returns the whole site's dashboard (administrators).
+// GetSiteDashboard returns the whole site's dashboard, or one user's
+// (user_id) as that user sees it (administrators).
 func GetSiteDashboard(c *gin.Context) {
-	respondDashboard(c, 0, true)
+	userId, _ := strconv.Atoi(c.Query("user_id"))
+	if userId < 0 {
+		common.ApiErrorMsg(c, "invalid user_id")
+		return
+	}
+	respondDashboard(c, userId, userId == 0)
 }

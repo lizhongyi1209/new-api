@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	perfmetrics "github.com/QuantumNous/new-api/pkg/perf_metrics"
 	"os"
 	"strings"
 	"sync"
@@ -298,6 +299,7 @@ func failInterruptedImageTask(ctx context.Context, task *model.Task) {
 		return
 	}
 	logger.LogWarn(ctx, fmt.Sprintf("generate_image recovery: task %s failed after an interrupted run", task.TaskID))
+	perfmetrics.RecordTaskResult(task, nil)
 	if task.Quota != 0 {
 		RefundTaskQuota(ctx, task, reason)
 	}
@@ -400,4 +402,16 @@ func rebuildGenerateImageGeminiRequest(ctx context.Context, task *model.Task) (m
 		return nil, err
 	}
 	return nativeReq, nil
+}
+
+// recordImageTaskOutcome samples an image task's call performance once, when
+// this run moved it from an open status to success or failure.
+func recordImageTaskOutcome(task *model.Task, startStatus model.TaskStatus) {
+	if startStatus == model.TaskStatusSuccess || startStatus == model.TaskStatusFailure {
+		return
+	}
+	if task.Status != model.TaskStatusSuccess && task.Status != model.TaskStatusFailure {
+		return
+	}
+	perfmetrics.RecordTaskResult(task, nil)
 }

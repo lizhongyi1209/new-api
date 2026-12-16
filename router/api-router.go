@@ -444,7 +444,8 @@ func SetApiRouter(router *gin.Engine) {
 		dataRoute.GET("/dashboard", middleware.DisableCache(), middleware.AdminAuth(), controller.GetSiteDashboard)
 		dataRoute.GET("/self/perf", middleware.DisableCache(), middleware.UserAuth(), controller.GetSelfPerf)
 		dataRoute.GET("/perf", middleware.DisableCache(), middleware.AdminAuth(), controller.GetUserPerf)
-		dataRoute.GET("/perf/channels", middleware.DisableCache(), middleware.AdminAuth(), controller.GetChannelPerf)
+		dataRoute.GET("/self/failures", middleware.DisableCache(), middleware.UserAuth(), controller.GetSelfFailures)
+		dataRoute.GET("/failures", middleware.DisableCache(), middleware.AdminAuth(), controller.GetSiteFailures)
 		dataRoute.GET("/flow", middleware.AdminAuth(), controller.GetAllFlowQuotaDates)
 		dataRoute.GET("/flow/self", middleware.UserAuth(), controller.GetUserFlowQuotaDates)
 

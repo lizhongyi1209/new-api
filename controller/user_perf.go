@@ -31,12 +31,6 @@ type perfModelStats struct {
 	perfStats
 }
 
-type perfChannelStats struct {
-	ChannelId int    `json:"channel_id"`
-	Name      string `json:"name"`
-	perfStats
-}
-
 type perfFailureReason struct {
 	Reason string `json:"reason"`
 	Count  int64  `json:"count"`
@@ -228,49 +222,4 @@ func GetUserPerf(c *gin.Context) {
 		return
 	}
 	respondUserPerf(c, userId)
-}
-
-// GetChannelPerf returns call performance per channel, busiest first
-// (administrators).
-func GetChannelPerf(c *gin.Context) {
-	start, end, category, ok := perfRange(c)
-	if !ok {
-		return
-	}
-	rows, err := model.GetUserPerfMetrics(0, start, end)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	kinds := modelKinds{}
-	channels := map[int]*perfAccumulator{}
-	for i := range rows {
-		row := &rows[i]
-		if category != "" && kinds.of(row.ModelName) != category {
-			continue
-		}
-		acc := channels[row.ChannelId]
-		if acc == nil {
-			acc = &perfAccumulator{}
-			channels[row.ChannelId] = acc
-		}
-		acc.add(row)
-	}
-	ids := make([]int, 0, len(channels))
-	for id := range channels {
-		ids = append(ids, id)
-	}
-	names, err := model.GetChannelNames(ids)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-	list := make([]*perfChannelStats, 0, len(channels))
-	for id, acc := range channels {
-		list = append(list, &perfChannelStats{ChannelId: id, Name: names[id], perfStats: acc.stats()})
-	}
-	slices.SortFunc(list, func(a, b *perfChannelStats) int {
-		return cmp.Or(cmp.Compare(b.Requests, a.Requests), cmp.Compare(a.ChannelId, b.ChannelId))
-	})
-	common.ApiSuccess(c, list)
 }

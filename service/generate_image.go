@@ -1411,6 +1411,7 @@ func newAsyncGinContext(task *model.Task) *gin.Context {
 func ProcessGenerateImageTask(ctx context.Context, task *model.Task, requestData ...any) {
 	// Midjourney resumes through its upstream task id and keeps its own claim.
 	tracksRuns := task.Action != "vodMJGenerate"
+	defer recordImageTaskOutcome(task, task.Status)
 	if tracksRuns {
 		if !beginImageTaskRun(task) {
 			return
