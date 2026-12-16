@@ -19,17 +19,13 @@ For commercial licensing, please contact support@quantumnous.com
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Loader2 } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { z } from 'zod'
 
 import { Dialog } from '@/components/dialog'
 import { PasswordInput } from '@/components/password-input'
-import {
-  PasswordConfirmationStatus,
-  PasswordStrength,
-} from '@/components/password-strength'
 import { Turnstile } from '@/components/turnstile'
 import { Button } from '@/components/ui/button'
 import {
@@ -43,15 +39,24 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { register, wechatLoginByCode } from '@/features/auth/api'
-import { LegalConsent } from '@/features/auth/components/legal-consent'
 import { OAuthProviders } from '@/features/auth/components/oauth-providers'
+import { UserAgreementDialog } from '@/features/auth/components/user-agreement-dialog'
 import { registerFormSchema } from '@/features/auth/constants'
 import { useAuthRedirect } from '@/features/auth/hooks/use-auth-redirect'
 import { useEmailVerification } from '@/features/auth/hooks/use-email-verification'
 import { useTurnstile } from '@/features/auth/hooks/use-turnstile'
 import {
+  authInputClass,
+  authLabelClass,
+  authLinkClass,
+  authPasswordClass,
+  authPrimaryButtonClass,
+  authSecondaryButtonClass,
+} from '@/features/auth/lib/auth-styles'
+import {
   getAffiliateCode,
   saveAffiliateCode,
+  setAcceptedAgreementVersion,
 } from '@/features/auth/lib/storage'
 import { useStatus } from '@/hooks/use-status'
 import { handleServerError } from '@/lib/handle-server-error'
@@ -66,7 +71,9 @@ export function SignUpForm({
   const { t } = useTranslation()
   const [isLoading, setIsLoading] = useState(false)
   const [verificationCode, setVerificationCode] = useState('')
+  const [agreementRead, setAgreementRead] = useState(false)
   const [agreedToLegal, setAgreedToLegal] = useState(false)
+  const [isAgreementOpen, setIsAgreementOpen] = useState(false)
   const [wechatCode, setWeChatCode] = useState('')
   const [isWeChatDialogOpen, setIsWeChatDialogOpen] = useState(false)
   const [isWeChatSubmitting, setIsWeChatSubmitting] = useState(false)
@@ -98,20 +105,14 @@ export function SignUpForm({
       username: '',
       email: '',
       password: '',
-      confirmPassword: '',
     },
-  })
-  const passwordValue = useWatch({ control: form.control, name: 'password' })
-  const confirmationValue = useWatch({
-    control: form.control,
-    name: 'confirmPassword',
   })
 
   const emailValue = form.watch('email')
   const emailVerificationRequired = !!status?.email_verification
-  const hasUserAgreement = Boolean(status?.user_agreement_enabled)
-  const hasPrivacyPolicy = Boolean(status?.privacy_policy_enabled)
-  const requiresLegalConsent = hasUserAgreement || hasPrivacyPolicy
+  const requiresLegalConsent = Boolean(status?.user_agreement_enabled)
+  const agreementVersion = status?.user_agreement_version ?? ''
+  const consentMissing = requiresLegalConsent && !agreedToLegal
   const oauthRegisterEnabled =
     status?.oauth_register_enabled ??
     status?.data?.oauth_register_enabled ??
@@ -133,13 +134,14 @@ export function SignUpForm({
     )
   }, [status])
 
+  // OAuth and WeChat sign-ins started here may create the account, so they
+  // carry the accepted agreement version.
   useEffect(() => {
-    if (requiresLegalConsent) {
-      setAgreedToLegal(false)
-    } else {
-      setAgreedToLegal(true)
-    }
-  }, [requiresLegalConsent])
+    setAcceptedAgreementVersion(
+      requiresLegalConsent && agreedToLegal ? agreementVersion : ''
+    )
+  }, [requiresLegalConsent, agreedToLegal, agreementVersion])
+  useEffect(() => () => setAcceptedAgreementVersion(''), [])
 
   useEffect(() => {
     const aff = new URLSearchParams(window.location.search).get('aff')?.trim()
@@ -148,8 +150,23 @@ export function SignUpForm({
     }
   }, [])
 
+  const handleConsentClick = (event: React.MouseEvent) => {
+    if (agreementRead) {
+      setAgreedToLegal((current) => !current)
+      return
+    }
+    event.preventDefault()
+    setIsAgreementOpen(true)
+  }
+
+  const handleAgreementAccept = () => {
+    setAgreementRead(true)
+    setAgreedToLegal(true)
+    setIsAgreementOpen(false)
+  }
+
   async function onSubmit(data: z.infer<typeof registerFormSchema>) {
-    if (requiresLegalConsent && !agreedToLegal) {
+    if (consentMissing) {
       toast.error(legalConsentErrorMessage)
       return
     }
@@ -177,6 +194,8 @@ export function SignUpForm({
         verification_code: verificationCode || undefined,
         aff_code: getAffiliateCode(),
         turnstile: turnstileToken,
+        agreement_accepted: requiresLegalConsent ? agreedToLegal : undefined,
+        agreement_version: requiresLegalConsent ? agreementVersion : undefined,
       })
 
       if (res?.success) {
@@ -244,7 +263,7 @@ export function SignUpForm({
     }
   }
 
-  let verificationCodeAction: ReactNode = t('Send code')
+  let verificationCodeAction: ReactNode = t('Get code')
   if (isActive) {
     verificationCodeAction = t('Resend ({{seconds}}s)', {
       seconds: secondsLeft,
@@ -253,169 +272,193 @@ export function SignUpForm({
     verificationCodeAction = <Loader2 className='h-4 w-4 animate-spin' />
   }
 
+  const passwordField = (
+    <FormField
+      control={form.control}
+      name='password'
+      render={({ field }) => (
+        <FormItem className='gap-1.5'>
+          <FormLabel className={authLabelClass}>{t('Password')}</FormLabel>
+          <FormControl>
+            <PasswordInput
+              placeholder={t('At least 8 characters')}
+              autoComplete='new-password'
+              className={authPasswordClass}
+              {...field}
+            />
+          </FormControl>
+          <FormMessage className='text-xs' />
+        </FormItem>
+      )}
+    />
+  )
+
   return (
     <Form {...form}>
       <form
         onSubmit={form.handleSubmit(onSubmit)}
-        className={cn('grid gap-4', className)}
+        className={cn('flex flex-col gap-4', className)}
         {...props}
       >
-        {/* Username Field */}
         <FormField
           control={form.control}
           name='username'
           render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t('Username')}</FormLabel>
+            <FormItem className='gap-1.5'>
+              <FormLabel className={authLabelClass}>{t('Username')}</FormLabel>
               <FormControl>
-                <Input placeholder={t('Enter your username')} {...field} />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        {/* Password Field */}
-        <FormField
-          control={form.control}
-          name='password'
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t('Password')}</FormLabel>
-              <FormControl describedBy='sign-up-password-strength'>
-                <PasswordInput
-                  placeholder={t('Enter password (8–128 characters)')}
-                  autoComplete='new-password'
+                <Input
+                  placeholder={t('4–20 letters, digits or underscores')}
+                  autoComplete='username'
+                  className={authInputClass}
                   {...field}
                 />
               </FormControl>
-              <PasswordStrength
-                id='sign-up-password-strength'
-                value={passwordValue}
-              />
-              <FormMessage />
+              <FormMessage className='text-xs' />
             </FormItem>
           )}
         />
 
-        {/* Confirm Password Field */}
-        <FormField
-          control={form.control}
-          name='confirmPassword'
-          render={({ field, fieldState }) => (
-            <FormItem>
-              <FormLabel>{t('Confirm password')}</FormLabel>
-              <FormControl describedBy='sign-up-password-confirmation-status'>
-                <PasswordInput
-                  placeholder={t('Confirm password')}
-                  autoComplete='new-password'
-                  {...field}
-                />
-              </FormControl>
-              <PasswordConfirmationStatus
-                id='sign-up-password-confirmation-status'
-                password={passwordValue}
-                confirmation={confirmationValue}
-                hasFieldError={!!fieldState.error}
-              />
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        {/* Email Verification Section */}
-        {emailVerificationRequired && (
+        {emailVerificationRequired ? (
           <>
-            {/* Email Field */}
             <FormField
               control={form.control}
               name='email'
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>
-                    {t('Email (required for verification)')}
+                <FormItem className='gap-1.5'>
+                  <FormLabel className={authLabelClass}>
+                    {t('Email address')}
                   </FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder={t('name@example.com')}
-                      type='email'
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
+                  <div className='flex gap-2'>
+                    <FormControl>
+                      <Input
+                        placeholder={t('name@example.com')}
+                        type='email'
+                        autoComplete='email'
+                        className={authInputClass}
+                        {...field}
+                      />
+                    </FormControl>
+                    <Button
+                      variant='outline'
+                      type='button'
+                      className={authSecondaryButtonClass}
+                      disabled={
+                        isLoading ||
+                        isSendingCode ||
+                        isActive ||
+                        !emailValue ||
+                        !turnstileReady
+                      }
+                      onClick={handleSendVerificationCode}
+                    >
+                      {verificationCodeAction}
+                    </Button>
+                  </div>
+                  <FormMessage className='text-xs' />
                 </FormItem>
               )}
             />
 
-            {/* Verification Code Field */}
-            <div className='flex items-end gap-2'>
-              <div className='flex-1'>
+            <div className='grid grid-cols-2 gap-3 max-[899px]:gap-2.5'>
+              <div className='flex flex-col gap-1.5'>
+                <Label htmlFor='sign-up-code' className={authLabelClass}>
+                  {t('Verification code')}
+                </Label>
                 <Input
-                  placeholder={t('Verification code')}
+                  id='sign-up-code'
+                  placeholder={t('6 digits')}
+                  inputMode='numeric'
+                  autoComplete='one-time-code'
+                  className={authInputClass}
                   value={verificationCode}
                   onChange={(e) => setVerificationCode(e.target.value)}
                 />
               </div>
-              <Button
-                variant='outline'
-                type='button'
-                disabled={
-                  isLoading ||
-                  isSendingCode ||
-                  isActive ||
-                  !emailValue ||
-                  !turnstileReady
-                }
-                onClick={handleSendVerificationCode}
-              >
-                {verificationCodeAction}
-              </Button>
+              {passwordField}
             </div>
           </>
+        ) : (
+          passwordField
         )}
 
-        {/* Turnstile */}
         {isTurnstileEnabled && (
-          <div className='mt-2'>
-            <Turnstile
-              key={turnstileWidgetKey}
-              siteKey={turnstileSiteKey}
-              onVerify={setTurnstileToken}
-            />
-          </div>
+          <Turnstile
+            key={turnstileWidgetKey}
+            siteKey={turnstileSiteKey}
+            onVerify={setTurnstileToken}
+          />
         )}
 
-        <LegalConsent
-          status={status}
-          checked={agreedToLegal}
-          onCheckedChange={setAgreedToLegal}
-          className='mt-1'
-        />
+        {requiresLegalConsent && (
+          <label className='mt-0.5 flex cursor-pointer items-center gap-2.5 text-[13.5px] text-[#334155]'>
+            <input
+              type='checkbox'
+              checked={agreedToLegal}
+              onClick={handleConsentClick}
+              onChange={() => {}}
+              className='h-4 w-4 shrink-0 cursor-pointer accent-[#2563eb] max-[899px]:h-[18px] max-[899px]:w-[18px]'
+            />
+            {agreementRead ? (
+              <span>
+                {t('I have read and agree to the')}{' '}
+                <button
+                  type='button'
+                  className={authLinkClass}
+                  onClick={(event) => {
+                    event.preventDefault()
+                    setIsAgreementOpen(true)
+                  }}
+                >
+                  {t('《User Agreement》')}
+                </button>
+              </span>
+            ) : (
+              <span className='text-[#64748b]'>
+                {t('Please read the')}{' '}
+                <button
+                  type='button'
+                  className={authLinkClass}
+                  onClick={(event) => {
+                    event.preventDefault()
+                    setIsAgreementOpen(true)
+                  }}
+                >
+                  {t('《User Agreement》')}
+                </button>
+                {t(', it is checked once you agree')}
+              </span>
+            )}
+          </label>
+        )}
 
-        {/* Submit Button */}
         <Button
           type='submit'
-          className='mt-2 w-full justify-center gap-2'
-          disabled={
-            isLoading ||
-            (requiresLegalConsent && !agreedToLegal) ||
-            !turnstileReady
-          }
+          className={authPrimaryButtonClass}
+          disabled={isLoading || consentMissing || !turnstileReady}
         >
           {isLoading ? <Loader2 className='h-4 w-4 animate-spin' /> : null}
-          {t('Create account')}
+          {t('Sign up')}
         </Button>
 
         {oauthRegisterEnabled && (
           <OAuthProviders
             status={status}
-            disabled={isLoading || (requiresLegalConsent && !agreedToLegal)}
+            disabled={isLoading || consentMissing}
             onWeChatLogin={hasWeChatLogin ? handleOpenWeChatDialog : undefined}
             isWeChatLoading={isWeChatSubmitting}
-            className='pt-2'
           />
         )}
       </form>
+
+      {requiresLegalConsent && (
+        <UserAgreementDialog
+          open={isAgreementOpen}
+          onOpenChange={setIsAgreementOpen}
+          onAccept={handleAgreementAccept}
+          draft={Boolean(status?.user_agreement_draft)}
+        />
+      )}
 
       {hasWeChatLogin && (
         <Dialog

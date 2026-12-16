@@ -30,7 +30,7 @@ import {
   clearPasswordEncryptionCache,
   encryptPassword,
 } from './lib/password-encryption'
-import { getAffiliateCode } from './lib/storage'
+import { getAcceptedAgreementVersion, getAffiliateCode } from './lib/storage'
 import type { TelegramAuthorization } from './lib/telegram-login'
 import type { VerificationOperation } from './secure-verification/types'
 import type {
@@ -178,12 +178,15 @@ export async function createOAuthAuthorization(
   proofToken?: string
 ): Promise<{ state: string; authorizationUrl?: string }> {
   const aff = intent === 'login' ? getAffiliateCode() : ''
+  const agreementVersion =
+    intent === 'login' ? getAcceptedAgreementVersion() : ''
   const res = await api.post(
     '/api/oauth/state',
     {
       provider,
       intent,
       aff: aff || undefined,
+      agreement_version: agreementVersion || undefined,
       scope: operation?.scope,
       ...(operation?.context ? { context: operation.context } : {}),
     },
@@ -225,7 +228,14 @@ export async function createOAuthFlow(
 
 // WeChat login by authorization code
 export async function wechatLoginByCode(code: string): Promise<ApiResponse> {
-  const res = await api.get('/api/oauth/wechat', { params: { code } })
+  const agreementVersion = getAcceptedAgreementVersion()
+  const res = await api.get('/api/oauth/wechat', {
+    params: {
+      code,
+      aff: getAffiliateCode() || undefined,
+      agreement_version: agreementVersion || undefined,
+    },
+  })
   return res.data
 }
 

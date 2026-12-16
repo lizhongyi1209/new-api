@@ -35,7 +35,10 @@ const defaultSiteSettings: SiteSettings = {
   TaskPublicAddress: '',
   'general_setting.docs_link': '',
   'legal.user_agreement': '',
+  'legal.user_agreement_version': '',
+  'legal.user_agreement_draft': false,
   'legal.privacy_policy': '',
+  'legal.source_code_url': '',
   HeaderNavModules: '',
   SidebarModulesAdmin: '',
 }

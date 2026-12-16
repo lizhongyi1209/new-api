@@ -20,6 +20,7 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/oauth"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -32,20 +33,24 @@ const oauthAuthFlowTTL = 10 * time.Minute
 const oauthBrowserCookieName = "new_api_oauth_browser"
 
 type oauthStateRequest struct {
-	Provider string          `json:"provider"`
-	Intent   string          `json:"intent"`
-	Aff      string          `json:"aff,omitempty"`
-	Scope    string          `json:"scope,omitempty"`
-	Context  json.RawMessage `json:"context,omitempty"`
+	Provider string `json:"provider"`
+	Intent   string `json:"intent"`
+	Aff      string `json:"aff,omitempty"`
+	// AgreementVersion is the user agreement version the user accepted on the
+	// sign-up page; it lets a first OAuth sign-in create the account.
+	AgreementVersion string          `json:"agreement_version,omitempty"`
+	Scope            string          `json:"scope,omitempty"`
+	Context          json.RawMessage `json:"context,omitempty"`
 }
 
 type oauthFlowPayload struct {
-	AffiliateCode   string                         `json:"affiliate_code,omitempty"`
-	Verification    *service.OAuthVerificationFlow `json:"verification,omitempty"`
-	Telegram        *oauth.TelegramOAuthFlow       `json:"telegram,omitempty"`
-	SessionIdentity *service.AuthIdentity          `json:"session_identity,omitempty"`
-	Authorization   *model.AuthFlowAuthorization   `json:"authorization,omitempty"`
-	BrowserBinding  string                         `json:"browser_binding,omitempty"`
+	AffiliateCode    string                         `json:"affiliate_code,omitempty"`
+	AgreementVersion string                         `json:"agreement_version,omitempty"`
+	Verification     *service.OAuthVerificationFlow `json:"verification,omitempty"`
+	Telegram         *oauth.TelegramOAuthFlow       `json:"telegram,omitempty"`
+	SessionIdentity  *service.AuthIdentity          `json:"session_identity,omitempty"`
+	Authorization    *model.AuthFlowAuthorization   `json:"authorization,omitempty"`
+	BrowserBinding   string                         `json:"browser_binding,omitempty"`
 }
 
 func oauthBrowserCookieKey() string {
@@ -71,7 +76,10 @@ func GenerateOAuthCode(c *gin.Context) {
 	request.Provider = strings.TrimSpace(request.Provider)
 	request.Intent = strings.TrimSpace(request.Intent)
 	request.Aff = strings.TrimSpace(request.Aff)
+	request.AgreementVersion = strings.TrimSpace(request.AgreementVersion)
 	if oauth.GetProvider(request.Provider) == nil ||
+		len(request.AgreementVersion) > 64 ||
+		(request.Intent != model.AuthFlowIntentLogin && request.AgreementVersion != "") ||
 		(request.Intent != model.AuthFlowIntentLogin && request.Intent != model.AuthFlowIntentBind && request.Intent != model.AuthFlowIntentVerify) ||
 		len(request.Aff) > 32 ||
 		(request.Intent != model.AuthFlowIntentLogin && request.Aff != "") ||
@@ -81,7 +89,7 @@ func GenerateOAuthCode(c *gin.Context) {
 	}
 	userID := 0
 	sessionID := ""
-	flowPayload := oauthFlowPayload{AffiliateCode: request.Aff}
+	flowPayload := oauthFlowPayload{AffiliateCode: request.Aff, AgreementVersion: request.AgreementVersion}
 	bindingStarted := false
 	if request.Provider == "telegram" {
 		telegramFlow, err := oauth.NewTelegramOAuthFlow()
@@ -368,7 +376,7 @@ func handleOAuthLogin(c *gin.Context, provider oauth.Provider, oauthUser *oauth.
 		writeSecurityOperationError(c, err)
 		return
 	}
-	user, migration, err := findOrCreateOAuthUser(c, provider, oauthUser, token, payload.AffiliateCode)
+	user, migration, err := findOrCreateOAuthUser(c, provider, oauthUser, token, payload.AffiliateCode, payload.AgreementVersion)
 	if err != nil {
 		if errors.Is(err, errAffiliateCodeRequired) {
 			common.ApiErrorI18n(c, i18n.MsgUserAffCodeRequired)
@@ -376,6 +384,10 @@ func handleOAuthLogin(c *gin.Context, provider oauth.Provider, oauthUser *oauth.
 		}
 		if errors.Is(err, errAffiliateCodeInvalid) {
 			common.ApiErrorI18n(c, i18n.MsgUserAffCodeInvalid)
+			return
+		}
+		if errors.Is(err, errUserAgreementRequired) {
+			common.ApiErrorT(c, "This account is not registered yet. Read and agree to the user agreement on the sign-up page first")
 			return
 		}
 		if errors.Is(err, model.ErrEmailAlreadyTaken) {
@@ -460,7 +472,7 @@ func handleOAuthBind(c *gin.Context, providerName string, provider oauth.Provide
 // findOrCreateOAuthUser finds the existing user or creates a new one. For a
 // legacy GitHub binding that still waits for the login verification, it also
 // returns the rewrite to carry into the challenge.
-func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *oauth.OAuthUser, token *oauth.OAuthToken, affiliateCode string) (*model.User, *service.LegacyGitHubMigration, error) {
+func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *oauth.OAuthUser, token *oauth.OAuthToken, affiliateCode string, agreementVersion string) (*model.User, *service.LegacyGitHubMigration, error) {
 	user := &model.User{}
 	if provider.ProviderUserIDColumn() == "telegram_id" {
 		err := provider.FillUserByProviderID(user, oauthUser.ProviderUserID)
@@ -544,6 +556,12 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 		return nil, nil, &OAuthRegistrationDisabledError{}
 	}
 
+	legalSetting := system_setting.GetLegalSettings()
+	if !legalSetting.AcceptsUserAgreement(agreementVersion != "", agreementVersion) {
+		return nil, nil, errUserAgreementRequired
+	}
+	consentSource := model.UserAgreementSourceOAuth + ":" + provider.GetName()
+
 	// Set up new user
 	user.Username = provider.GetProviderPrefix() + strconv.Itoa(model.GetMaxUserId()+1)
 
@@ -593,6 +611,12 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 				return err
 			}
 
+			if legalSetting.UserAgreementRequired() {
+				if err := model.RecordUserAgreementConsent(tx, user.Id, agreementVersion, consentSource, c.ClientIP()); err != nil {
+					return err
+				}
+			}
+
 			// Create OAuth binding
 			binding := &model.UserOAuthBinding{
 				UserId:         user.Id,
@@ -617,6 +641,12 @@ func findOrCreateOAuthUser(c *gin.Context, provider oauth.Provider, oauthUser *o
 			// Create user
 			if err := user.InsertWithTx(tx, inviterId); err != nil {
 				return err
+			}
+
+			if legalSetting.UserAgreementRequired() {
+				if err := model.RecordUserAgreementConsent(tx, user.Id, agreementVersion, consentSource, c.ClientIP()); err != nil {
+					return err
+				}
 			}
 
 			// Set the provider user ID on the user model and update
@@ -698,6 +728,7 @@ func handleOAuthError(c *gin.Context, err error) {
 
 var (
 	errAffiliateCodeRequired = errors.New("affiliate code is required")
+	errUserAgreementRequired = errors.New("user agreement consent is required")
 	errAffiliateCodeInvalid  = errors.New("affiliate code is invalid")
 )
 

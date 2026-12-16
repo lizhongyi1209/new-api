@@ -31,6 +31,7 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 
 import { FormDirtyIndicator } from '../components/form-dirty-indicator'
@@ -39,6 +40,8 @@ import {
   SettingsForm,
   SettingsFormGrid,
   SettingsFormGridItem,
+  SettingsSwitchContent,
+  SettingsSwitchItem,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -59,7 +62,10 @@ const _systemInfoSchema = z.object({
   }),
   legal: z.object({
     user_agreement: z.string().optional(),
+    user_agreement_version: z.string().optional(),
+    user_agreement_draft: z.boolean().optional(),
     privacy_policy: z.string().optional(),
+    source_code_url: z.string().optional(),
   }),
 })
 
@@ -91,7 +97,12 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
     },
     legal: {
       user_agreement: normalizeValue(defaultValues.legal?.user_agreement),
+      user_agreement_version: normalizeValue(
+        defaultValues.legal?.user_agreement_version
+      ),
+      user_agreement_draft: defaultValues.legal?.user_agreement_draft === true,
       privacy_policy: normalizeValue(defaultValues.legal?.privacy_policy),
+      source_code_url: normalizeValue(defaultValues.legal?.source_code_url),
     },
   }
 
@@ -115,7 +126,10 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
     }),
     legal: z.object({
       user_agreement: z.string().optional(),
+      user_agreement_version: z.string().optional(),
+      user_agreement_draft: z.boolean().optional(),
       privacy_policy: z.string().optional(),
+      source_code_url: z.string().url().optional().or(z.literal('')),
     }),
   })
 
@@ -345,6 +359,72 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
                     <FormDescription>
                       {t(
                         'Leave empty to disable the agreement requirement. Supports Markdown, HTML, or a full URL to redirect users.'
+                      )}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name='legal.user_agreement_version'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('User agreement version')}</FormLabel>
+                    <FormControl>
+                      <Input placeholder='2026-12-16' {...field} />
+                    </FormControl>
+                    <FormDescription>
+                      {t(
+                        'New accounts must accept this version. Change it whenever the agreement changes materially.'
+                      )}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name='legal.user_agreement_draft'
+                render={({ field }) => (
+                  <SettingsSwitchItem>
+                    <SettingsSwitchContent>
+                      <FormLabel>
+                        {t('Mark the agreement as a draft')}
+                      </FormLabel>
+                      <FormDescription>
+                        {t(
+                          'Shows "Draft · pending legal review" in the agreement dialog of the sign-in and sign-up pages.'
+                        )}
+                      </FormDescription>
+                    </SettingsSwitchContent>
+                    <FormControl>
+                      <Switch
+                        checked={field.value === true}
+                        onCheckedChange={field.onChange}
+                      />
+                    </FormControl>
+                  </SettingsSwitchItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name='legal.source_code_url'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t('Source code repository')}</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder='https://github.com/your-name/your-repo'
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      {t(
+                        'Public repository of this site\'s modified source (AGPLv3). The "Source code" link on the sign-in pages stays hidden while this is empty.'
                       )}
                     </FormDescription>
                     <FormMessage />

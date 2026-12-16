@@ -19,6 +19,7 @@ import (
 	"github.com/QuantumNous/new-api/service/authz"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
+	"github.com/QuantumNous/new-api/setting/system_setting"
 
 	"github.com/QuantumNous/new-api/constant"
 
@@ -223,12 +224,22 @@ func Register(c *gin.Context) {
 		common.ApiErrorT(c, "Password registration has been disabled by administrator, please use third-party account verification")
 		return
 	}
-	var user model.User
-	err := common.DecodeJson(c.Request.Body, &user)
+	var request struct {
+		model.User
+		AgreementAccepted bool   `json:"agreement_accepted"`
+		AgreementVersion  string `json:"agreement_version"`
+	}
+	err := common.DecodeJson(c.Request.Body, &request)
 	if err != nil {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
+	legalSetting := system_setting.GetLegalSettings()
+	if !legalSetting.AcceptsUserAgreement(request.AgreementAccepted, request.AgreementVersion) {
+		common.ApiErrorT(c, "Please read and agree to the latest user agreement first")
+		return
+	}
+	user := request.User
 	user.Username = strings.TrimSpace(user.Username)
 	user.Email = model.NormalizeEmail(user.Email)
 	if user.Username == "" {
@@ -310,6 +321,11 @@ func Register(c *gin.Context) {
 	if err := model.DB.Where("username = ?", cleanUser.Username).First(&insertedUser).Error; err != nil {
 		common.ApiErrorT(c, "User registration failed or user ID retrieval failed")
 		return
+	}
+	if legalSetting.UserAgreementRequired() {
+		if err := model.RecordUserAgreementConsent(nil, insertedUser.Id, legalSetting.CurrentUserAgreementVersion(), model.UserAgreementSourcePassword, c.ClientIP()); err != nil {
+			common.SysError(common.LogText("failed to record user agreement consent for user %d: %s", insertedUser.Id, err.Error()))
+		}
 	}
 	// 生成默认令牌
 	if constant.GenerateDefaultToken {

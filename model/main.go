@@ -385,6 +385,7 @@ func migrateDB() error {
 		&ModelProbe{},
 		&ModelProbeRun{},
 		&UserGroupRatio{},
+		&UserAgreementConsent{},
 	)
 	if err != nil {
 		return err
@@ -462,6 +463,7 @@ func migrateDBFast() error {
 		{&ModelProbe{}, "ModelProbe"},
 		{&ModelProbeRun{}, "ModelProbeRun"},
 		{&UserGroupRatio{}, "UserGroupRatio"},
+		{&UserAgreementConsent{}, "UserAgreementConsent"},
 	}
 	// 动态计算migration数量，确保errChan缓冲区足够大
 	errChan := make(chan error, len(migrations))

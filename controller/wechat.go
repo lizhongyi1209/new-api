@@ -14,6 +14,7 @@ import (
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting/system_setting"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -82,6 +83,12 @@ func WeChatAuth(c *gin.Context) {
 		}
 	} else {
 		if common.RegisterEnabled {
+			legalSetting := system_setting.GetLegalSettings()
+			agreementVersion := strings.TrimSpace(c.Query("agreement_version"))
+			if !legalSetting.AcceptsUserAgreement(agreementVersion != "", agreementVersion) {
+				common.ApiErrorT(c, "This account is not registered yet. Read and agree to the user agreement on the sign-up page first")
+				return
+			}
 			inviterID, err := resolveRequiredInviter(c.Query("aff"))
 			if errors.Is(err, errAffiliateCodeRequired) {
 				common.ApiErrorI18n(c, i18n.MsgUserAffCodeRequired)
@@ -99,6 +106,11 @@ func WeChatAuth(c *gin.Context) {
 			if err := user.Insert(inviterID); err != nil {
 				common.ApiError(c, err)
 				return
+			}
+			if legalSetting.UserAgreementRequired() {
+				if err := model.RecordUserAgreementConsent(nil, user.Id, agreementVersion, model.UserAgreementSourceWeChat, c.ClientIP()); err != nil {
+					common.SysError(common.LogText("failed to record user agreement consent for user %d: %s", user.Id, err.Error()))
+				}
 			}
 		} else {
 			common.ApiErrorT(c, "New user registration has been disabled by administrator")

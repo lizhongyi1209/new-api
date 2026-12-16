@@ -59,3 +59,20 @@ export function saveAffiliateCode(code: string): void {
     console.error('Failed to save affiliate code:', error)
   }
 }
+
+// ============================================================================
+// User Agreement Consent
+// ============================================================================
+
+// The agreement version accepted on the sign-up page in this page session.
+// A first OAuth or WeChat sign-in sends it so the server may create the
+// account; sign-in pages clear it, so an unregistered account is refused there.
+let acceptedAgreementVersion = ''
+
+export function getAcceptedAgreementVersion(): string {
+  return acceptedAgreementVersion
+}
+
+export function setAcceptedAgreementVersion(version: string): void {
+  acceptedAgreementVersion = version
+}
