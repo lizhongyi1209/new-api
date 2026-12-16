@@ -71,7 +71,7 @@ export function LogsFilterField(props: LogsFilterFieldProps) {
     <div
       className={cn(
         'min-w-0 [&_[data-slot=select-trigger]]:w-full [&_[data-slot=select-trigger]]:text-sm [&_[data-slot=select-value]]:leading-5',
-        props.wide && 'sm:col-span-2',
+        props.wide && 'sm:col-start-1',
         props.className
       )}
     >
@@ -250,9 +250,9 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
       )}
     >
       {/* All filters share one grid: on a wide screen they fit on one line,
-          narrower screens wrap. */}
+          narrower screens wrap. The first track is for the date range. */}
       <div className='flex flex-wrap items-start gap-2'>
-        <div className='grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]'>
+        <div className='grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-[minmax(19rem,2fr)_repeat(auto-fit,minmax(8.5rem,1fr))]'>
           {props.primaryFilters}
           {advancedOpen && props.advancedFilters}
         </div>
