@@ -29,9 +29,15 @@ import { formatBillAmount } from '@/features/wallet/lib/bill'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { ChannelHealthPanel, FlowPanel, UserRankPanel } from './admin'
-import { getDashboard } from './api'
-import { dashboardCsv, defaultGranularity, presetQuery } from './lib'
+import { FlowPanel, UserRankPanel } from './admin'
+import { getDashboard, useFailures } from './api'
+import { FailuresPanel } from './failures'
+import {
+  dashboardCsv,
+  defaultGranularity,
+  FAILURES_SECTION_ID,
+  presetQuery,
+} from './lib'
 import { PerfPanel } from './perf'
 import { BreakdownPanel, DayTable, KpiCards, TrendPanel } from './sections'
 import type { Granularity, RangePreset } from './types'
@@ -56,12 +62,17 @@ export function DataDashboard() {
   const user = useAuthStore((state) => state.auth.user)
   const isAdmin = (user?.role ?? 0) >= ROLE.ADMIN
   const [scope, setScope] = useState<'site' | 'self'>(isAdmin ? 'site' : 'self')
-  const siteWide = isAdmin && scope === 'site'
+  // An administrator can open one user's dashboard from the rankings.
+  const [focusUser, setFocusUser] = useState<{ id: number; name: string }>()
+  const siteWide = isAdmin && scope === 'site' && !focusUser
+  // undefined = the signed-in user's own endpoints; 0 = the whole site.
+  let viewUserId: number | undefined
+  if (focusUser) viewUserId = focusUser.id
+  else if (siteWide) viewUserId = 0
   const [preset, setPreset] = useState<RangePreset>('7d')
   const [custom, setCustom] = useState<{ start?: Date; end?: Date }>({})
   const [granularityChoice, setGranularity] = useState<Granularity | null>(null)
   const [pickedDate, setPickedDate] = useState<string>()
-  const [perfUser, setPerfUser] = useState(0)
   const [onboardingDismissed, setOnboardingDismissed] = useState(readDismissed)
 
   // Recomputed when the range changes, so "now" moves with each choice.
@@ -69,15 +80,16 @@ export function DataDashboard() {
   const granularity = granularityChoice ?? defaultGranularity(query)
 
   const { data, isLoading } = useQuery({
-    queryKey: ['data-dashboard', 'main', query, siteWide],
-    queryFn: () => getDashboard(query, siteWide),
+    queryKey: ['data-dashboard', 'main', query, viewUserId],
+    queryFn: () => getDashboard(query, viewUserId),
   })
+  const { data: failures } = useFailures(query, 'reason', viewUserId)
   // The balance estimate always looks at the user's own last 7 days.
   const weekQuery = useMemo(() => presetQuery('7d', {}), [])
   const { data: week } = useQuery({
     queryKey: ['data-dashboard', 'week', weekQuery],
-    queryFn: () => getDashboard(weekQuery, false),
-    enabled: !siteWide,
+    queryFn: () => getDashboard(weekQuery),
+    enabled: viewUserId === undefined,
   })
   const dailySpend = week ? week.totals.quota / 7 : 0
   const balance = {
@@ -95,7 +107,9 @@ export function DataDashboard() {
     custom: t('Custom'),
   }
   const showOnboarding =
-    !onboardingDismissed && !siteWide && (user?.request_count ?? 0) === 0
+    !onboardingDismissed &&
+    viewUserId === undefined &&
+    (user?.request_count ?? 0) === 0
 
   const exportCsv = () => {
     if (!data) return
@@ -105,7 +119,7 @@ export function DataDashboard() {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `dashboard-${preset}.csv`
+    link.download = `dashboard-${focusUser ? `${focusUser.name}-` : ''}${preset}.csv`
     link.click()
     URL.revokeObjectURL(url)
   }
@@ -122,10 +136,26 @@ export function DataDashboard() {
   return (
     <div className='h-full overflow-y-auto'>
       <div className='mx-auto flex w-full max-w-[1600px] flex-col gap-4 px-4 py-5 sm:px-6'>
-        <header className='flex flex-wrap items-center gap-3'>
+        <header
+          id='dashboard-top'
+          className='flex flex-wrap items-center gap-3'
+        >
           <h1 className='text-lg font-bold'>{t('Dashboard')}</h1>
           <div className='ms-auto flex flex-wrap items-center gap-2'>
-            {isAdmin && (
+            {focusUser && (
+              <span className='flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 py-1 ps-2.5 pe-1 text-[12.5px] text-blue-800 dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-200'>
+                {t('Viewing: {{name}}', { name: focusUser.name })}
+                <button
+                  type='button'
+                  aria-label={t('Back to the whole site')}
+                  className='cursor-pointer rounded p-0.5 hover:bg-blue-100 dark:hover:bg-blue-900'
+                  onClick={() => setFocusUser(undefined)}
+                >
+                  <X className='size-3.5' />
+                </button>
+              </span>
+            )}
+            {isAdmin && !focusUser && (
               <Segmented
                 label={t('Scope')}
                 value={scope}
@@ -209,8 +239,13 @@ export function DataDashboard() {
             <KpiCards
               data={data}
               query={query}
-              siteWide={siteWide}
-              balance={balance}
+              balance={viewUserId === undefined ? balance : undefined}
+              failures={failures}
+              onOpenFailures={() =>
+                document
+                  .querySelector(`#${FAILURES_SECTION_ID}`)
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              }
               rangeLabel={rangeLabels[preset]}
             />
             <div className='grid gap-3 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]'>
@@ -223,37 +258,26 @@ export function DataDashboard() {
               />
               <BreakdownPanel data={data} siteWide={siteWide} />
             </div>
-            <PerfPanel
+            <PerfPanel query={query} userId={viewUserId} />
+            <FailuresPanel
               query={query}
-              userId={siteWide ? perfUser : undefined}
-              userPicker={
-                siteWide ? (
-                  <select
-                    aria-label={t('User')}
-                    value={perfUser}
-                    onChange={(event) =>
-                      setPerfUser(Number(event.target.value))
-                    }
-                    className='bg-background h-8 rounded-lg border px-2 text-[12.5px]'
-                  >
-                    <option value={0}>{t('Whole site')}</option>
-                    {(data.user_rank ?? []).map((rank) => (
-                      <option key={rank.user_id} value={rank.user_id}>
-                        {rank.username || `#${rank.user_id}`}
-                      </option>
-                    ))}
-                  </select>
-                ) : undefined
-              }
+              data={data}
+              siteWide={isAdmin && scope === 'site'}
+              userId={viewUserId}
             />
             {siteWide && (
-              <>
-                <div className='grid gap-3 xl:grid-cols-2'>
-                  <ChannelHealthPanel query={query} />
-                  <UserRankPanel data={data} />
-                </div>
+              <div className='grid gap-3 xl:grid-cols-2'>
+                <UserRankPanel
+                  data={data}
+                  onPickUser={(picked) => {
+                    setFocusUser(picked)
+                    document
+                      .querySelector('#dashboard-top')
+                      ?.scrollIntoView({ block: 'start' })
+                  }}
+                />
                 <FlowPanel data={data} />
-              </>
+              </div>
             )}
             <DayTable
               data={data}

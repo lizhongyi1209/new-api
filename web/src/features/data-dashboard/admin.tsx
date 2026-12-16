@@ -16,93 +16,32 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
 import { formatBillAmount } from '@/features/wallet/lib/bill'
 import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-import { getChannelPerf } from './api'
-import { formatDuration, formatPercent, successTone } from './lib'
-import type { DashboardData, DashboardQuery, DashboardShare } from './types'
+import type { DashboardData, DashboardShare } from './types'
 import { Panel } from './ui'
 
-const CHANNEL_ROWS = 8
 const FLOW_ITEMS = 4
 
-/** Success rate and latency per channel, busiest first. */
-export function ChannelHealthPanel(props: { query: DashboardQuery }) {
-  const { t } = useTranslation()
-  const { data = [], isLoading } = useQuery({
-    queryKey: ['data-dashboard', 'channel-perf', props.query],
-    queryFn: () => getChannelPerf(props.query),
-  })
-  return (
-    <Panel
-      title={t('Performance health · Channels')}
-      aside={t('By request count · {{count}} channels', { count: data.length })}
-    >
-      {!isLoading && data.length === 0 ? (
-        <p className='text-muted-foreground py-6 text-center text-sm'>
-          {t('Statistics start with the next call.')}
-        </p>
-      ) : (
-        <div className='overflow-x-auto'>
-          <table className='w-full min-w-[420px] border-collapse text-[12.5px]'>
-            <thead>
-              <tr className='text-muted-foreground border-b text-left text-xs'>
-                <th className='px-2 py-1.5 font-semibold'>{t('Channel')}</th>
-                <th className='px-2 py-1.5 font-semibold'>{t('Requests')}</th>
-                <th className='px-2 py-1.5 font-semibold'>
-                  {t('Success rate')}
-                </th>
-                <th className='px-2 py-1.5 font-semibold'>
-                  {t('Average latency')}
-                </th>
-                <th className='px-2 py-1.5 font-semibold'>
-                  {t('First token')}
-                </th>
-              </tr>
-            </thead>
-            <tbody className='font-mono tabular-nums'>
-              {data.slice(0, CHANNEL_ROWS).map((row) => (
-                <tr key={row.channel_id} className='border-b'>
-                  <td className='max-w-[180px] truncate px-2 py-1.5'>
-                    #{row.channel_id} {row.name}
-                  </td>
-                  <td className='px-2 py-1.5'>{formatNumber(row.requests)}</td>
-                  <td
-                    className={cn(
-                      'px-2 py-1.5 font-semibold',
-                      successTone(row.success_rate)
-                    )}
-                  >
-                    {formatPercent(row.success_rate)}
-                  </td>
-                  <td className='px-2 py-1.5'>
-                    {formatDuration(row.avg_latency_ms)}
-                  </td>
-                  <td className='px-2 py-1.5'>
-                    {formatDuration(row.avg_ttft_ms)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </Panel>
-  )
-}
-
-/** The biggest spenders of the period. */
-export function UserRankPanel(props: { data: DashboardData }) {
+/** The biggest spenders of the period; picking one opens their dashboard. */
+export function UserRankPanel(props: {
+  data: DashboardData
+  onPickUser: (user: { id: number; name: string }) => void
+}) {
   const { t } = useTranslation()
   const ranks = props.data.user_rank ?? []
   return (
     <Panel
       title={t('Top users')}
+      actions={
+        <span className='text-muted-foreground text-xs'>
+          {t('Click a user to see their dashboard')}
+        </span>
+      }
       aside={t('Active users {{active}} · New {{new}}', {
         active: formatNumber(props.data.active_users ?? 0),
         new: formatNumber(props.data.new_users ?? 0),
@@ -125,8 +64,19 @@ export function UserRankPanel(props: { data: DashboardData }) {
             {ranks.map((rank, index) => (
               <tr key={rank.user_id} className='border-b'>
                 <td className='px-2 py-1.5'>{index + 1}</td>
-                <td className='max-w-[140px] truncate px-2 py-1.5'>
-                  {rank.username || `#${rank.user_id}`}
+                <td className='max-w-[160px] truncate px-2 py-1.5'>
+                  <button
+                    type='button'
+                    className='max-w-full cursor-pointer truncate text-blue-700 hover:underline dark:text-blue-400'
+                    onClick={() =>
+                      props.onPickUser({
+                        id: rank.user_id,
+                        name: rank.username || `#${rank.user_id}`,
+                      })
+                    }
+                  >
+                    {rank.username || `#${rank.user_id}`}
+                  </button>
                 </td>
                 <td className='px-2 py-1.5'>{formatNumber(rank.count)}</td>
                 <td className='max-w-[160px] truncate px-2 py-1.5 font-sans'>

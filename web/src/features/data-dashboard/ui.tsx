@@ -26,10 +26,12 @@ export function Panel(props: {
   aside?: ReactNode
   actions?: ReactNode
   className?: string
+  id?: string
   children: ReactNode
 }) {
   return (
     <section
+      id={props.id}
       className={cn(
         'bg-card flex min-w-0 flex-col gap-3 rounded-xl border p-4',
         props.className
@@ -131,6 +133,37 @@ export function Stat(props: {
             </span>
           )}
         </span>
+      )}
+    </div>
+  )
+}
+
+/** A small figure inside a panel. */
+export function Figure(props: {
+  label: ReactNode
+  value: ReactNode
+  note?: ReactNode
+  valueClass?: string
+  className?: string
+}) {
+  return (
+    <div
+      className={cn(
+        'bg-muted/50 flex min-w-0 flex-col gap-0.5 rounded-lg px-3 py-2.5',
+        props.className
+      )}
+    >
+      <span className='text-muted-foreground text-[12.5px]'>{props.label}</span>
+      <span
+        className={cn(
+          'truncate font-mono text-lg font-semibold tabular-nums',
+          props.valueClass
+        )}
+      >
+        {props.value}
+      </span>
+      {props.note && (
+        <span className='text-muted-foreground text-xs'>{props.note}</span>
       )}
     </div>
   )

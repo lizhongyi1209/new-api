@@ -116,10 +116,37 @@ export interface UserPerf {
   since: number
   totals: PerfStats
   models: PerfModelStats[]
-  failures: { reason: string; count: number }[]
 }
 
-export interface ChannelPerf extends PerfStats {
-  channel_id: number
+export type FailureDim = 'reason' | 'model' | 'token' | 'user' | 'channel'
+
+export interface FailureRow {
+  key: string
   name: string
+  /** Set when grouped by reason. */
+  category?: string
+  status?: number
+  sample?: string
+  count: number
+  refund_quota: number
+  top_model?: string
+  /** The main reason, when not grouped by reason. */
+  top_category?: string
+  top_status?: number
+  /** Site-wide only. */
+  users?: number
+  last_at: number
+  log_type: number
+}
+
+export interface FailureData {
+  failures: number
+  refund_quota: number
+  previous_refund_quota: number
+  affected_users?: number
+  top_model?: { key: string; count: number }
+  hourly: { ts: number; count: number }[]
+  rows: FailureRow[]
+  total_rows: number
+  user_problems: { key: string; count: number }[]
 }

@@ -16,12 +16,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useQuery } from '@tanstack/react-query'
+
 import { api } from '@/lib/api'
 
 import type {
-  ChannelPerf,
   DashboardData,
   DashboardQuery,
+  FailureData,
+  FailureDim,
   PerfCategory,
   UserPerf,
 } from './types'
@@ -40,15 +43,22 @@ function rangeParams(query: DashboardQuery) {
   }
 }
 
-/** The signed-in user's dashboard, or the whole site's (administrators). */
+/**
+ * The signed-in user's dashboard; administrators may pass a user id, or 0 for
+ * the whole site.
+ */
 export async function getDashboard(
   query: DashboardQuery,
-  siteWide: boolean
+  userId?: number
 ): Promise<DashboardData | undefined> {
-  const res = await api.get<ApiResponse<DashboardData>>(
-    siteWide ? '/api/data/dashboard' : '/api/data/self/dashboard',
-    { params: rangeParams(query) }
-  )
+  const res =
+    userId === undefined
+      ? await api.get<ApiResponse<DashboardData>>('/api/data/self/dashboard', {
+          params: rangeParams(query),
+        })
+      : await api.get<ApiResponse<DashboardData>>('/api/data/dashboard', {
+          params: { ...rangeParams(query), user_id: userId || undefined },
+        })
   if (!res.data.success) throw new Error(res.data.message || 'Failed')
   return res.data.data
 }
@@ -73,14 +83,36 @@ export async function getUserPerf(
   return res.data.data
 }
 
-/** Call performance per channel (administrators). */
-export async function getChannelPerf(
-  query: DashboardQuery
-): Promise<ChannelPerf[]> {
-  const res = await api.get<ApiResponse<ChannelPerf[]>>(
-    '/api/data/perf/channels',
-    { params: rangeParams(query) }
-  )
+/**
+ * Failed calls and refunds, grouped by dim; the signed-in user's, or for
+ * administrators the whole site's (0) or one user's.
+ */
+export async function getFailures(
+  query: DashboardQuery,
+  dim: FailureDim,
+  userId?: number
+): Promise<FailureData | undefined> {
+  const params = { ...rangeParams(query), dim }
+  const res =
+    userId === undefined
+      ? await api.get<ApiResponse<FailureData>>('/api/data/self/failures', {
+          params,
+        })
+      : await api.get<ApiResponse<FailureData>>('/api/data/failures', {
+          params: { ...params, user_id: userId || undefined },
+        })
   if (!res.data.success) throw new Error(res.data.message || 'Failed')
-  return res.data.data ?? []
+  return res.data.data
+}
+
+/** Failed calls and refunds for the dashboard's range and viewer. */
+export function useFailures(
+  query: DashboardQuery,
+  dim: FailureDim,
+  userId?: number
+) {
+  return useQuery({
+    queryKey: ['data-dashboard', 'failures', query, dim, userId],
+    queryFn: () => getFailures(query, dim, userId),
+  })
 }

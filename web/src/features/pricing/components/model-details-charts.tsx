@@ -95,6 +95,8 @@ function stripUptimePointSuffix(value: string): string {
 
 export function LatencyTrendChart(props: {
   series: LatencyTimePoint[]
+  /** Tooltip name of the plotted value; average TTFT by default. */
+  label?: string
   className?: string
 }) {
   const { t } = useTranslation()
@@ -128,7 +130,7 @@ export function LatencyTrendChart(props: {
           title: { value: (d: { time: string }) => d.time },
           content: [
             {
-              key: t('Average TTFT'),
+              key: props.label ?? t('Average TTFT'),
               value: (d: { ttft: number }) => `${Math.round(d.ttft)} ms`,
             },
           ],
@@ -155,7 +157,7 @@ export function LatencyTrendChart(props: {
         },
       ],
     }
-  }, [gridColor, props.series, t, textColor])
+  }, [gridColor, props.label, props.series, t, textColor])
 
   if (props.series.length === 0) {
     return (

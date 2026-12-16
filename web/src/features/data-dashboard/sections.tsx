@@ -40,6 +40,7 @@ import type {
   DashboardData,
   DashboardQuery,
   DashboardShare,
+  FailureData,
   Granularity,
   ModelKind,
   TrendMetric,
@@ -52,11 +53,16 @@ const KIND_LABELS: Record<ModelKind, string> = {
   video: 'Video',
 }
 
+/**
+ * The figures at the top. A user's own view starts with the balance; the
+ * whole site, or another user, starts with spending and ends with failures.
+ */
 export function KpiCards(props: {
   data: DashboardData
   query: DashboardQuery
-  siteWide: boolean
   balance?: { quota: number; usedQuota: number; daysLeft: number | null }
+  failures?: FailureData
+  onOpenFailures?: () => void
   rangeLabel: string
 }) {
   const { t } = useTranslation()
@@ -72,32 +78,48 @@ export function KpiCards(props: {
     previous.completion_tokens +
     previous.cache_read_tokens +
     previous.cache_creation_tokens
+  const ownView = props.balance !== undefined
   const compare = (current: number, before: number) =>
-    props.siteWide ? changeRatio(current, before) : undefined
+    ownView ? undefined : changeRatio(current, before)
   const kindNote = MODEL_KINDS.map(
     (kind) =>
       `${t(KIND_LABELS[kind])} ${formatBillAmount(totals.kind_quota[kind] ?? 0)}`
   ).join(' · ')
+  const spendingLabel = t('Spending ({{range}})', { range: props.rangeLabel })
+  const spendingChange = changeRatio(totals.quota, previous.quota)
 
   return (
     <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[1.25fr_repeat(4,minmax(0,1fr))]'>
-      {props.siteWide ? (
-        <Stat
-          label={t('Refunds')}
-          value={formatBillAmount(totals.refund_quota)}
-          note={t('Failed calls refunded automatically')}
-          change={compare(totals.refund_quota, previous.refund_quota)}
-          inverse
-        />
+      {ownView ? (
+        <>
+          <BalanceCard balance={props.balance} />
+          <Stat
+            label={spendingLabel}
+            value={formatBillAmount(totals.quota)}
+            note={kindNote}
+          />
+        </>
       ) : (
-        <BalanceCard balance={props.balance} />
+        <div className='flex min-w-0 flex-col gap-1.5 rounded-xl border border-slate-900 bg-slate-900 p-4 text-white dark:border-slate-700 dark:bg-slate-800'>
+          <span className='text-[12.5px] text-slate-300'>{spendingLabel}</span>
+          <span className='truncate font-mono text-[22px] font-semibold tabular-nums'>
+            {formatBillAmount(totals.quota)}
+          </span>
+          <span className='text-xs text-slate-300'>{kindNote}</span>
+          {spendingChange != null && (
+            <span
+              className={cn(
+                'text-xs',
+                spendingChange >= 0 ? 'text-green-300' : 'text-red-300'
+              )}
+            >
+              {t('{{change}} on the previous period', {
+                change: `${spendingChange > 0 ? '+' : ''}${(spendingChange * 100).toFixed(1)}%`,
+              })}
+            </span>
+          )}
+        </div>
       )}
-      <Stat
-        label={t('Spending ({{range}})', { range: props.rangeLabel })}
-        value={formatBillAmount(totals.quota)}
-        note={kindNote}
-        change={compare(totals.quota, previous.quota)}
-      />
       <Stat
         label={t('Requests')}
         value={formatNumber(totals.count)}
@@ -126,6 +148,33 @@ export function KpiCards(props: {
         })}
         change={compare(tokens, previousTokens)}
       />
+      {!ownView && (
+        <button
+          type='button'
+          onClick={props.onOpenFailures}
+          className='bg-card hover:bg-muted/40 flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-xl border p-4 text-left'
+        >
+          <span className='text-muted-foreground text-[12.5px]'>
+            {t('Failures and refunds')}
+          </span>
+          <span className='truncate font-mono text-[22px] font-semibold tabular-nums'>
+            {props.failures && totals.count > 0
+              ? formatPercent(props.failures.failures / totals.count)
+              : '—'}
+          </span>
+          <span className='text-muted-foreground text-xs'>
+            {props.failures
+              ? t('{{count}} failed · refunded {{amount}}', {
+                  count: formatNumber(props.failures.failures),
+                  amount: formatBillAmount(props.failures.refund_quota),
+                })
+              : t('Loading…')}
+          </span>
+          <span className='text-xs text-blue-700 dark:text-blue-400'>
+            {t('See the details below ↓')}
+          </span>
+        </button>
+      )}
     </div>
   )
 }

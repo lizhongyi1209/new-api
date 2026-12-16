@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, HeartPulse, Timer } from 'lucide-react'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -90,14 +90,19 @@ function toUptimePct(value: number): number {
   return Math.round(clamped * 100) / 100
 }
 
-function toLatencySeries(series: PerformanceSeriesPoint[]) {
+type LatencyMetric = 'ttft' | 'latency'
+
+function toLatencySeries(
+  series: PerformanceSeriesPoint[],
+  metric: LatencyMetric
+) {
   return series
-    .filter((point) => point.avg_ttft_ms > 0)
     .map((point) => ({
       timestamp: new Date(point.ts * 1000).toISOString(),
       group: 'latency',
-      ttft_ms: point.avg_ttft_ms,
+      ttft_ms: metric === 'ttft' ? point.avg_ttft_ms : point.avg_latency_ms,
     }))
+    .filter((point) => point.ttft_ms > 0)
 }
 
 function toUptimeSeries(series: PerformanceSeriesPoint[]): UptimeDayPoint[] {
@@ -149,7 +154,15 @@ export function ModelDetailsPerformance(props: { model: PricingModel }) {
       })),
     [groups]
   )
-  const latencySeries = useMemo(() => toLatencySeries(series), [series])
+  // Image and video models have no first token, so they start on the
+  // average latency.
+  const hasTtft = series.some((point) => point.avg_ttft_ms > 0)
+  const [metricChoice, setMetric] = useState<LatencyMetric>()
+  const metric = metricChoice ?? (hasTtft ? 'ttft' : 'latency')
+  const latencySeries = useMemo(
+    () => toLatencySeries(series, metric),
+    [series, metric]
+  )
   const uptimeSeries = useMemo(() => toUptimeSeries(series), [series])
   const uptimeByGroup = useMemo<Record<string, UptimeDayPoint[]>>(() => {
     const map: Record<string, UptimeDayPoint[]> = {}
@@ -263,9 +276,41 @@ export function ModelDetailsPerformance(props: { model: PricingModel }) {
         <SectionHeader
           icon={Timer}
           title={t('Latency trend (last 24h)')}
-          description={t('Average TTFT')}
+          description={
+            metric === 'ttft' ? t('Average TTFT') : t('Average latency')
+          }
+          accent={
+            hasTtft ? (
+              <div
+                role='radiogroup'
+                aria-label={t('Latency')}
+                className='bg-muted flex gap-0.5 rounded-lg p-[3px]'
+              >
+                {(['ttft', 'latency'] as const).map((value) => (
+                  <button
+                    key={value}
+                    type='button'
+                    role='radio'
+                    aria-checked={metric === value}
+                    onClick={() => setMetric(value)}
+                    className={cn(
+                      'cursor-pointer rounded-md px-2.5 py-1',
+                      metric === value
+                        ? 'bg-background text-foreground font-semibold shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground'
+                    )}
+                  >
+                    {value === 'ttft' ? t('First token') : t('Average')}
+                  </button>
+                ))}
+              </div>
+            ) : null
+          }
         />
-        <LatencyTrendChart series={latencySeries} />
+        <LatencyTrendChart
+          series={latencySeries}
+          label={metric === 'ttft' ? t('Average TTFT') : t('Average latency')}
+        />
       </section>
 
       <section>

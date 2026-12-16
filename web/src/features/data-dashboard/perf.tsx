@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -25,29 +24,21 @@ import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 import { getUserPerf } from './api'
-import { formatDuration, formatPercent, localDate, successTone } from './lib'
+import {
+  formatDuration,
+  formatPercent,
+  localDate,
+  localDateTime,
+  successTone,
+} from './lib'
 import type { DashboardQuery, PerfCategory } from './types'
-import { Panel, Segmented } from './ui'
-
-const FAILURE_LABELS: Record<string, string> = {
-  timeout: 'Upstream timed out',
-  rate_limited: 'Upstream rate limited',
-  upstream_error: 'Upstream error',
-  stream_interrupted: 'Response interrupted',
-  unavailable: 'No route available',
-  task_failed: 'Task failed',
-  other: 'Other error',
-}
+import { Figure, Panel, Segmented } from './ui'
 
 /**
- * Success rate, latency and throughput of one user's calls (the signed-in
- * user unless an administrator picks someone; 0 = whole site).
+ * Success rate, latency and throughput of calls: the signed-in user's, or for
+ * administrators the whole site's (userId 0) or one user's.
  */
-export function PerfPanel(props: {
-  query: DashboardQuery
-  userId?: number
-  userPicker?: React.ReactNode
-}) {
+export function PerfPanel(props: { query: DashboardQuery; userId?: number }) {
   const { t } = useTranslation()
   const [category, setCategory] = useState<PerfCategory>('all')
   const { data, isLoading } = useQuery({
@@ -56,30 +47,32 @@ export function PerfPanel(props: {
   })
   const totals = data?.totals
   const empty = !isLoading && (!totals || totals.requests === 0)
+  let scopeNote = t('Calls of this user, for the period above')
+  if (props.userId === 0) scopeNote = t('Calls of every user on the site')
+  if (props.userId === undefined) {
+    scopeNote = t('Only your own calls, for the period above')
+  }
 
   return (
     <Panel
       title={t('Call performance')}
       aside={
-        props.userId === undefined
-          ? t('Only your own calls, for the period above')
-          : undefined
+        data?.since
+          ? `${scopeNote} · ${t('Counted since {{date}}', { date: localDateTime(data.since) })}`
+          : scopeNote
       }
       actions={
-        <>
-          {props.userPicker}
-          <Segmented
-            label={t('Category')}
-            value={category}
-            onChange={setCategory}
-            options={[
-              { value: 'all', label: t('All') },
-              { value: 'text', label: t('Text') },
-              { value: 'image', label: t('Image') },
-              { value: 'video', label: t('Video') },
-            ]}
-          />
-        </>
+        <Segmented
+          label={t('Category')}
+          value={category}
+          onChange={setCategory}
+          options={[
+            { value: 'all', label: t('All') },
+            { value: 'text', label: t('Text') },
+            { value: 'image', label: t('Image') },
+            { value: 'video', label: t('Video') },
+          ]}
+        />
       }
     >
       {empty ? (
@@ -97,7 +90,9 @@ export function PerfPanel(props: {
               label={t('Success rate')}
               value={totals ? formatPercent(totals.success_rate) : '—'}
               valueClass={totals ? successTone(totals.success_rate) : ''}
-              note={t('{{count}} failed', { count: totals?.failures ?? 0 })}
+              note={t('{{count}} failed · details below', {
+                count: totals?.failures ?? 0,
+              })}
             />
             <Figure
               label={t('Average latency')}
@@ -123,118 +118,61 @@ export function PerfPanel(props: {
               note={t('Output tokens per second')}
             />
           </div>
-          <div className='grid gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]'>
-            <div className='overflow-x-auto'>
-              <table className='w-full min-w-[520px] border-collapse text-[13px]'>
-                <thead>
-                  <tr className='text-muted-foreground border-b text-left text-xs'>
-                    <th className='px-2 py-2 font-semibold'>{t('Model')}</th>
-                    <th className='px-2 py-2 font-semibold'>{t('Requests')}</th>
-                    <th className='px-2 py-2 font-semibold'>
-                      {t('Success rate')}
-                    </th>
-                    <th className='px-2 py-2 font-semibold'>
-                      {t('Average latency')}
-                    </th>
-                    <th className='px-2 py-2 font-semibold'>
-                      {t('First token')}
-                    </th>
-                    <th className='px-2 py-2 font-semibold'>
-                      {t('Throughput')}
-                    </th>
+          <div className='overflow-x-auto'>
+            <table className='w-full min-w-[620px] border-collapse text-[13px]'>
+              <thead>
+                <tr className='text-muted-foreground border-b text-left text-xs'>
+                  <th className='px-2 py-2 font-semibold'>{t('Model')}</th>
+                  <th className='px-2 py-2 font-semibold'>{t('Requests')}</th>
+                  <th className='px-2 py-2 font-semibold'>
+                    {t('Success rate')}
+                  </th>
+                  <th className='px-2 py-2 font-semibold'>
+                    {t('Average latency')}
+                  </th>
+                  <th className='px-2 py-2 font-semibold'>P90</th>
+                  <th className='px-2 py-2 font-semibold'>
+                    {t('First token')}
+                  </th>
+                  <th className='px-2 py-2 font-semibold'>{t('Throughput')}</th>
+                </tr>
+              </thead>
+              <tbody className='font-mono tabular-nums'>
+                {(data?.models ?? []).slice(0, 10).map((row) => (
+                  <tr key={row.model_name} className='border-b'>
+                    <td className='max-w-[260px] truncate px-2 py-2'>
+                      {row.model_name}
+                    </td>
+                    <td className='px-2 py-2'>{formatNumber(row.requests)}</td>
+                    <td
+                      className={cn(
+                        'px-2 py-2 font-semibold',
+                        successTone(row.success_rate)
+                      )}
+                    >
+                      {formatPercent(row.success_rate)}
+                    </td>
+                    <td className='px-2 py-2'>
+                      {formatDuration(row.avg_latency_ms)}
+                    </td>
+                    <td className='px-2 py-2'>
+                      {formatDuration(row.p90_latency_ms)}
+                    </td>
+                    <td className='px-2 py-2'>
+                      {row.ttft_count ? formatDuration(row.avg_ttft_ms) : '—'}
+                    </td>
+                    <td className='px-2 py-2'>
+                      {row.throughput
+                        ? `${Math.round(row.throughput)} t/s`
+                        : '—'}
+                    </td>
                   </tr>
-                </thead>
-                <tbody className='font-mono tabular-nums'>
-                  {(data?.models ?? []).slice(0, 10).map((row) => (
-                    <tr key={row.model_name} className='border-b'>
-                      <td className='max-w-[220px] truncate px-2 py-2'>
-                        {row.model_name}
-                      </td>
-                      <td className='px-2 py-2'>
-                        {formatNumber(row.requests)}
-                      </td>
-                      <td
-                        className={cn(
-                          'px-2 py-2 font-semibold',
-                          successTone(row.success_rate)
-                        )}
-                      >
-                        {formatPercent(row.success_rate)}
-                      </td>
-                      <td className='px-2 py-2'>
-                        {formatDuration(row.avg_latency_ms)}
-                      </td>
-                      <td className='px-2 py-2'>
-                        {formatDuration(row.avg_ttft_ms)}
-                      </td>
-                      <td className='px-2 py-2'>
-                        {row.throughput
-                          ? `${Math.round(row.throughput)} t/s`
-                          : '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className='flex flex-col gap-2'>
-              <span className='text-muted-foreground text-[12.5px]'>
-                {t('Top failure reasons')}
-              </span>
-              {(data?.failures ?? []).length === 0 && (
-                <span className='text-muted-foreground text-sm'>
-                  {t('No failures')}
-                </span>
-              )}
-              {(data?.failures ?? []).slice(0, 3).map((failure) => (
-                <Link
-                  key={failure.reason}
-                  to='/usage-logs/$section'
-                  params={{ section: 'common' }}
-                  search={{ type: ['5'] }}
-                  className='hover:bg-muted flex justify-between gap-2 rounded-lg border px-2.5 py-2 text-[13px]'
-                >
-                  <span>
-                    {t(FAILURE_LABELS[failure.reason] ?? FAILURE_LABELS.other)}
-                  </span>
-                  <span className='font-mono tabular-nums'>
-                    {formatNumber(failure.count)}
-                  </span>
-                </Link>
-              ))}
-              {(data?.failures ?? []).length > 0 && (
-                <span className='text-muted-foreground text-xs'>
-                  {t('Click to open the failed calls in the usage logs')}
-                </span>
-              )}
-            </div>
+                ))}
+              </tbody>
+            </table>
           </div>
         </>
       )}
     </Panel>
-  )
-}
-
-function Figure(props: {
-  label: string
-  value: string
-  note?: string
-  valueClass?: string
-}) {
-  return (
-    <div className='bg-muted/50 flex flex-col gap-0.5 rounded-lg px-3 py-2.5'>
-      <span className='text-muted-foreground text-[12.5px]'>{props.label}</span>
-      <span
-        className={cn(
-          'font-mono text-lg font-semibold tabular-nums',
-          props.valueClass
-        )}
-      >
-        {props.value}
-      </span>
-      {props.note && (
-        <span className='text-muted-foreground text-xs'>{props.note}</span>
-      )}
-    </div>
   )
 }

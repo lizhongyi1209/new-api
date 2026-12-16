@@ -47,6 +47,12 @@ export function localDate(ts: number): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
+/** MM-DD HH:mm in the browser's time zone. */
+export function localDateTime(ts: number): string {
+  const date = new Date(ts * 1000)
+  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
 /**
  * The query window of a preset: the last 24 hours, or whole local days ending
  * today for the day presets.
@@ -230,3 +236,6 @@ export function dashboardCsv(
   }
   return lines.join('\n')
 }
+
+/** The element id of the failures section, for the KPI card's link. */
+export const FAILURES_SECTION_ID = 'dashboard-failures'
