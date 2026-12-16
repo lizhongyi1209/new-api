@@ -82,12 +82,12 @@ type GroupModelRatioSettingsProps = {
   groupRatio: string
 }
 
-async function getGroupModels(): Promise<Record<string, string[]>> {
+export async function getGroupModels(): Promise<Record<string, string[]>> {
   const res = await api.get('/api/group/models')
   return res.data?.data ?? {}
 }
 
-function formatRatio(value: number): string {
+export function formatRatio(value: number): string {
   return String(Math.round(value * 10000) / 10000)
 }
 
@@ -626,7 +626,7 @@ function RuleRow(props: RuleRowProps) {
 }
 
 /** How a model ratio moves the price relative to the group ratio. */
-function RatioChange(props: { ratio: number; groupRatio: number }) {
+export function RatioChange(props: { ratio: number; groupRatio: number }) {
   const { t } = useTranslation()
   if (!(props.groupRatio > 0)) return null
   const change = Math.round((props.ratio / props.groupRatio - 1) * 100)
@@ -659,7 +659,7 @@ type ModelPickerDialogProps = {
   onConfirm: (models: string[], ratio: string) => void
 }
 
-function ModelPickerDialog(props: ModelPickerDialogProps) {
+export function ModelPickerDialog(props: ModelPickerDialogProps) {
   const { t } = useTranslation()
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string[]>([])

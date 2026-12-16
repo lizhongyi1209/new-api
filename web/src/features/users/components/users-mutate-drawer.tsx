@@ -99,6 +99,7 @@ import {
 } from '../lib'
 import type { User } from '../types'
 import { UserQuotaDialog } from './user-quota-dialog'
+import { UserSpecialPricesCard } from './user-special-prices-card'
 import { useUsers } from './users-provider'
 
 type UsersMutateDrawerProps = {
@@ -512,6 +513,12 @@ export function UsersMutateDrawer({
                   />
                 </SideDrawerSection>
               )}
+
+              {isUpdate && currentRow && canEditAdminPermissions ? (
+                <SideDrawerSection>
+                  <UserSpecialPricesCard userId={currentRow.id} />
+                </SideDrawerSection>
+              ) : null}
 
               {canEditAdminPermissions &&
                 targetIsAdmin &&

@@ -22,7 +22,7 @@ import { CheckinSettingsSection } from '../general/checkin-settings-section'
 import { PricingSection } from '../general/pricing-section'
 import { QuotaSettingsSection } from '../general/quota-settings-section'
 import { PaymentSettingsSection } from '../integrations/payment-settings-section'
-import { GroupModelRatioSettings } from '../models/group-model-ratio-settings'
+import { GroupPricingTabs } from '../models/group-pricing-tabs'
 import { RatioSettingsCard } from '../models/ratio-settings-card'
 import type { BillingSettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
@@ -120,19 +120,20 @@ const BILLING_SECTIONS = [
     id: 'group-pricing',
     titleKey: 'Group Pricing',
     build: (settings: BillingSettings) => (
-      <div className='space-y-6'>
-        <RatioSettingsCard
-          titleKey='Group Pricing'
-          modelDefaults={getModelDefaults(settings)}
-          groupDefaults={getGroupDefaults(settings)}
-          toolPricesDefault={settings['tool_price_setting.prices']}
-          visibleTabs={['groups']}
-        />
-        <GroupModelRatioSettings
-          defaultValue={settings.GroupModelRatio ?? ''}
-          groupRatio={settings.GroupRatio}
-        />
-      </div>
+      <GroupPricingTabs
+        groupRatioCard={
+          <RatioSettingsCard
+            titleKey='Group Pricing'
+            modelDefaults={getModelDefaults(settings)}
+            groupDefaults={getGroupDefaults(settings)}
+            toolPricesDefault={settings['tool_price_setting.prices']}
+            visibleTabs={['groups']}
+          />
+        }
+        groupRatio={settings.GroupRatio}
+        groupGroupRatio={settings.GroupGroupRatio}
+        groupModelRatio={settings.GroupModelRatio ?? ''}
+      />
     ),
   },
   {

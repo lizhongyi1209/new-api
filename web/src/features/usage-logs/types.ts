@@ -293,6 +293,8 @@ export interface LogOtherData {
   /** Set when a per-model group ratio replaced the group's default ratio. */
   group_default_ratio?: number
   group_model_ratio?: number
+  /** Which rule set the billed group ratio (user_group_model, user_group, group_model). */
+  group_ratio_source?: string
   cache_ratio?: number
   cache_creation_ratio?: number
   cache_creation_ratio_5m?: number

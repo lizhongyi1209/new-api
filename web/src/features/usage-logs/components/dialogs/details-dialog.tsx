@@ -126,6 +126,22 @@ function timingTextColorClass(
   return 'text-rose-600'
 }
 
+function groupRatioSourceLabel(
+  t: TFunction,
+  source: string | undefined
+): string | null {
+  switch (source) {
+    case 'user_group_model':
+      return t('User price for this model')
+    case 'user_group':
+      return t('User price for this group')
+    case 'group_model':
+      return t('Model ratio in group')
+    default:
+      return null
+  }
+}
+
 function formatRatio(ratio: number | undefined): string {
   if (ratio == null) return '-'
   return ratio.toFixed(4)
@@ -262,6 +278,16 @@ function BillingBreakdown(props: {
         value: `${formatRatio(other.group_model_ratio)}x`,
       }
     )
+  }
+  const sourceLabel = groupRatioSourceLabel(t, other.group_ratio_source)
+  if (sourceLabel) {
+    if (other.group_model_ratio == null && other.group_default_ratio != null) {
+      rows.push({
+        label: t('Group default ratio'),
+        value: `${formatRatio(other.group_default_ratio)}x`,
+      })
+    }
+    rows.push({ label: t('Matched rule'), value: sourceLabel })
   }
   if (effectiveGR != null && Number.isFinite(effectiveGR)) {
     rows.push({
