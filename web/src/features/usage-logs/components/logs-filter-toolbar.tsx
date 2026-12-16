@@ -249,9 +249,12 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
         props.className
       )}
     >
+      {/* All filters share one grid: on a wide screen they fit on one line,
+          narrower screens wrap. */}
       <div className='flex flex-wrap items-start gap-2'>
-        <div className='grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]'>
+        <div className='grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]'>
           {props.primaryFilters}
+          {advancedOpen && props.advancedFilters}
         </div>
         {advancedToggle && (
           <div className='flex shrink-0 items-center justify-end'>
@@ -259,12 +262,6 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
           </div>
         )}
       </div>
-
-      {advancedOpen && props.advancedFilters && (
-        <div className='mt-2 grid grid-cols-1 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]'>
-          {props.advancedFilters}
-        </div>
-      )}
 
       <div className='mt-2 flex flex-wrap items-center gap-2'>
         {props.stats}
