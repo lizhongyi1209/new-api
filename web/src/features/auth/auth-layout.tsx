@@ -50,20 +50,28 @@ export function AuthLayout({ children, title, tab }: AuthLayoutProps) {
     >
       {isDesktop ? (
         <div className='flex h-svh'>
-          <div className='flex w-[600px] shrink-0 flex-col overflow-y-auto px-24 pt-9 pb-8'>
+          <div className='flex min-w-[600px] flex-1 flex-col overflow-y-auto px-24 pt-9 pb-8'>
             <Link
               to='/'
               className='flex self-start transition-opacity hover:opacity-80'
             >
               <O1KeyLogo size={22} />
             </Link>
-            <div className='flex w-[408px] flex-1 flex-col justify-center gap-6 py-8'>
+            <div className='mx-auto flex w-[408px] flex-1 flex-col justify-center gap-6 py-8'>
               <AuthHeading title={title} tab={tab} />
               {children}
             </div>
             <AuthFooter />
           </div>
-          <div className='box-border flex-1 py-4 pr-4'>
+          {/* The art stays close to portrait: on wide screens the form column
+              grows instead, so the picture is neither cropped nor enlarged. */}
+          <div
+            className='box-border shrink-0 py-4 pr-4'
+            style={{
+              width:
+                'min(calc(100vw - 600px), calc((100svh - 2rem) * 0.9 + 1rem))',
+            }}
+          >
             <AuthShowcase />
           </div>
         </div>
