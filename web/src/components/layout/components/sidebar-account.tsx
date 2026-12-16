@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import {
   BookOpen,
   Check,
+  ChevronRight,
   ChevronsUpDown,
   ExternalLink,
   Languages,
@@ -191,7 +192,7 @@ export function SidebarAccount() {
                   </DropdownMenuItem>
                 ))}
               <DropdownMenuSub>
-                <DropdownMenuSubTrigger>
+                <DropdownMenuSubTrigger className='[&>svg:last-child]:ml-0'>
                   <Languages className='size-4' />
                   {t('Language')}
                   <span className='text-muted-foreground ms-auto text-xs'>
@@ -221,6 +222,7 @@ export function SidebarAccount() {
                 <span className='text-muted-foreground ms-auto text-xs'>
                   {themeLabel}
                 </span>
+                <ChevronRight className='size-4' />
               </DropdownMenuItem>
 
               <DropdownMenuSeparator />
