@@ -127,6 +127,8 @@ export interface FailureRow {
   category?: string
   status?: number
   sample?: string
+  /** The distinct messages of a reason, most frequent first. */
+  variants?: { key: string; count: number }[]
   count: number
   refund_quota: number
   top_model?: string

@@ -8077,6 +8077,8 @@
     "View logs →": "ログを見る →",
     "Real calls of every user · last 24 hours": "全ユーザーの実際のリクエスト · 直近 24 時間",
     "Average": "平均",
-    "Upstream account quota low": "上流アカウントの残高不足"
+    "Upstream account quota low": "上流アカウントの残高不足",
+    "Hide messages": "原文を閉じる",
+    "{{count}} different messages": "{{count}} 種類の原文 ▾"
   }
 }

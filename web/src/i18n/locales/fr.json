@@ -8077,6 +8077,8 @@
     "View logs →": "Voir les journaux →",
     "Real calls of every user · last 24 hours": "Appels réels de tous les utilisateurs · 24 dernières heures",
     "Average": "Moyenne",
-    "Upstream account quota low": "Quota du compte amont insuffisant"
+    "Upstream account quota low": "Quota du compte amont insuffisant",
+    "Hide messages": "Masquer les messages",
+    "{{count}} different messages": "{{count}} messages différents"
   }
 }

@@ -362,6 +362,8 @@ function FailureTableRow(props: {
 }) {
   const { t } = useTranslation()
   const { row } = props
+  const [open, setOpen] = useState(false)
+  const variants = row.variants ?? []
   const search: Record<string, unknown> = {
     type: [String(row.log_type)],
     startTime: props.query.startTimestamp * 1000,
@@ -374,65 +376,100 @@ function FailureTableRow(props: {
   if (props.dim === 'channel') search.channel = row.key
 
   return (
-    <tr className={cn('border-b', props.index === 0 && 'bg-orange-50/40')}>
-      <td className='px-2 py-2 font-mono tabular-nums'>{props.index + 1}</td>
-      <td className='max-w-[420px] px-2 py-2'>
-        {props.dim === 'reason' ? (
-          <div className='flex flex-col gap-0.5'>
-            <span className='font-semibold'>
-              {reasonTitle(t, row.category, row.status)}
-            </span>
-            {row.sample && (
-              <span className='text-muted-foreground font-mono text-[11.5px] break-words'>
-                {row.sample}
+    <>
+      <tr className={cn('border-b', props.index === 0 && 'bg-orange-50/40')}>
+        <td className='px-2 py-2 font-mono tabular-nums'>{props.index + 1}</td>
+        <td className='max-w-[420px] px-2 py-2'>
+          {props.dim === 'reason' ? (
+            <div className='flex flex-col gap-0.5'>
+              <span className='font-semibold'>
+                {reasonTitle(t, row.category, row.status)}
               </span>
-            )}
-          </div>
-        ) : (
-          <span className='font-mono'>{row.name || '—'}</span>
-        )}
-      </td>
-      <td className='px-2 py-2 font-mono font-semibold tabular-nums'>
-        {formatNumber(row.count)}
-      </td>
-      <td className='px-2 py-2'>
-        <div className='bg-muted h-1.5 rounded-full'>
-          <div
-            className='h-1.5 rounded-full bg-orange-500'
-            style={{
-              width: `${props.maxCount > 0 ? (row.count / props.maxCount) * 100 : 0}%`,
-            }}
-          />
-        </div>
-      </td>
-      <td className='px-2 py-2 font-mono tabular-nums'>
-        {row.refund_quota > 0 ? formatBillAmount(row.refund_quota) : '—'}
-      </td>
-      <td className='max-w-[220px] truncate px-2 py-2 text-xs'>
-        {props.dim === 'reason' ? (
-          <span className='font-mono'>{row.top_model || '—'}</span>
-        ) : (
-          reasonTitle(t, row.top_category, row.top_status)
-        )}
-      </td>
-      {props.showUsers && (
-        <td className='px-2 py-2 font-mono tabular-nums'>
-          {formatNumber(row.users ?? 0)}
+              {row.sample && (
+                <span className='text-muted-foreground font-mono text-[11.5px] break-words'>
+                  {row.sample}
+                </span>
+              )}
+              {variants.length > 1 && (
+                <button
+                  type='button'
+                  aria-expanded={open}
+                  onClick={() => setOpen((value) => !value)}
+                  className='cursor-pointer self-start text-[11.5px] text-blue-700 hover:underline dark:text-blue-400'
+                >
+                  {open
+                    ? t('Hide messages')
+                    : t('{{count}} different messages', {
+                        count: variants.length,
+                      })}
+                </button>
+              )}
+            </div>
+          ) : (
+            <span className='font-mono'>{row.name || '—'}</span>
+          )}
         </td>
+        <td className='px-2 py-2 font-mono font-semibold tabular-nums'>
+          {formatNumber(row.count)}
+        </td>
+        <td className='px-2 py-2'>
+          <div className='bg-muted h-1.5 rounded-full'>
+            <div
+              className='h-1.5 rounded-full bg-orange-500'
+              style={{
+                width: `${props.maxCount > 0 ? (row.count / props.maxCount) * 100 : 0}%`,
+              }}
+            />
+          </div>
+        </td>
+        <td className='px-2 py-2 font-mono tabular-nums'>
+          {row.refund_quota > 0 ? formatBillAmount(row.refund_quota) : '—'}
+        </td>
+        <td className='max-w-[220px] truncate px-2 py-2 text-xs'>
+          {props.dim === 'reason' ? (
+            <span className='font-mono'>{row.top_model || '—'}</span>
+          ) : (
+            reasonTitle(t, row.top_category, row.top_status)
+          )}
+        </td>
+        {props.showUsers && (
+          <td className='px-2 py-2 font-mono tabular-nums'>
+            {formatNumber(row.users ?? 0)}
+          </td>
+        )}
+        <td className='px-2 py-2 font-mono text-xs whitespace-nowrap tabular-nums'>
+          {localDateTime(row.last_at)}
+        </td>
+        <td className='px-2 py-2 text-xs whitespace-nowrap'>
+          <Link
+            to='/usage-logs/$section'
+            params={{ section: 'common' }}
+            search={search}
+            className='text-blue-700 hover:underline dark:text-blue-400'
+          >
+            {t('View logs →')}
+          </Link>
+        </td>
+      </tr>
+      {open && (
+        <tr className='bg-muted/30 border-b'>
+          <td />
+          <td colSpan={props.showUsers ? 8 : 7} className='px-2 py-2'>
+            <ul className='flex flex-col gap-1'>
+              {variants.map((variant) => (
+                <li key={variant.key} className='flex gap-3 text-[11.5px]'>
+                  <span className='w-12 shrink-0 text-right font-mono tabular-nums'>
+                    {formatNumber(variant.count)}
+                  </span>
+                  <span className='text-muted-foreground font-mono break-words'>
+                    {variant.key}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </td>
+        </tr>
       )}
-      <td className='px-2 py-2 font-mono text-xs whitespace-nowrap tabular-nums'>
-        {localDateTime(row.last_at)}
-      </td>
-      <td className='px-2 py-2 text-xs whitespace-nowrap'>
-        <Link
-          to='/usage-logs/$section'
-          params={{ section: 'common' }}
-          search={search}
-          className='text-blue-700 hover:underline dark:text-blue-400'
-        >
-          {t('View logs →')}
-        </Link>
-      </td>
-    </tr>
+    </>
   )
 }

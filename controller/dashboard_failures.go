@@ -29,6 +29,8 @@ const (
 	failureUserModel    = "user_model"
 	failureUserParams   = "user_params"
 	failureRowsReturned = 50
+	// failureVariantsReturned bounds the messages listed under one reason.
+	failureVariantsReturned = 20
 )
 
 var (
@@ -37,6 +39,7 @@ var (
 	failureLongHex       = regexp.MustCompile(`\b[0-9a-fA-F-]{16,}\b`)
 	failureLongDigits    = regexp.MustCompile(`\d{6,}`)
 	failureSpaces        = regexp.MustCompile(`\s+`)
+	failurePoliteTail    = regexp.MustCompile(`(?i)[\s,.;:!-]*(please\s+)?(retry|try again)(\s+(later|shortly|soon))?[^,;]*$|[\s,.;:!-]*sorry about that!?$`)
 	failureGateway       = regexp.MustCompile(`(?i)(channel\s+)?gw-[0-9a-z]+:?\s*`)
 	failureChannelRef    = regexp.MustCompile(`(?i)\bchannel\s*#?\d+\b|#\d+`)
 	failureURL           = regexp.MustCompile(`(?i)https?://\S+`)
@@ -47,24 +50,28 @@ var (
 )
 
 type failureRow struct {
-	Key         string `json:"key"`
-	Name        string `json:"name"`
-	Category    string `json:"category,omitempty"`
-	Status      int    `json:"status,omitempty"`
-	Sample      string `json:"sample,omitempty"`
-	Count       int64  `json:"count"`
-	RefundQuota int64  `json:"refund_quota"`
-	TopModel    string `json:"top_model,omitempty"`
-	TopCategory string `json:"top_category,omitempty"`
-	TopStatus   int    `json:"top_status,omitempty"`
-	Users       int    `json:"users,omitempty"`
-	LastAt      int64  `json:"last_at"`
+	Key      string `json:"key"`
+	Name     string `json:"name"`
+	Category string `json:"category,omitempty"`
+	Status   int    `json:"status,omitempty"`
+	Sample   string `json:"sample,omitempty"`
+	// Variants are the row's distinct messages, most frequent first (reason
+	// rows only).
+	Variants    []*failureCount `json:"variants,omitempty"`
+	Count       int64           `json:"count"`
+	RefundQuota int64           `json:"refund_quota"`
+	TopModel    string          `json:"top_model,omitempty"`
+	TopCategory string          `json:"top_category,omitempty"`
+	TopStatus   int             `json:"top_status,omitempty"`
+	Users       int             `json:"users,omitempty"`
+	LastAt      int64           `json:"last_at"`
 	// LogType is the log type most of the row's records have, for the logs link.
 	LogType int `json:"log_type"`
 
 	users      map[int]struct{}
 	models     map[string]int64
 	reasons    map[string]int64
+	variants   map[string]int64
 	errorCount int64
 }
 
@@ -160,6 +167,7 @@ func normalizeFailureMessage(message string, clean bool) (int, string) {
 	message = failureLongHex.ReplaceAllString(message, "…")
 	message = failureLongDigits.ReplaceAllString(message, "…")
 	message = strings.Trim(failureSpaces.ReplaceAllString(message, " "), " ,:;")
+	message = strings.TrimRight(failurePoliteTail.ReplaceAllString(message, ""), " ,.;:!")
 	if utf8.RuneCountInString(message) > 140 {
 		message = string([]rune(message)[:140]) + "…"
 	}
@@ -220,6 +228,7 @@ func (r *failureRow) add(record *failureRecord, reasonKey string) {
 	r.users[record.userId] = struct{}{}
 	r.models[record.modelName]++
 	r.reasons[reasonKey]++
+	r.variants[record.message]++
 	if record.logType == model.LogTypeError {
 		r.errorCount++
 	}
@@ -250,14 +259,14 @@ func buildFailures(records []*failureRecord, dim string, siteWide bool) (*failur
 			userProblems[record.category]++
 			continue
 		}
-		reasonKey := record.category + "|" + strconv.Itoa(record.status) + "|" + record.message
+		reasonKey := record.category + "|" + strconv.Itoa(record.status)
 		data.Failures++
 		data.RefundQuota += record.refund
 		users[record.userId] = struct{}{}
 		models[record.modelName]++
 		hourly[record.createdAt-record.createdAt%3600]++
 
-		key, name := reasonKey, record.message
+		key, name := reasonKey, ""
 		switch dim {
 		case "model":
 			key, name = record.modelName, record.modelName
@@ -270,9 +279,9 @@ func buildFailures(records []*failureRecord, dim string, siteWide bool) (*failur
 		}
 		row := rows[key]
 		if row == nil {
-			row = &failureRow{Key: key, Name: name, users: map[int]struct{}{}, models: map[string]int64{}, reasons: map[string]int64{}}
+			row = &failureRow{Key: key, Name: name, users: map[int]struct{}{}, models: map[string]int64{}, reasons: map[string]int64{}, variants: map[string]int64{}}
 			if dim == "reason" {
-				row.Category, row.Status, row.Sample = record.category, record.status, record.message
+				row.Category, row.Status = record.category, record.status
 			}
 			rows[key] = row
 		}
@@ -298,8 +307,21 @@ func buildFailures(records []*failureRecord, dim string, siteWide bool) (*failur
 	channelIds := []int{}
 	for _, row := range rows {
 		row.TopModel = topKey(row.models)
-		if dim != "reason" {
-			parts := strings.SplitN(topKey(row.reasons), "|", 3)
+		if dim == "reason" {
+			row.Sample = topKey(row.variants)
+			for message, count := range row.variants {
+				if message != "" {
+					row.Variants = append(row.Variants, &failureCount{Key: message, Count: count})
+				}
+			}
+			slices.SortFunc(row.Variants, func(a, b *failureCount) int {
+				return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Key, b.Key))
+			})
+			if len(row.Variants) > failureVariantsReturned {
+				row.Variants = row.Variants[:failureVariantsReturned]
+			}
+		} else {
+			parts := strings.SplitN(topKey(row.reasons), "|", 2)
 			row.TopCategory = parts[0]
 			row.TopStatus, _ = strconv.Atoi(parts[1])
 		}

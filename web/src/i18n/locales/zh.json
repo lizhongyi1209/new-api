@@ -8389,6 +8389,8 @@
     "View logs →": "看日志 →",
     "Real calls of every user · last 24 hours": "全站所有用户的真实调用 · 最近 24 小时",
     "Average": "平均",
-    "Upstream account quota low": "上游账户额度不足"
+    "Upstream account quota low": "上游账户额度不足",
+    "Hide messages": "收起原文",
+    "{{count}} different messages": "共 {{count}} 种原文 ▾"
   }
 }

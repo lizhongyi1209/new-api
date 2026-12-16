@@ -8077,6 +8077,8 @@
     "View logs →": "Журнал →",
     "Real calls of every user · last 24 hours": "Реальные запросы всех пользователей · последние 24 часа",
     "Average": "Среднее",
-    "Upstream account quota low": "Недостаточно средств у источника"
+    "Upstream account quota low": "Недостаточно средств у источника",
+    "Hide messages": "Скрыть сообщения",
+    "{{count}} different messages": "Вариантов сообщения: {{count}}"
   }
 }

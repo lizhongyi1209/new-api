@@ -90,3 +90,26 @@ func TestBuildFailuresCountsATaskOnceAndKeepsUserProblemsApart(t *testing.T) {
 	assert.Equal(t, model.LogTypeRefund, timeout.LogType)
 	assert.Equal(t, []*failurePoint{{Ts: 3600, Count: 1}, {Ts: 7200, Count: 1}}, data.Hourly)
 }
+
+func TestFailureReasonsMergeMessagesOfOneStatus(t *testing.T) {
+	logs := []*model.Log{
+		{UserId: 1, ModelName: "m", CreatedAt: 3600, Type: model.LogTypeError,
+			Content: "status_code=503, Service temporarily unavailable", Other: `{"status_code":503}`},
+		{UserId: 1, ModelName: "m", CreatedAt: 3601, Type: model.LogTypeError,
+			Content: "status_code=503, Service temporarily unavailable, please retry", Other: `{"status_code":503}`},
+		{UserId: 2, ModelName: "m", CreatedAt: 3602, Type: model.LogTypeError,
+			Content: "status_code=503, Database switchover; retry shortly (request id: x)", Other: `{"status_code":503}`},
+	}
+
+	data, err := buildFailures(failureRecords(logs, false), "reason", true)
+	require.NoError(t, err)
+
+	require.Len(t, data.Rows, 1)
+	row := data.Rows[0]
+	assert.Equal(t, int64(3), row.Count)
+	assert.Equal(t, "Service temporarily unavailable", row.Sample)
+	assert.Equal(t, []*failureCount{
+		{Key: "Service temporarily unavailable", Count: 2},
+		{Key: "Database switchover", Count: 1},
+	}, row.Variants)
+}

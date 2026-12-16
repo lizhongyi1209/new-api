@@ -8389,6 +8389,8 @@
     "View logs →": "View logs →",
     "Real calls of every user · last 24 hours": "Real calls of every user · last 24 hours",
     "Average": "Average",
-    "Upstream account quota low": "Upstream account quota low"
+    "Upstream account quota low": "Upstream account quota low",
+    "Hide messages": "Hide messages",
+    "{{count}} different messages": "{{count}} different messages"
   }
 }
