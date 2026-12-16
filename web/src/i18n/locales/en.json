@@ -8247,7 +8247,6 @@
     "Show image {{index}}": "Show image {{index}}",
     "Finished reading": "Finished reading",
     "Scroll to the end to enable \"Agree\"": "Scroll to the end to enable \"Agree\"",
-    "Draft · pending legal review": "Draft · pending legal review",
     "Reading progress": "Reading progress",
     "Agree": "Agree",
     "Sign in or sign up": "Sign in or sign up",
@@ -8270,8 +8269,6 @@
     "Enter username or email": "Enter username or email",
     "User agreement version": "User agreement version",
     "New accounts must accept this version. Change it whenever the agreement changes materially.": "New accounts must accept this version. Change it whenever the agreement changes materially.",
-    "Mark the agreement as a draft": "Mark the agreement as a draft",
-    "Shows \"Draft · pending legal review\" in the agreement dialog of the sign-in and sign-up pages.": "Shows \"Draft · pending legal review\" in the agreement dialog of the sign-in and sign-up pages.",
     "Source code repository": "Source code repository",
     "Public repository of this site's modified source (AGPLv3). The \"Source code\" link on the sign-in pages stays hidden while this is empty.": "Public repository of this site's modified source (AGPLv3). The \"Source code\" link on the sign-in pages stays hidden while this is empty."
   }

@@ -171,7 +171,6 @@ func GetStatus(c *gin.Context) {
 		"setup":                       constant.Setup,
 		"user_agreement_enabled":      legalSetting.UserAgreement != "",
 		"user_agreement_version":      legalSetting.CurrentUserAgreementVersion(),
-		"user_agreement_draft":        legalSetting.UserAgreementDraft,
 		"source_code_url":             legalSetting.SourceCodeURL,
 		"privacy_policy_enabled":      legalSetting.PrivacyPolicy != "",
 		"checkin_enabled":             operation_setting.GetCheckinSetting().Enabled,

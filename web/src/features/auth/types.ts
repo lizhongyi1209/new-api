@@ -180,8 +180,6 @@ export interface SystemStatus {
   privacy_policy_enabled?: boolean
   /** User agreement version a new account must accept */
   user_agreement_version?: string
-  /** The agreement is an unreviewed draft */
-  user_agreement_draft?: boolean
   /** Public repository of this site's source code */
   source_code_url?: string
   oauth_register_enabled?: boolean

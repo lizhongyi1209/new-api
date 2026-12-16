@@ -456,7 +456,6 @@ export function SignUpForm({
           open={isAgreementOpen}
           onOpenChange={setIsAgreementOpen}
           onAccept={handleAgreementAccept}
-          draft={Boolean(status?.user_agreement_draft)}
         />
       )}
 

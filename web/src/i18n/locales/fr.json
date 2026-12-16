@@ -7935,7 +7935,6 @@
     "Show image {{index}}": "Afficher l'image {{index}}",
     "Finished reading": "Lecture terminée",
     "Scroll to the end to enable \"Agree\"": "Faites défiler jusqu’en bas pour activer « Accepter »",
-    "Draft · pending legal review": "Brouillon · en attente de relecture juridique",
     "Reading progress": "Progression de lecture",
     "Agree": "Accepter",
     "Sign in or sign up": "Connexion ou inscription",
@@ -7958,8 +7957,6 @@
     "Enter username or email": "Saisissez votre nom d'utilisateur ou e-mail",
     "User agreement version": "Version des conditions d'utilisation",
     "New accounts must accept this version. Change it whenever the agreement changes materially.": "Les nouveaux comptes doivent accepter cette version. Changez-la à chaque modification importante.",
-    "Mark the agreement as a draft": "Marquer les conditions comme brouillon",
-    "Shows \"Draft · pending legal review\" in the agreement dialog of the sign-in and sign-up pages.": "Affiche « Brouillon · en attente de relecture juridique » dans la fenêtre des conditions.",
     "Source code repository": "Dépôt du code source",
     "Public repository of this site's modified source (AGPLv3). The \"Source code\" link on the sign-in pages stays hidden while this is empty.": "Dépôt public du code modifié de ce site (AGPLv3). Le lien « Code source » reste masqué tant que ce champ est vide."
   }

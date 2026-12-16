@@ -7935,7 +7935,6 @@
     "Show image {{index}}": "画像 {{index}} を表示",
     "Finished reading": "読み終わりました",
     "Scroll to the end to enable \"Agree\"": "最後までスクロールすると「同意する」を押せます",
-    "Draft · pending legal review": "草案 · 弁護士の確認待ち",
     "Reading progress": "読了の進み具合",
     "Agree": "同意する",
     "Sign in or sign up": "ログインまたは登録",
@@ -7958,8 +7957,6 @@
     "Enter username or email": "ユーザー名またはメールを入力",
     "User agreement version": "利用規約のバージョン",
     "New accounts must accept this version. Change it whenever the agreement changes materially.": "新規アカウントはこのバージョンへの同意が必要です。規約を大きく変更したら更新してください。",
-    "Mark the agreement as a draft": "規約を草案として表示",
-    "Shows \"Draft · pending legal review\" in the agreement dialog of the sign-in and sign-up pages.": "ログイン・登録ページの規約ダイアログに「草案 · 弁護士の確認待ち」を表示します。",
     "Source code repository": "ソースコードリポジトリ",
     "Public repository of this site's modified source (AGPLv3). The \"Source code\" link on the sign-in pages stays hidden while this is empty.": "このサイトの改変版ソースの公開リポジトリ（AGPLv3）。空欄の間はログインページの「ソースコード」リンクを表示しません。"
   }

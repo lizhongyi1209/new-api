@@ -8247,7 +8247,6 @@
     "Show image {{index}}": "查看作品 {{index}}",
     "Finished reading": "已读完",
     "Scroll to the end to enable \"Agree\"": "滑到底部后可点“同意”",
-    "Draft · pending legal review": "草稿 · 需律师审核",
     "Reading progress": "阅读进度",
     "Agree": "同意",
     "Sign in or sign up": "登录或注册",
@@ -8270,8 +8269,6 @@
     "Enter username or email": "请输入用户名或邮箱",
     "User agreement version": "用户协议版本",
     "New accounts must accept this version. Change it whenever the agreement changes materially.": "新账号必须同意此版本。协议有重大修改时请更换版本号。",
-    "Mark the agreement as a draft": "将协议标记为草稿",
-    "Shows \"Draft · pending legal review\" in the agreement dialog of the sign-in and sign-up pages.": "在登录/注册页的协议弹窗中显示「草稿 · 需律师审核」。",
     "Source code repository": "源代码仓库",
     "Public repository of this site's modified source (AGPLv3). The \"Source code\" link on the sign-in pages stays hidden while this is empty.": "本站修改版源码的公开仓库地址（AGPLv3 要求）。留空时登录/注册页不显示「源代码」链接。"
   }

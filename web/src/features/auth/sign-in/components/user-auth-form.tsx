@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link } from '@tanstack/react-router'
-import { Loader2, KeyRound } from 'lucide-react'
+import { CircleAlert, Loader2, KeyRound } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -80,6 +80,8 @@ export function UserAuthForm({
   const [isLoading, setIsLoading] = useState(false)
   const [wechatCode, setWeChatCode] = useState('')
   const [isAgreementOpen, setIsAgreementOpen] = useState(false)
+  // A rejected sign-in is shown next to the form until the user edits it.
+  const [loginError, setLoginError] = useState('')
   const [passkeySupported, setPasskeySupported] = useState(false)
   const [isPasskeyLoading, setIsPasskeyLoading] = useState(false)
   const [passkeyDomains, setPasskeyDomains] = useState<PasskeyDomains | null>(
@@ -148,6 +150,11 @@ export function UserAuthForm({
     },
   })
 
+  useEffect(() => {
+    const subscription = form.watch(() => setLoginError(''))
+    return () => subscription.unsubscribe()
+  }, [form])
+
   const wechatQrCodeUrl = useMemo(() => {
     return (
       status?.wechat_qrcode ||
@@ -185,8 +192,11 @@ export function UserAuthForm({
         if (await handleLoginResult(res.data, redirectTo)) {
           toast.success(t('Welcome back!'))
         }
-      } else {
+      } else if (ledger) {
         handleServerError(createServerError(res, loginFailedMessage))
+      } else {
+        setLoginError(createServerError(res, loginFailedMessage).message)
+        form.setFocus('password', { shouldSelect: true })
       }
     } catch (error: unknown) {
       handleServerError(AuthOperationError.from(error, loginFailedMessage))
@@ -398,6 +408,19 @@ export function UserAuthForm({
               />
             )}
 
+            {loginError && (
+              <div
+                role='alert'
+                className='flex items-start gap-2 rounded-[10px] border border-[#fecaca] bg-[#fef2f2] px-3 py-2.5 text-[13px] leading-5 text-[#b91c1c]'
+              >
+                <CircleAlert
+                  className='mt-0.5 h-4 w-4 shrink-0'
+                  aria-hidden='true'
+                />
+                <span>{loginError}</span>
+              </div>
+            )}
+
             <Button
               type='submit'
               className={
@@ -444,7 +467,6 @@ export function UserAuthForm({
         <UserAgreementDialog
           open={isAgreementOpen}
           onOpenChange={setIsAgreementOpen}
-          draft={Boolean(status?.user_agreement_draft)}
         />
       )}
 

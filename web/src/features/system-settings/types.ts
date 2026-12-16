@@ -173,7 +173,6 @@ export type SiteSettings = {
   'general_setting.docs_link': string
   'legal.user_agreement': string
   'legal.user_agreement_version': string
-  'legal.user_agreement_draft': boolean
   'legal.privacy_policy': string
   'legal.source_code_url': string
   HeaderNavModules: string

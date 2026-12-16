@@ -16,9 +16,6 @@ type LegalSettings struct {
 	// UserAgreementVersion is the version a new account must accept; change it
 	// whenever the agreement text changes materially.
 	UserAgreementVersion string `json:"user_agreement_version"`
-	// UserAgreementDraft marks the agreement as an unreviewed draft on the
-	// sign-up pages.
-	UserAgreementDraft bool `json:"user_agreement_draft"`
 	// SourceCodeURL is the public repository of this site's modified source
 	// (AGPLv3). The sign-in footer hides the link while it is empty.
 	SourceCodeURL string `json:"source_code_url"`

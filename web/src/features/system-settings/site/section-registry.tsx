@@ -49,7 +49,6 @@ const SITE_SECTIONS = [
           legal: {
             user_agreement: settings['legal.user_agreement'],
             user_agreement_version: settings['legal.user_agreement_version'],
-            user_agreement_draft: settings['legal.user_agreement_draft'],
             privacy_policy: settings['legal.privacy_policy'],
             source_code_url: settings['legal.source_code_url'],
           },

@@ -31,7 +31,6 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 
 import { FormDirtyIndicator } from '../components/form-dirty-indicator'
@@ -40,8 +39,6 @@ import {
   SettingsForm,
   SettingsFormGrid,
   SettingsFormGridItem,
-  SettingsSwitchContent,
-  SettingsSwitchItem,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -63,7 +60,6 @@ const _systemInfoSchema = z.object({
   legal: z.object({
     user_agreement: z.string().optional(),
     user_agreement_version: z.string().optional(),
-    user_agreement_draft: z.boolean().optional(),
     privacy_policy: z.string().optional(),
     source_code_url: z.string().optional(),
   }),
@@ -100,7 +96,6 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
       user_agreement_version: normalizeValue(
         defaultValues.legal?.user_agreement_version
       ),
-      user_agreement_draft: defaultValues.legal?.user_agreement_draft === true,
       privacy_policy: normalizeValue(defaultValues.legal?.privacy_policy),
       source_code_url: normalizeValue(defaultValues.legal?.source_code_url),
     },
@@ -127,7 +122,6 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
     legal: z.object({
       user_agreement: z.string().optional(),
       user_agreement_version: z.string().optional(),
-      user_agreement_draft: z.boolean().optional(),
       privacy_policy: z.string().optional(),
       source_code_url: z.string().url().optional().or(z.literal('')),
     }),
@@ -382,31 +376,6 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name='legal.user_agreement_draft'
-                render={({ field }) => (
-                  <SettingsSwitchItem>
-                    <SettingsSwitchContent>
-                      <FormLabel>
-                        {t('Mark the agreement as a draft')}
-                      </FormLabel>
-                      <FormDescription>
-                        {t(
-                          'Shows "Draft · pending legal review" in the agreement dialog of the sign-in and sign-up pages.'
-                        )}
-                      </FormDescription>
-                    </SettingsSwitchContent>
-                    <FormControl>
-                      <Switch
-                        checked={field.value === true}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                  </SettingsSwitchItem>
                 )}
               />
 

@@ -37,7 +37,6 @@ type UserAgreementDialogProps = {
   onOpenChange: (open: boolean) => void
   /** Accepting marks the agreement read; without it the dialog only shows it. */
   onAccept?: () => void
-  draft?: boolean
 }
 
 /**
@@ -48,7 +47,6 @@ export function UserAgreementDialog({
   open,
   onOpenChange,
   onAccept,
-  draft = false,
 }: UserAgreementDialogProps) {
   const { t } = useTranslation()
   const isDesktop = useMediaQuery('(min-width: 900px)')
@@ -152,26 +150,14 @@ export function UserAgreementDialog({
                 : 'items-start px-5 pt-3 pb-2.5'
             )}
           >
-            <div
+            <DialogPrimitive.Title
               className={cn(
-                'flex',
-                isDesktop ? 'items-baseline gap-2.5' : 'flex-col gap-[3px]'
+                'm-0 font-bold',
+                isDesktop ? 'text-lg' : 'text-[17px]'
               )}
             >
-              <DialogPrimitive.Title
-                className={cn(
-                  'm-0 font-bold',
-                  isDesktop ? 'text-lg' : 'text-[17px]'
-                )}
-              >
-                {t('User Agreement')}
-              </DialogPrimitive.Title>
-              {draft && (
-                <span className='text-xs text-[#b45309]'>
-                  {t('Draft · pending legal review')}
-                </span>
-              )}
-            </div>
+              {t('User Agreement')}
+            </DialogPrimitive.Title>
             <DialogPrimitive.Close
               aria-label={t('Close')}
               className='flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-[#f1f5f9] text-[#334155] hover:bg-[#e2e8f0]'
