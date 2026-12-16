@@ -374,7 +374,7 @@ export function UserGroupRatioSettings(props: UserGroupRatioSettingsProps) {
         confirmText={t('Save')}
         isLoading={save.isPending}
         handleConfirm={() => save.mutate()}
-        className='sm:max-w-3xl'
+        className='data-[size=default]:max-w-[calc(100vw-2rem)] data-[size=default]:sm:max-w-3xl'
       >
         <PreviewTable data={preview.data} compact />
       </ConfirmDialog>
@@ -892,7 +892,12 @@ function PreviewTable(props: {
   const diff = props.data.estimated_quota_7d - props.data.quota_7d
   return (
     <div className={cn('overflow-x-auto', props.loading && 'opacity-60')}>
-      <table className='w-full min-w-[860px] border-collapse text-[13px] tabular-nums'>
+      <table
+        className={cn(
+          'w-full border-collapse text-[13px] tabular-nums',
+          props.compact ? 'min-w-[600px]' : 'min-w-[860px]'
+        )}
+      >
         <thead>
           <tr className='text-muted-foreground'>
             <th className='border-y px-[18px] py-2 text-left font-medium'>
