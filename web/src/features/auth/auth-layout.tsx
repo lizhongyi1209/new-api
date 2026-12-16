@@ -68,9 +68,9 @@ export function AuthLayout({ children, title, tab }: AuthLayoutProps) {
           </div>
         </div>
       ) : (
-        <div className='relative min-h-svh'>
+        <div className='relative min-h-svh pt-[182px]'>
           <MobileBanner />
-          <div className='relative z-[1] mt-[182px] flex min-h-[calc(100svh-182px)] flex-col gap-4 rounded-t-[22px] bg-white px-5 pt-6 pb-5'>
+          <div className='relative z-[1] flex min-h-[calc(100svh-182px)] flex-col gap-4 rounded-t-[22px] bg-white px-5 pt-6 pb-5'>
             <AuthHeading title={title} tab={tab} mobile />
             {children}
             <AuthFooter className='mt-auto pt-4 text-[11.5px] leading-normal' />

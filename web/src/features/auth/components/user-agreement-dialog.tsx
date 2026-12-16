@@ -114,7 +114,7 @@ export function UserAgreementDialog({
       <RichContent
         mode={isLikelyHtml(content) ? 'html' : 'markdown'}
         content={content}
-        className='max-w-none text-[#334155] [&_h1]:mt-5 [&_h1]:mb-2 [&_h1]:text-base [&_h1]:font-bold [&_h1]:text-[#0f172a] [&_h2]:mt-5 [&_h2]:mb-1.5 [&_h2]:text-[15px] [&_h2]:font-bold [&_h2]:text-[#0f172a] [&_h3]:mt-5 [&_h3]:mb-1.5 [&_h3]:text-[15px] [&_h3]:font-bold [&_h3]:text-[#0f172a] [&_li]:text-[13.5px] [&_li]:leading-[1.75] [&_p]:mt-0 [&_p]:mb-2 [&_p]:text-[13.5px] [&_p]:leading-[1.75] [&_p]:text-[#334155]'
+        className='max-w-none text-[#334155] [&_h1]:hidden [&_h2]:mt-5 [&_h2]:mb-1.5 [&_h2]:text-[15px] [&_h2]:font-bold [&_h2]:text-[#0f172a] [&_h3]:mt-5 [&_h3]:mb-1.5 [&_h3]:text-[15px] [&_h3]:font-bold [&_h3]:text-[#0f172a] [&_li]:text-[13.5px] [&_li]:leading-[1.75] [&_p]:mt-0 [&_p]:mb-2 [&_p]:text-[13.5px] [&_p]:leading-[1.75] [&_p]:text-[#334155]'
       />
     )
   }
