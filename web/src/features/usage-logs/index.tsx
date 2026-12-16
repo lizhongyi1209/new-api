@@ -39,6 +39,7 @@ import {
   USAGE_LOGS_DEFAULT_SECTION,
   type UsageLogsSectionId,
 } from './section-registry'
+import { TASK_LOG_CATEGORIES } from './types'
 
 const route = getRouteApi('/_authenticated/usage-logs/$section')
 const TASK_LOG_SECTIONS = ['drawing', 'task'] as const
@@ -59,6 +60,7 @@ function UsageLogsContent() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const params = route.useParams()
+  const search = route.useSearch()
   const activeCategory: UsageLogsSectionId =
     params.section && isUsageLogsSectionId(params.section)
       ? params.section
@@ -108,6 +110,18 @@ function UsageLogsContent() {
     [navigate]
   )
 
+  const handleTaskCategoryChange = useCallback(
+    (value: string) => {
+      const category = TASK_LOG_CATEGORIES.find((item) => item === value)
+      void navigate({
+        to: '/usage-logs/$section',
+        params: { section: 'task' },
+        search: { ...search, category, page: 1 },
+      })
+    },
+    [navigate, search]
+  )
+
   const handleViewScopeChange = useCallback(
     (scope: string) => {
       if (scope === 'all' || scope === 'self') {
@@ -121,6 +135,7 @@ function UsageLogsContent() {
     activeCategory === 'common' ? SECTION_META.common : SECTION_META.task
   const showTaskSwitcher =
     activeCategory !== 'common' && visibleSections.length > 1
+  const showTaskCategory = activeCategory === 'task'
 
   return (
     <>
@@ -140,16 +155,36 @@ function UsageLogsContent() {
         </SectionPageLayout.Actions>
         <SectionPageLayout.Content>
           <div className='flex h-full min-h-0 flex-col gap-4'>
-            {showTaskSwitcher && (
-              <Tabs value={activeCategory} onValueChange={handleSectionChange}>
-                <TabsList className='max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto'>
-                  {visibleSections.map((section) => (
-                    <TabsTrigger key={section} value={section}>
-                      {t(SECTION_META[section].titleKey)}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </Tabs>
+            {(showTaskSwitcher || showTaskCategory) && (
+              <div className='flex flex-wrap items-center gap-2'>
+                {showTaskSwitcher && (
+                  <Tabs
+                    value={activeCategory}
+                    onValueChange={handleSectionChange}
+                  >
+                    <TabsList className='max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto'>
+                      {visibleSections.map((section) => (
+                        <TabsTrigger key={section} value={section}>
+                          {t(SECTION_META[section].titleKey)}
+                        </TabsTrigger>
+                      ))}
+                    </TabsList>
+                  </Tabs>
+                )}
+                {showTaskCategory && (
+                  <Tabs
+                    value={search.category ?? 'all'}
+                    onValueChange={handleTaskCategoryChange}
+                  >
+                    <TabsList aria-label={t('Task category')}>
+                      <TabsTrigger value='all'>{t('All')}</TabsTrigger>
+                      <TabsTrigger value='video'>{t('Video')}</TabsTrigger>
+                      <TabsTrigger value='image'>{t('Image')}</TabsTrigger>
+                      <TabsTrigger value='audio'>{t('Audio')}</TabsTrigger>
+                    </TabsList>
+                  </Tabs>
+                )}
+              </div>
             )}
             <div className='min-h-0 flex-1'>
               <UsageLogsTable logCategory={activeCategory} />

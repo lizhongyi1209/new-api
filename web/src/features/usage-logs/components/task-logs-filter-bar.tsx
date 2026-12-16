@@ -97,6 +97,9 @@ export function TaskLogsFilterBar<TData>(props: TaskLogsFilterBarProps<TData>) {
         : {
             ...baseFilters,
             ...(searchParams.filter ? { taskId: searchParams.filter } : {}),
+            ...(searchParams.category
+              ? { category: searchParams.category }
+              : {}),
           }
 
     setFilters(next)
@@ -106,6 +109,7 @@ export function TaskLogsFilterBar<TData>(props: TaskLogsFilterBarProps<TData>) {
     searchParams.endTime,
     searchParams.channel,
     searchParams.filter,
+    searchParams.category,
   ])
 
   const handleChange = useCallback(
@@ -130,7 +134,14 @@ export function TaskLogsFilterBar<TData>(props: TaskLogsFilterBarProps<TData>) {
 
   const handleReset = useCallback(() => {
     const { start, end } = getDefaultTimeRange()
-    const resetFilters: TaskLogsFilters = { startTime: start, endTime: end }
+    // The category comes from the tabs above the table, so a reset keeps it.
+    const category =
+      props.logCategory === 'task' ? searchParams.category : undefined
+    const resetFilters: TaskLogsFilters = {
+      startTime: start,
+      endTime: end,
+      ...(category ? { category } : {}),
+    }
     setFilters(resetFilters)
 
     navigate({
@@ -140,10 +151,11 @@ export function TaskLogsFilterBar<TData>(props: TaskLogsFilterBarProps<TData>) {
         page: 1,
         startTime: start.getTime(),
         endTime: end.getTime(),
+        ...(category ? { category } : {}),
       },
     })
     queryClient.invalidateQueries({ queryKey: ['logs'] })
-  }, [navigate, props.logCategory, queryClient])
+  }, [navigate, props.logCategory, queryClient, searchParams.category])
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {

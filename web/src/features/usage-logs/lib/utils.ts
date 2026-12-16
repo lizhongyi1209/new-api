@@ -38,6 +38,7 @@ import type {
   FetchLogsConfig,
   GetMidjourneyLogsParams,
   GetTaskLogsParams,
+  TaskLogCategory,
 } from '../types'
 
 export { buildQueryParams } from './query-params'
@@ -271,7 +272,10 @@ export async function fetchLogsByCategory(
       ? { mj_id: searchParams.filter as string | undefined }
       : {}),
     ...(logCategory === 'task'
-      ? { task_id: searchParams.filter as string | undefined }
+      ? {
+          task_id: searchParams.filter as string | undefined,
+          category: searchParams.category as TaskLogCategory | undefined,
+        }
       : {}),
   }
 
