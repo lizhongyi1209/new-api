@@ -18,16 +18,20 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { createFileRoute, redirect } from '@tanstack/react-router'
 
+import { saveAffiliateCode } from '@/features/auth/lib/storage'
 import { resolveAuthentication } from '@/lib/auth-session'
 import { useAuthStore } from '@/stores/auth-store'
 
 // The site has no public home page: visitors land on sign-in, signed-in
-// users on the dashboard. Query strings such as ?aff= are read by the root
-// route before this redirect.
+// users on the dashboard. Old /?aff= invite links open the sign-up page with
+// their invite code kept.
 export const Route = createFileRoute('/')({
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
+    const aff = new URLSearchParams(location.searchStr).get('aff')?.trim()
+    if (aff) saveAffiliateCode(aff)
     await resolveAuthentication()
     const { auth } = useAuthStore.getState()
-    throw redirect({ to: auth.user ? '/dashboard' : '/sign-in', replace: true })
+    if (auth.user) throw redirect({ to: '/dashboard', replace: true })
+    throw redirect({ to: aff ? '/sign-up' : '/sign-in', replace: true })
   },
 })
