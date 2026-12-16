@@ -8076,6 +8076,7 @@
     "Failures per hour": "Échecs par heure",
     "View logs →": "Voir les journaux →",
     "Real calls of every user · last 24 hours": "Appels réels de tous les utilisateurs · 24 dernières heures",
-    "Average": "Moyenne"
+    "Average": "Moyenne",
+    "Upstream account quota low": "Quota du compte amont insuffisant"
   }
 }

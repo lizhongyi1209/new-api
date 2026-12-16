@@ -49,6 +49,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   unavailable: 'Upstream temporarily unavailable',
   upstream_error: 'Upstream error',
   upstream_rejected: 'Upstream rejected the request',
+  upstream_quota: 'Upstream account quota low',
   task_failed: 'Task failed',
   user_model: 'Model not available in your group',
   user_params: 'Invalid parameters',

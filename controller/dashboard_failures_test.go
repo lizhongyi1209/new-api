@@ -29,6 +29,7 @@ func TestClassifyFailure(t *testing.T) {
 		{400, "400", "image gen failed: unknown (HTTP 400)", failureRejected},
 		{0, "", "Failure to pass the risk control system", failureModeration},
 		{0, "", "task failed, please retry", failureTask},
+		{403, "bad_response_status_code", "Not enough quota for this request: pre-consume ¥3.2 required", failureUpstreamCash},
 	}
 	for _, tc := range cases {
 		assert.Equal(t, tc.want, classifyFailure(tc.status, tc.code, tc.message), tc.message)
@@ -48,6 +49,8 @@ func TestNormalizeFailureMessageHidesUpstreamForUsers(t *testing.T) {
 
 	_, pool := normalizeFailureMessage("status_code=503, No available Gemini accounts: no available accounts", true)
 	assert.NotContains(t, pool, "Gemini")
+	_, money := normalizeFailureMessage("status_code=403, remaining ¥0.12, ¥3.40 required", true)
+	assert.NotContains(t, money, "¥")
 	_, link := normalizeFailureMessage("status_code=429, Please refer to https://cloud.google.com/vertex-ai/docs for quota", true)
 	assert.NotContains(t, link, "google")
 }

@@ -8076,6 +8076,7 @@
     "Failures per hour": "1時間あたりの失敗数",
     "View logs →": "ログを見る →",
     "Real calls of every user · last 24 hours": "全ユーザーの実際のリクエスト · 直近 24 時間",
-    "Average": "平均"
+    "Average": "平均",
+    "Upstream account quota low": "上流アカウントの残高不足"
   }
 }

@@ -8076,6 +8076,7 @@
     "Failures per hour": "Ошибок в час",
     "View logs →": "Журнал →",
     "Real calls of every user · last 24 hours": "Реальные запросы всех пользователей · последние 24 часа",
-    "Average": "Среднее"
+    "Average": "Среднее",
+    "Upstream account quota low": "Недостаточно средств у источника"
   }
 }

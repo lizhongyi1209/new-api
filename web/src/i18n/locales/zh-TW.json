@@ -8083,6 +8083,7 @@
     "Failures per hour": "每小時失敗次數",
     "View logs →": "看日誌 →",
     "Real calls of every user · last 24 hours": "全站所有使用者的真實呼叫 · 最近 24 小時",
-    "Average": "平均"
+    "Average": "平均",
+    "Upstream account quota low": "上游帳戶額度不足"
   }
 }

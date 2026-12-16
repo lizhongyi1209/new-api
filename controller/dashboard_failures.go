@@ -24,6 +24,7 @@ const (
 	failureUnavailable  = "unavailable"
 	failureUpstream     = "upstream_error"
 	failureRejected     = "upstream_rejected"
+	failureUpstreamCash = "upstream_quota"
 	failureTask         = "task_failed"
 	failureUserModel    = "user_model"
 	failureUserParams   = "user_params"
@@ -41,6 +42,7 @@ var (
 	failureURL           = regexp.MustCompile(`(?i)https?://\S+`)
 	failureDomain        = regexp.MustCompile(`(?i)\b[\w-]+(\.[\w-]+)*\.(com|cn|net|io|ai|org|dev|app|cloud)\b`)
 	failureAccountPool   = regexp.MustCompile(`(?i)no available (\w+\s+)?accounts?\b[^,.;]*`)
+	failureMoney         = regexp.MustCompile(`[¥$￥]\s?[\d.,…]+`)
 	failureParamMessages = regexp.MustCompile(`(?i)must be|not supported|unsupported|invalid|is required|too large|exceeds|expected|does not support`)
 )
 
@@ -111,6 +113,9 @@ func classifyFailure(status int, code, message string) string {
 	case code == "model_not_found" || code == "get_channel_failed" ||
 		strings.Contains(text, "no available channel for model") || strings.Contains(text, "does not exist"):
 		return failureUserModel
+	case strings.Contains(text, "not enough quota") || strings.Contains(text, "insufficient quota") ||
+		strings.Contains(text, "insufficient balance") || strings.Contains(text, "quota is not enough"):
+		return failureUpstreamCash
 	case strings.Contains(text, "no image") || strings.Contains(text, "returned no") || strings.Contains(text, "max_tokens"):
 		return failureNoOutput
 	case code == "moderation_blocked" || status == 451 || strings.Contains(text, "safety") || strings.Contains(text, "sensitive") ||
@@ -150,6 +155,7 @@ func normalizeFailureMessage(message string, clean bool) (int, string) {
 		message = failureChannelRef.ReplaceAllString(message, "")
 		message = failureAccountPool.ReplaceAllString(message, "no upstream capacity available")
 		message = failureDomain.ReplaceAllString(message, "")
+		message = failureMoney.ReplaceAllString(message, "")
 	}
 	message = failureLongHex.ReplaceAllString(message, "…")
 	message = failureLongDigits.ReplaceAllString(message, "…")
@@ -197,8 +203,12 @@ func failureRecords(logs []*model.Log, clean bool) []*failureRecord {
 		if record.status == 0 {
 			record.status = status
 		}
-		record.message = message
 		record.category = classifyFailure(record.status, code, message)
+		// Users are not told about the site's upstream accounts.
+		if clean && record.category == failureUpstreamCash {
+			record.category, message = failureUnavailable, ""
+		}
+		record.message = message
 		records = append(records, record)
 	}
 	return records

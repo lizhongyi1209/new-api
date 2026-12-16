@@ -8076,6 +8076,7 @@
     "Failures per hour": "Số lỗi mỗi giờ",
     "View logs →": "Xem nhật ký →",
     "Real calls of every user · last 24 hours": "Yêu cầu thực của mọi người dùng · 24 giờ qua",
-    "Average": "Trung bình"
+    "Average": "Trung bình",
+    "Upstream account quota low": "Hạn mức tài khoản thượng nguồn thấp"
   }
 }
