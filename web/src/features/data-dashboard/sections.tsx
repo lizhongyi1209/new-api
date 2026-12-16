@@ -154,9 +154,11 @@ function BalanceCard(props: {
             daysLeft <= 7 ? 'text-amber-300' : 'text-slate-300'
           )}
         >
-          {t('At the last 7 days of use, lasts about {{days}} days', {
-            days: daysLeft,
-          })}
+          {daysLeft < 1
+            ? t('At the last 7 days of use, lasts less than a day')
+            : t('At the last 7 days of use, lasts about {{days}} days', {
+                days: daysLeft,
+              })}
         </span>
       )}
       <Button
@@ -249,7 +251,7 @@ export function TrendPanel(props: {
       }
     >
       <div
-        className='flex h-[210px] items-end gap-[3px] border-b pt-2'
+        className='flex min-h-[210px] flex-1 items-end gap-[3px] border-b pt-2'
         role='img'
         aria-label={t('Daily trend')}
       >

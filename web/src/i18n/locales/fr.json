@@ -7980,6 +7980,7 @@
     "Active users": "Active users",
     "Active users {{active}} · New {{new}}": "Active users {{active}} · New {{new}}",
     "At the last 7 days of use, lasts about {{days}} days": "At the last 7 days of use, lasts about {{days}} days",
+    "At the last 7 days of use, lasts less than a day": "Au rythme des 7 derniers jours, dure moins d'un jour",
     "Average RPM {{value}}": "Average RPM {{value}}",
     "Breakdown": "Breakdown",
     "By request count · {{count}} channels": "By request count · {{count}} channels",

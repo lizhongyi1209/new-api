@@ -8292,6 +8292,7 @@
     "Active users": "活跃用户",
     "Active users {{active}} · New {{new}}": "活跃用户 {{active}} · 新增 {{new}}",
     "At the last 7 days of use, lasts about {{days}} days": "按最近 7 天用量，约可用 {{days}} 天",
+    "At the last 7 days of use, lasts less than a day": "按最近 7 天用量，约可用不到 1 天",
     "Average RPM {{value}}": "平均 RPM {{value}}",
     "Breakdown": "拆分方式",
     "By request count · {{count}} channels": "按请求量排序 · 共 {{count}} 个渠道",
