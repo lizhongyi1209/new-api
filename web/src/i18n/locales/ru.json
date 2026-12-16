@@ -7923,6 +7923,7 @@
     "{{count}} rules": "Правил: {{count}}",
     "{{count}} users with unsaved changes": "Пользователей с несохранёнными изменениями: {{count}}",
     "Hide models that follow the group": "Скрыть модели, следующие группе",
-    "Show {{count}} models that follow the group": "Показать моделей, следующих группе: {{count}}"
+    "Show {{count}} models that follow the group": "Показать моделей, следующих группе: {{count}}",
+    "Task category": "Категория задачи"
   }
 }

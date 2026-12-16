@@ -7923,6 +7923,7 @@
     "{{count}} rules": "{{count}} règles",
     "{{count}} users with unsaved changes": "{{count}} utilisateurs avec des modifications non enregistrées",
     "Hide models that follow the group": "Masquer les modèles qui suivent le groupe",
-    "Show {{count}} models that follow the group": "Afficher {{count}} modèles qui suivent le groupe"
+    "Show {{count}} models that follow the group": "Afficher {{count}} modèles qui suivent le groupe",
+    "Task category": "Catégorie de tâche"
   }
 }

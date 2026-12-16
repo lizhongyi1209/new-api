@@ -33,6 +33,12 @@ import type { UsageLog } from './data/schema'
  */
 export type LogCategory = 'common' | 'drawing' | 'task'
 
+/**
+ * Media kind filter of the task log; the server splits every task into one.
+ */
+export const TASK_LOG_CATEGORIES = ['video', 'image', 'audio'] as const
+export type TaskLogCategory = (typeof TASK_LOG_CATEGORIES)[number]
+
 // ============================================================================
 // Filter Types
 // ============================================================================
@@ -70,6 +76,7 @@ export interface DrawingLogFilters extends CommonFilters {
  */
 export interface TaskLogFilters extends CommonFilters {
   taskId?: string
+  category?: TaskLogCategory
 }
 
 /**
@@ -594,6 +601,7 @@ export interface GetTaskLogsParams {
   page_size?: number
   channel_id?: string
   task_id?: string
+  category?: TaskLogCategory
   start_timestamp?: number
   end_timestamp?: number
 }

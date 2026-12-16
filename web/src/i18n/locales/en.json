@@ -8235,6 +8235,7 @@
     "{{count}} rules": "{{count}} rules",
     "{{count}} users with unsaved changes": "{{count}} users with unsaved changes",
     "Hide models that follow the group": "Hide models that follow the group",
-    "Show {{count}} models that follow the group": "Show {{count}} models that follow the group"
+    "Show {{count}} models that follow the group": "Show {{count}} models that follow the group",
+    "Task category": "Task category"
   }
 }

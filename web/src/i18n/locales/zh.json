@@ -8235,6 +8235,7 @@
     "{{count}} rules": "{{count}} 条规则",
     "{{count}} users with unsaved changes": "{{count}} 个用户有未保存的改动",
     "Hide models that follow the group": "收起沿用分组的模型",
-    "Show {{count}} models that follow the group": "显示 {{count}} 个沿用分组的模型"
+    "Show {{count}} models that follow the group": "显示 {{count}} 个沿用分组的模型",
+    "Task category": "任务类别"
   }
 }

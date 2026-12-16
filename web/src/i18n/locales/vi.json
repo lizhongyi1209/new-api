@@ -7923,6 +7923,7 @@
     "{{count}} rules": "{{count}} quy tắc",
     "{{count}} users with unsaved changes": "{{count}} người dùng có thay đổi chưa lưu",
     "Hide models that follow the group": "Ẩn các mô hình theo nhóm",
-    "Show {{count}} models that follow the group": "Hiện {{count}} mô hình theo nhóm"
+    "Show {{count}} models that follow the group": "Hiện {{count}} mô hình theo nhóm",
+    "Task category": "Loại tác vụ"
   }
 }

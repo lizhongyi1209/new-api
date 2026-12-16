@@ -24,6 +24,7 @@ import {
   isUsageLogsSectionId,
   USAGE_LOGS_DEFAULT_SECTION,
 } from '@/features/usage-logs/section-registry'
+import { TASK_LOG_CATEGORIES } from '@/features/usage-logs/types'
 
 const logTypeValues = ['0', '1', '2', '3', '4', '5', '6', '7'] as const
 const logTypeSearchSchema = z
@@ -41,6 +42,7 @@ const usageLogsSearchSchema = z.object({
   model: z.string().optional().catch(''),
   token: z.string().optional().catch(''),
   channel: z.string().optional().catch(''),
+  category: z.enum(TASK_LOG_CATEGORIES).optional().catch(undefined),
   group: z.string().optional().catch(''),
   username: z.string().optional().catch(''),
   requestId: z.string().optional().catch(''),

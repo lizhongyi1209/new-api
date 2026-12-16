@@ -495,6 +495,47 @@ type SyncTaskQueryParams struct {
 	StartTimestamp  int64
 	EndTimestamp    int64
 	UserIDs         []int
+	// Category narrows the list to one media kind: TaskCategoryImage,
+	// TaskCategoryVideo or TaskCategoryAudio. Empty lists every task.
+	Category string
+}
+
+const (
+	TaskCategoryImage = "image"
+	TaskCategoryVideo = "video"
+	TaskCategoryAudio = "audio"
+)
+
+// Image tasks are the async image platforms plus Kling Image 4.0, which runs
+// on the video platforms; audio tasks are Suno and Seed Audio. Every other
+// task is a video task.
+var (
+	taskImagePlatforms = []string{
+		constant.TaskPlatformGenerateImage,
+		constant.TaskPlatformAsyncImage,
+		constant.TaskPlatformUnifiedImage,
+		constant.TaskPlatformMidjourney,
+	}
+	taskImageActions   = []string{constant.TaskActionKlingImage40, constant.TaskActionKlingLongImage40}
+	taskAudioPlatforms = []string{string(constant.TaskPlatformSuno), constant.SeedAudioPlugin}
+)
+
+// whereTaskCategory filters a tasks query by media kind. An unknown category
+// matches nothing, so a typo never silently lists every task.
+func whereTaskCategory(query *gorm.DB, category string) *gorm.DB {
+	switch category {
+	case "":
+		return query
+	case TaskCategoryImage:
+		return query.Where("(platform IN ? OR action IN ?)", taskImagePlatforms, taskImageActions)
+	case TaskCategoryAudio:
+		return query.Where("platform IN ?", taskAudioPlatforms)
+	case TaskCategoryVideo:
+		return query.Where("platform NOT IN ? AND platform NOT IN ? AND action NOT IN ?",
+			taskImagePlatforms, taskAudioPlatforms, taskImageActions)
+	default:
+		return query.Where("1 = 0")
+	}
 }
 
 func InitTask(platform constant.TaskPlatform, relayInfo *commonRelay.RelayInfo) *Task {
@@ -566,6 +607,7 @@ func TaskGetAllUserTask(userId int, startIdx int, num int, queryParams SyncTaskQ
 	if queryParams.ExcludePlatform != "" {
 		query = query.Where("platform NOT IN ?", splitExcludePlatforms(queryParams.ExcludePlatform))
 	}
+	query = whereTaskCategory(query, queryParams.Category)
 	if queryParams.StartTimestamp != 0 {
 		// 假设您已将前端传来的时间戳转换为数据库所需的时间格式，并处理了时间戳的验证和解析
 		query = query.Where("submit_time >= ?", queryParams.StartTimestamp)
@@ -602,6 +644,7 @@ func TaskGetAllTasks(startIdx int, num int, queryParams SyncTaskQueryParams) []*
 	if queryParams.ExcludePlatform != "" {
 		query = query.Where("platform NOT IN ?", splitExcludePlatforms(queryParams.ExcludePlatform))
 	}
+	query = whereTaskCategory(query, queryParams.Category)
 	if queryParams.UserID != "" {
 		query = query.Where("user_id = ?", queryParams.UserID)
 	}
@@ -988,6 +1031,7 @@ func TaskCountAllTasks(queryParams SyncTaskQueryParams) int64 {
 	if queryParams.ExcludePlatform != "" {
 		query = query.Where("platform NOT IN ?", splitExcludePlatforms(queryParams.ExcludePlatform))
 	}
+	query = whereTaskCategory(query, queryParams.Category)
 	_ = query.Count(&total).Error
 	return total
 }
@@ -1017,6 +1061,7 @@ func TaskCountAllUserTask(userId int, queryParams SyncTaskQueryParams) int64 {
 	if queryParams.ExcludePlatform != "" {
 		query = query.Where("platform NOT IN ?", splitExcludePlatforms(queryParams.ExcludePlatform))
 	}
+	query = whereTaskCategory(query, queryParams.Category)
 	_ = query.Count(&total).Error
 	return total
 }
