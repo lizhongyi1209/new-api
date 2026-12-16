@@ -8280,6 +8280,10 @@
     "This email is already registered": "This email is already registered",
     "This email is already registered,": "This email is already registered,",
     "sign in": "sign in",
-    "Too many attempts. Try again in {{minutes}} minutes. Forgot your password? <reset>Reset it</reset>.": "Too many attempts. Try again in {{minutes}} minutes. Forgot your password? <reset>Reset it</reset>."
+    "Too many attempts. Try again in {{minutes}} minutes. Forgot your password? <reset>Reset it</reset>.": "Too many attempts. Try again in {{minutes}} minutes. Forgot your password? <reset>Reset it</reset>.",
+    "Expand sidebar": "Expand sidebar",
+    "Collapse sidebar": "Collapse sidebar",
+    "Language": "Language",
+    "Log out": "Log out"
   }
 }

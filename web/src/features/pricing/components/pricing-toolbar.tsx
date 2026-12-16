@@ -84,6 +84,8 @@ export interface PricingToolbarProps {
   hasActiveFilters: boolean
   activeFilterCount: number
   onClearFilters: () => void
+  /** Show the filter button at every width (no filter sidebar beside it). */
+  alwaysShowFilterButton?: boolean
 }
 
 export function PricingToolbar(props: PricingToolbarProps) {
@@ -111,7 +113,10 @@ export function PricingToolbar(props: PricingToolbarProps) {
             variant='outline'
             size='sm'
             onClick={() => setMobileFiltersOpen(true)}
-            className='gap-1.5 xl:hidden'
+            className={cn(
+              'gap-1.5',
+              !props.alwaysShowFilterButton && 'xl:hidden'
+            )}
           >
             <Filter className='size-4' />
             {t('Filter')}

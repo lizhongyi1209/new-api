@@ -7975,6 +7975,10 @@
     "This email is already registered": "此信箱已註冊",
     "This email is already registered,": "此信箱已註冊，",
     "sign in": "去登入",
-    "Too many attempts. Try again in {{minutes}} minutes. Forgot your password? <reset>Reset it</reset>.": "嘗試次數過多，請 {{minutes}} 分鐘後再試。忘記密碼可以<reset>重設密碼</reset>。"
+    "Too many attempts. Try again in {{minutes}} minutes. Forgot your password? <reset>Reset it</reset>.": "嘗試次數過多，請 {{minutes}} 分鐘後再試。忘記密碼可以<reset>重設密碼</reset>。",
+    "Expand sidebar": "展開側邊欄",
+    "Collapse sidebar": "收起側邊欄",
+    "Language": "語言",
+    "Log out": "登出"
   }
 }

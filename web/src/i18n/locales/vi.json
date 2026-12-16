@@ -7968,6 +7968,10 @@
     "This email is already registered": "Email này đã được đăng ký",
     "This email is already registered,": "Email này đã được đăng ký,",
     "sign in": "đăng nhập",
-    "Too many attempts. Try again in {{minutes}} minutes. Forgot your password? <reset>Reset it</reset>.": "Thử quá nhiều lần. Hãy thử lại sau {{minutes}} phút. Quên mật khẩu? <reset>Đặt lại</reset>."
+    "Too many attempts. Try again in {{minutes}} minutes. Forgot your password? <reset>Reset it</reset>.": "Thử quá nhiều lần. Hãy thử lại sau {{minutes}} phút. Quên mật khẩu? <reset>Đặt lại</reset>.",
+    "Expand sidebar": "Mở rộng thanh bên",
+    "Collapse sidebar": "Thu gọn thanh bên",
+    "Language": "Ngôn ngữ",
+    "Log out": "Đăng xuất"
   }
 }

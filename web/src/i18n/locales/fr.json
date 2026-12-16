@@ -7968,6 +7968,10 @@
     "This email is already registered": "Cet e-mail est déjà inscrit",
     "This email is already registered,": "Cet e-mail est déjà inscrit,",
     "sign in": "se connecter",
-    "Too many attempts. Try again in {{minutes}} minutes. Forgot your password? <reset>Reset it</reset>.": "Trop de tentatives. Réessayez dans {{minutes}} minutes. Mot de passe oublié ? <reset>Réinitialisez-le</reset>."
+    "Too many attempts. Try again in {{minutes}} minutes. Forgot your password? <reset>Reset it</reset>.": "Trop de tentatives. Réessayez dans {{minutes}} minutes. Mot de passe oublié ? <reset>Réinitialisez-le</reset>.",
+    "Expand sidebar": "Déplier la barre latérale",
+    "Collapse sidebar": "Replier la barre latérale",
+    "Language": "Langue",
+    "Log out": "Se déconnecter"
   }
 }

@@ -7968,6 +7968,10 @@
     "This email is already registered": "Этот email уже зарегистрирован",
     "This email is already registered,": "Этот email уже зарегистрирован,",
     "sign in": "войти",
-    "Too many attempts. Try again in {{minutes}} minutes. Forgot your password? <reset>Reset it</reset>.": "Слишком много попыток. Повторите через {{minutes}} мин. Забыли пароль? <reset>Сбросьте его</reset>."
+    "Too many attempts. Try again in {{minutes}} minutes. Forgot your password? <reset>Reset it</reset>.": "Слишком много попыток. Повторите через {{minutes}} мин. Забыли пароль? <reset>Сбросьте его</reset>.",
+    "Expand sidebar": "Развернуть боковую панель",
+    "Collapse sidebar": "Свернуть боковую панель",
+    "Language": "Язык",
+    "Log out": "Выйти"
   }
 }

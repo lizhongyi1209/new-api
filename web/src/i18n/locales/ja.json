@@ -7968,6 +7968,10 @@
     "This email is already registered": "このメールは登録済みです",
     "This email is already registered,": "このメールは登録済みです。",
     "sign in": "ログインへ",
-    "Too many attempts. Try again in {{minutes}} minutes. Forgot your password? <reset>Reset it</reset>.": "試行回数が多すぎます。{{minutes}} 分後にもう一度お試しください。パスワードを忘れた場合は<reset>再設定</reset>できます。"
+    "Too many attempts. Try again in {{minutes}} minutes. Forgot your password? <reset>Reset it</reset>.": "試行回数が多すぎます。{{minutes}} 分後にもう一度お試しください。パスワードを忘れた場合は<reset>再設定</reset>できます。",
+    "Expand sidebar": "サイドバーを開く",
+    "Collapse sidebar": "サイドバーを閉じる",
+    "Language": "言語",
+    "Log out": "ログアウト"
   }
 }

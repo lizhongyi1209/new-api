@@ -24,6 +24,8 @@ import { useSidebarView } from '@/hooks/use-sidebar-view'
 import { MOTION_TRANSITION, MOTION_VARIANTS } from '@/lib/motion'
 
 import { NavGroup } from './nav-group'
+import { SidebarAccount } from './sidebar-account'
+import { SidebarBrandHeader } from './sidebar-brand-header'
 import { SidebarViewHeader } from './sidebar-view-header'
 
 /**
@@ -50,6 +52,7 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible={collapsible} variant={variant}>
+      <SidebarBrandHeader />
       {view && <SidebarViewHeader view={view} />}
 
       <SidebarContent className='py-2'>
@@ -70,7 +73,7 @@ export function AppSidebar() {
           </motion.div>
         </AnimatePresence>
       </SidebarContent>
-
+      <SidebarAccount />
       <SidebarRail />
     </Sidebar>
   )

@@ -16,19 +16,23 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { CommandMenu } from '@/components/command-menu'
 import { AnimatedOutlet } from '@/components/page-transition'
 import { SkipToMain } from '@/components/skip-to-main'
-import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
+import {
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
+} from '@/components/ui/sidebar'
 import { LayoutProvider } from '@/context/layout-provider'
-import { AnnouncementPopup } from '@/features/announcements/components/announcement-popup'
 import { SearchProvider } from '@/context/search-provider'
+import { AnnouncementPopup } from '@/features/announcements/components/announcement-popup'
+import { useStatus } from '@/hooks/use-status'
 import { getCookie } from '@/lib/cookies'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { AppHeader } from './app-header'
 import { AppSidebar } from './app-sidebar'
+import { BrandRing } from './sidebar-brand-header'
 
 type AuthenticatedLayoutProps = {
   children?: React.ReactNode
@@ -37,15 +41,26 @@ type AuthenticatedLayoutProps = {
 export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
   const defaultOpen = getCookie('sidebar_state') !== 'false'
   const signedIn = useAuthStore((s) => !!s.auth.user)
+  const { status } = useStatus()
+  const systemName = status?.system_name || 'o1key'
   // Unmount pages on sign-out, otherwise their queries refetch and toast "Session expired!" / "invalid access token"
   if (!signedIn) return null
 
   return (
     <LayoutProvider>
       <SearchProvider>
-        <SidebarProvider defaultOpen={defaultOpen} className='flex-col'>
+        {/* No top bar on desktop: the sidebar holds the brand and the account
+            menu. Phones keep a thin bar with the menu button. */}
+        <SidebarProvider
+          defaultOpen={defaultOpen}
+          className='flex-col [--app-header-height:3.25rem] md:[--app-header-height:0px]'
+        >
           <SkipToMain />
-          <AppHeader />
+          <header className='flex h-(--app-header-height) shrink-0 items-center gap-2 px-2 md:hidden'>
+            <SidebarTrigger className='size-11' />
+            <BrandRing size={22} />
+            <span className='text-base font-bold'>{systemName}</span>
+          </header>
           <div className='flex min-h-0 w-full flex-1'>
             <AppSidebar />
             <SidebarInset
@@ -60,7 +75,6 @@ export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
             </SidebarInset>
           </div>
         </SidebarProvider>
-        <CommandMenu />
         <AnnouncementPopup />
       </SearchProvider>
     </LayoutProvider>
