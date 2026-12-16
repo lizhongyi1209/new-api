@@ -22,6 +22,7 @@ import { formatBillAmount } from '@/features/wallet/lib/bill'
 import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
+import { formatPercent } from './lib'
 import type { DashboardData, DashboardShare } from './types'
 import { Panel } from './ui'
 
