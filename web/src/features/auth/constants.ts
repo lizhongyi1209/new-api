@@ -18,7 +18,11 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { z } from 'zod'
 
-import { accountPasswordSchema } from '@/lib/password-policy'
+import {
+  ACCOUNT_PASSWORD_MAX_LENGTH,
+  ACCOUNT_PASSWORD_MIN_LENGTH,
+  countPasswordCharacters,
+} from '@/lib/password-policy'
 
 // ============================================================================
 // Form Schemas
@@ -33,9 +37,19 @@ export const registerFormSchema = z.object({
   username: z
     .string()
     .trim()
-    .regex(/^[A-Za-z0-9_]{4,20}$/, 'Use 4–20 letters, digits or underscores'),
+    .regex(/^[A-Za-z0-9_]{4,20}$/, '4–20 letters, digits or underscores'),
   email: z.string().optional(),
-  password: accountPasswordSchema,
+  verification_code: z.string().optional(),
+  // Same bounds as accountPasswordSchema, with messages short enough for the
+  // half-width password column of the sign-up form.
+  password: z.string().superRefine((password, ctx) => {
+    const length = countPasswordCharacters(password)
+    if (length < ACCOUNT_PASSWORD_MIN_LENGTH) {
+      ctx.addIssue({ code: 'custom', message: 'At least 8 characters' })
+    } else if (length > ACCOUNT_PASSWORD_MAX_LENGTH) {
+      ctx.addIssue({ code: 'custom', message: 'At most 128 characters' })
+    }
+  }),
 })
 
 export const forgotPasswordFormSchema = z.object({

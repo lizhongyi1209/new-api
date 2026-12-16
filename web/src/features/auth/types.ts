@@ -82,6 +82,8 @@ export interface Login2FAResponse {
 export interface ApiResponse<T = unknown> {
   success: boolean
   message: string
+  /** The server's untranslated message key, stable across languages. */
+  message_key?: string
   data?: T
 }
 

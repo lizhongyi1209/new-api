@@ -7958,6 +7958,15 @@
     "User agreement version": "Version des conditions d'utilisation",
     "New accounts must accept this version. Change it whenever the agreement changes materially.": "Les nouveaux comptes doivent accepter cette version. Changez-la à chaque modification importante.",
     "Source code repository": "Dépôt du code source",
-    "Public repository of this site's modified source (AGPLv3). The \"Source code\" link on the sign-in pages stays hidden while this is empty.": "Dépôt public du code modifié de ce site (AGPLv3). Le lien « Code source » reste masqué tant que ce champ est vide."
+    "Public repository of this site's modified source (AGPLv3). The \"Source code\" link on the sign-in pages stays hidden while this is empty.": "Dépôt public du code modifié de ce site (AGPLv3). Le lien « Code source » reste masqué tant que ce champ est vide.",
+    "Already taken, try another": "Déjà pris, essayez-en un autre",
+    "At most 128 characters": "128 caractères maximum",
+    "Incorrect or expired": "Incorrect ou expiré",
+    "Registration on this site needs an invite link. Open this page from your invite link.": "L'inscription sur ce site nécessite un lien d'invitation. Ouvrez cette page depuis votre lien d'invitation.",
+    "Retry in {{time}}": "Réessayer dans {{time}}",
+    "This email is already registered": "Cet e-mail est déjà inscrit",
+    "This email is already registered,": "Cet e-mail est déjà inscrit,",
+    "sign in": "se connecter",
+    "Too many attempts. Try again in {{minutes}} minutes. Forgot your password? <reset>Reset it</reset>.": "Trop de tentatives. Réessayez dans {{minutes}} minutes. Mot de passe oublié ? <reset>Réinitialisez-le</reset>."
   }
 }

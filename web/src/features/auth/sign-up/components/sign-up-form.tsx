@@ -17,7 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Loader2 } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { CircleAlert, Info, Loader2 } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -34,11 +35,11 @@ import {
   FormField,
   FormItem,
   FormLabel,
-  FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { register, wechatLoginByCode } from '@/features/auth/api'
+import { AuthFieldMessage } from '@/features/auth/components/auth-field-message'
 import { OAuthProviders } from '@/features/auth/components/oauth-providers'
 import { UserAgreementDialog } from '@/features/auth/components/user-agreement-dialog'
 import { registerFormSchema } from '@/features/auth/constants'
@@ -49,6 +50,7 @@ import {
   authInputClass,
   authLabelClass,
   authLinkClass,
+  authNoticeClass,
   authPasswordClass,
   authPrimaryButtonClass,
   authSecondaryButtonClass,
@@ -64,13 +66,48 @@ import { AuthOperationError } from '@/lib/secure-verification'
 import { createServerError } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
+// Sign-up rejections the server reports for one field, by message_key.
+const SIGN_UP_FIELD_ERRORS: Record<
+  string,
+  {
+    field: 'username' | 'email' | 'verification_code'
+    type: string
+    message: string
+  }
+> = {
+  'Username already exists or has been deleted': {
+    field: 'username',
+    type: 'server',
+    message: 'Already taken, try another',
+  },
+  'Email address is already in use': {
+    field: 'email',
+    type: 'email-taken',
+    message: 'This email is already registered',
+  },
+  'Verification code is incorrect or has expired': {
+    field: 'verification_code',
+    type: 'server',
+    message: 'Incorrect or expired',
+  },
+}
+
 export function SignUpForm({
   className,
   ...props
 }: React.HTMLAttributes<HTMLFormElement>) {
   const { t } = useTranslation()
   const [isLoading, setIsLoading] = useState(false)
-  const [verificationCode, setVerificationCode] = useState('')
+  // A rejected sign-up that belongs to no single field is shown above the
+  // button until the user edits the form.
+  const [registerError, setRegisterError] = useState('')
+  // Accounts need an inviter: the code comes from the invite link (?aff=).
+  const [hasInviteCode] = useState(() =>
+    Boolean(
+      new URLSearchParams(window.location.search).get('aff')?.trim() ||
+      getAffiliateCode()
+    )
+  )
   const [agreementRead, setAgreementRead] = useState(false)
   const [agreedToLegal, setAgreedToLegal] = useState(false)
   const [isAgreementOpen, setIsAgreementOpen] = useState(false)
@@ -101,9 +138,12 @@ export function SignUpForm({
 
   const form = useForm<z.infer<typeof registerFormSchema>>({
     resolver: zodResolver(registerFormSchema),
+    // Format checks run when a field loses focus, then on every change.
+    mode: 'onTouched',
     defaultValues: {
       username: '',
       email: '',
+      verification_code: '',
       password: '',
     },
   })
@@ -133,6 +173,11 @@ export function SignUpForm({
       ''
     )
   }, [status])
+
+  useEffect(() => {
+    const subscription = form.watch(() => setRegisterError(''))
+    return () => subscription.unsubscribe()
+  }, [form])
 
   // OAuth and WeChat sign-ins started here may create the account, so they
   // carry the accepted agreement version.
@@ -171,14 +216,21 @@ export function SignUpForm({
       return
     }
 
-    // Validate email verification if required
     if (emailVerificationRequired) {
       if (!data.email) {
-        toast.error(t('Please enter your email'))
+        form.setError(
+          'email',
+          { message: 'Please enter your email' },
+          { shouldFocus: true }
+        )
         return
       }
-      if (!verificationCode) {
-        toast.error(t('Please enter the verification code'))
+      if (!data.verification_code) {
+        form.setError(
+          'verification_code',
+          { message: 'Please enter the verification code' },
+          { shouldFocus: true }
+        )
         return
       }
     }
@@ -191,7 +243,7 @@ export function SignUpForm({
         username: data.username,
         password: data.password,
         email: data.email || undefined,
-        verification_code: verificationCode || undefined,
+        verification_code: data.verification_code || undefined,
         aff_code: getAffiliateCode(),
         turnstile: turnstileToken,
         agreement_accepted: requiresLegalConsent ? agreedToLegal : undefined,
@@ -202,7 +254,19 @@ export function SignUpForm({
         toast.success(t('Account created! Please sign in'))
         redirectToLogin()
       } else {
-        handleServerError(createServerError(res, t('Failed to create account')))
+        // message_key is the server's stable untranslated message key.
+        const rejected = SIGN_UP_FIELD_ERRORS[String(res?.message_key ?? '')]
+        if (rejected) {
+          form.setError(
+            rejected.field,
+            { type: rejected.type, message: rejected.message },
+            { shouldFocus: true }
+          )
+        } else {
+          setRegisterError(
+            createServerError(res, t('Failed to create account')).message
+          )
+        }
       }
     } catch (error) {
       handleServerError(
@@ -277,7 +341,7 @@ export function SignUpForm({
       control={form.control}
       name='password'
       render={({ field }) => (
-        <FormItem className='gap-1.5'>
+        <FormItem className='min-w-0 gap-1.5'>
           <FormLabel className={authLabelClass}>{t('Password')}</FormLabel>
           <FormControl>
             <PasswordInput
@@ -287,7 +351,7 @@ export function SignUpForm({
               {...field}
             />
           </FormControl>
-          <FormMessage className='text-xs' />
+          <AuthFieldMessage />
         </FormItem>
       )}
     />
@@ -300,6 +364,20 @@ export function SignUpForm({
         className={cn('flex flex-col gap-4', className)}
         {...props}
       >
+        {!hasInviteCode && (
+          <div role='note' className={authNoticeClass.info}>
+            <Info
+              className='mt-0.5 h-4 w-4 shrink-0 text-[#2563eb]'
+              aria-hidden='true'
+            />
+            <span>
+              {t(
+                'Registration on this site needs an invite link. Open this page from your invite link.'
+              )}
+            </span>
+          </div>
+        )}
+
         <FormField
           control={form.control}
           name='username'
@@ -314,7 +392,7 @@ export function SignUpForm({
                   {...field}
                 />
               </FormControl>
-              <FormMessage className='text-xs' />
+              <AuthFieldMessage />
             </FormItem>
           )}
         />
@@ -355,26 +433,44 @@ export function SignUpForm({
                       {verificationCodeAction}
                     </Button>
                   </div>
-                  <FormMessage className='text-xs' />
+                  <AuthFieldMessage
+                    render={(type) =>
+                      type === 'email-taken' ? (
+                        <>
+                          {t('This email is already registered,')}{' '}
+                          <Link to='/sign-in' className={authLinkClass}>
+                            {t('sign in')}
+                          </Link>
+                        </>
+                      ) : undefined
+                    }
+                  />
                 </FormItem>
               )}
             />
 
-            <div className='grid grid-cols-2 gap-3 max-[899px]:gap-2.5'>
-              <div className='flex flex-col gap-1.5'>
-                <Label htmlFor='sign-up-code' className={authLabelClass}>
-                  {t('Verification code')}
-                </Label>
-                <Input
-                  id='sign-up-code'
-                  placeholder={t('6 digits')}
-                  inputMode='numeric'
-                  autoComplete='one-time-code'
-                  className={authInputClass}
-                  value={verificationCode}
-                  onChange={(e) => setVerificationCode(e.target.value)}
-                />
-              </div>
+            <div className='grid grid-cols-2 items-start gap-3 max-[899px]:gap-2.5'>
+              <FormField
+                control={form.control}
+                name='verification_code'
+                render={({ field }) => (
+                  <FormItem className='min-w-0 gap-1.5'>
+                    <FormLabel className={authLabelClass}>
+                      {t('Verification code')}
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder={t('6 digits')}
+                        inputMode='numeric'
+                        autoComplete='one-time-code'
+                        className={authInputClass}
+                        {...field}
+                      />
+                    </FormControl>
+                    <AuthFieldMessage />
+                  </FormItem>
+                )}
+              />
               {passwordField}
             </div>
           </>
@@ -432,10 +528,22 @@ export function SignUpForm({
           </label>
         )}
 
+        {registerError && (
+          <div role='alert' className={authNoticeClass.danger}>
+            <CircleAlert
+              className='mt-0.5 h-4 w-4 shrink-0 text-[#dc2626]'
+              aria-hidden='true'
+            />
+            <span>{registerError}</span>
+          </div>
+        )}
+
         <Button
           type='submit'
           className={authPrimaryButtonClass}
-          disabled={isLoading || consentMissing || !turnstileReady}
+          disabled={
+            isLoading || consentMissing || !turnstileReady || !hasInviteCode
+          }
         >
           {isLoading ? <Loader2 className='h-4 w-4 animate-spin' /> : null}
           {t('Sign up')}
@@ -444,7 +552,7 @@ export function SignUpForm({
         {oauthRegisterEnabled && (
           <OAuthProviders
             status={status}
-            disabled={isLoading || consentMissing}
+            disabled={isLoading || consentMissing || !hasInviteCode}
             onWeChatLogin={hasWeChatLogin ? handleOpenWeChatDialog : undefined}
             isWeChatLoading={isWeChatSubmitting}
           />

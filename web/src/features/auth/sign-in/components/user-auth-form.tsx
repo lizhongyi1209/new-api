@@ -21,7 +21,7 @@ import { Link } from '@tanstack/react-router'
 import { CircleAlert, Loader2, KeyRound } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { z } from 'zod'
 
@@ -40,6 +40,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { login, wechatLoginByCode } from '@/features/auth/api'
+import { AuthFieldMessage } from '@/features/auth/components/auth-field-message'
 import { OAuthProviders } from '@/features/auth/components/oauth-providers'
 import { UserAgreementDialog } from '@/features/auth/components/user-agreement-dialog'
 import { loginFormSchema } from '@/features/auth/constants'
@@ -49,9 +50,15 @@ import {
   authInputClass,
   authLabelClass,
   authLinkClass,
+  authNoticeClass,
   authPasswordClass,
   authPrimaryButtonClass,
 } from '@/features/auth/lib/auth-styles'
+import {
+  formatCountdown,
+  rateLimitRetryAfterSeconds,
+  useRetryCountdown,
+} from '@/features/auth/lib/rate-limit'
 import { setAcceptedAgreementVersion } from '@/features/auth/lib/storage'
 import { beginPasskeyLogin, finishPasskeyLogin } from '@/features/auth/passkey'
 import {
@@ -80,8 +87,9 @@ export function UserAuthForm({
   const [isLoading, setIsLoading] = useState(false)
   const [wechatCode, setWeChatCode] = useState('')
   const [isAgreementOpen, setIsAgreementOpen] = useState(false)
-  // A rejected sign-in is shown next to the form until the user edits it.
-  const [loginError, setLoginError] = useState('')
+  // Set while the server rate-limits sign-ins: the time it may be retried.
+  const [retryAt, setRetryAt] = useState(0)
+  const retrySeconds = useRetryCountdown(retryAt)
   const [passkeySupported, setPasskeySupported] = useState(false)
   const [isPasskeyLoading, setIsPasskeyLoading] = useState(false)
   const [passkeyDomains, setPasskeyDomains] = useState<PasskeyDomains | null>(
@@ -150,11 +158,6 @@ export function UserAuthForm({
     },
   })
 
-  useEffect(() => {
-    const subscription = form.watch(() => setLoginError(''))
-    return () => subscription.unsubscribe()
-  }, [form])
-
   const wechatQrCodeUrl = useMemo(() => {
     return (
       status?.wechat_qrcode ||
@@ -195,10 +198,20 @@ export function UserAuthForm({
       } else if (ledger) {
         handleServerError(createServerError(res, loginFailedMessage))
       } else {
-        setLoginError(createServerError(res, loginFailedMessage).message)
-        form.setFocus('password', { shouldSelect: true })
+        // The username stays; the password is cleared for a fresh attempt.
+        form.setValue('password', '')
+        form.setError(
+          'password',
+          { message: createServerError(res, loginFailedMessage).message },
+          { shouldFocus: true }
+        )
       }
     } catch (error: unknown) {
+      const retryAfter = rateLimitRetryAfterSeconds(error)
+      if (retryAfter !== null && !ledger) {
+        setRetryAt(Date.now() + retryAfter * 1000)
+        return
+      }
       handleServerError(AuthOperationError.from(error, loginFailedMessage))
     } finally {
       setIsLoading(false)
@@ -349,6 +362,30 @@ export function UserAuthForm({
       >
         {passwordLoginEnabled && (
           <>
+            {retrySeconds > 0 && (
+              <div role='alert' className={authNoticeClass.danger}>
+                <CircleAlert
+                  className='mt-0.5 h-4 w-4 shrink-0 text-[#dc2626]'
+                  aria-hidden='true'
+                />
+                <span>
+                  <Trans
+                    t={t}
+                    i18nKey='Too many attempts. Try again in {{minutes}} minutes. Forgot your password? <reset>Reset it</reset>.'
+                    values={{ minutes: Math.ceil(retrySeconds / 60) }}
+                    components={{
+                      reset: (
+                        <Link
+                          to='/forgot-password'
+                          className='text-[#b91c1c] underline'
+                        />
+                      ),
+                    }}
+                  />
+                </span>
+              </div>
+            )}
+
             <FormField
               control={form.control}
               name='username'
@@ -365,7 +402,11 @@ export function UserAuthForm({
                       {...field}
                     />
                   </FormControl>
-                  <FormMessage className='text-xs' />
+                  {ledger ? (
+                    <FormMessage className='text-xs' />
+                  ) : (
+                    <AuthFieldMessage />
+                  )}
                 </FormItem>
               )}
             />
@@ -392,9 +433,17 @@ export function UserAuthForm({
                       autoComplete='current-password'
                       className={ledger ? undefined : authPasswordClass}
                       {...field}
+                      onChange={(event) => {
+                        field.onChange(event)
+                        form.clearErrors('password')
+                      }}
                     />
                   </FormControl>
-                  <FormMessage className='text-xs' />
+                  {ledger ? (
+                    <FormMessage className='text-xs' />
+                  ) : (
+                    <AuthFieldMessage />
+                  )}
                 </FormItem>
               )}
             />
@@ -408,19 +457,6 @@ export function UserAuthForm({
               />
             )}
 
-            {loginError && (
-              <div
-                role='alert'
-                className='flex items-start gap-2 rounded-[10px] border border-[#fecaca] bg-[#fef2f2] px-3 py-2.5 text-[13px] leading-5 text-[#b91c1c]'
-              >
-                <CircleAlert
-                  className='mt-0.5 h-4 w-4 shrink-0'
-                  aria-hidden='true'
-                />
-                <span>{loginError}</span>
-              </div>
-            )}
-
             <Button
               type='submit'
               className={
@@ -428,10 +464,14 @@ export function UserAuthForm({
                   ? 'mt-2 w-full justify-center gap-2'
                   : cn(authPrimaryButtonClass, 'mt-1 gap-2')
               }
-              disabled={isLoading}
+              disabled={isLoading || retrySeconds > 0}
             >
               {isLoading && <Loader2 className='animate-spin' />}
-              {t('Sign in')}
+              {retrySeconds > 0
+                ? t('Retry in {{time}}', {
+                    time: formatCountdown(retrySeconds),
+                  })
+                : t('Sign in')}
             </Button>
           </>
         )}

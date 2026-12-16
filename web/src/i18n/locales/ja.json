@@ -7958,6 +7958,15 @@
     "User agreement version": "利用規約のバージョン",
     "New accounts must accept this version. Change it whenever the agreement changes materially.": "新規アカウントはこのバージョンへの同意が必要です。規約を大きく変更したら更新してください。",
     "Source code repository": "ソースコードリポジトリ",
-    "Public repository of this site's modified source (AGPLv3). The \"Source code\" link on the sign-in pages stays hidden while this is empty.": "このサイトの改変版ソースの公開リポジトリ（AGPLv3）。空欄の間はログインページの「ソースコード」リンクを表示しません。"
+    "Public repository of this site's modified source (AGPLv3). The \"Source code\" link on the sign-in pages stays hidden while this is empty.": "このサイトの改変版ソースの公開リポジトリ（AGPLv3）。空欄の間はログインページの「ソースコード」リンクを表示しません。",
+    "Already taken, try another": "使用済みです。別の名前をお試しください",
+    "At most 128 characters": "128 文字以内",
+    "Incorrect or expired": "誤りまたは期限切れ",
+    "Registration on this site needs an invite link. Open this page from your invite link.": "このサイトの登録には招待リンクが必要です。招待リンクからこのページを開いてください。",
+    "Retry in {{time}}": "{{time}} 後に再試行できます",
+    "This email is already registered": "このメールは登録済みです",
+    "This email is already registered,": "このメールは登録済みです。",
+    "sign in": "ログインへ",
+    "Too many attempts. Try again in {{minutes}} minutes. Forgot your password? <reset>Reset it</reset>.": "試行回数が多すぎます。{{minutes}} 分後にもう一度お試しください。パスワードを忘れた場合は<reset>再設定</reset>できます。"
   }
 }

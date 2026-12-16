@@ -8270,6 +8270,15 @@
     "User agreement version": "User agreement version",
     "New accounts must accept this version. Change it whenever the agreement changes materially.": "New accounts must accept this version. Change it whenever the agreement changes materially.",
     "Source code repository": "Source code repository",
-    "Public repository of this site's modified source (AGPLv3). The \"Source code\" link on the sign-in pages stays hidden while this is empty.": "Public repository of this site's modified source (AGPLv3). The \"Source code\" link on the sign-in pages stays hidden while this is empty."
+    "Public repository of this site's modified source (AGPLv3). The \"Source code\" link on the sign-in pages stays hidden while this is empty.": "Public repository of this site's modified source (AGPLv3). The \"Source code\" link on the sign-in pages stays hidden while this is empty.",
+    "Already taken, try another": "Already taken, try another",
+    "At most 128 characters": "At most 128 characters",
+    "Incorrect or expired": "Incorrect or expired",
+    "Registration on this site needs an invite link. Open this page from your invite link.": "Registration on this site needs an invite link. Open this page from your invite link.",
+    "Retry in {{time}}": "Retry in {{time}}",
+    "This email is already registered": "This email is already registered",
+    "This email is already registered,": "This email is already registered,",
+    "sign in": "sign in",
+    "Too many attempts. Try again in {{minutes}} minutes. Forgot your password? <reset>Reset it</reset>.": "Too many attempts. Try again in {{minutes}} minutes. Forgot your password? <reset>Reset it</reset>."
   }
 }
