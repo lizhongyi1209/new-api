@@ -43,11 +43,11 @@ func filterPricingByUsableGroups(pricing []model.Pricing, usableGroup map[string
 // groupModelRatiosForViewer returns the viewer's group ratio for modelName in
 // every visible group where a per-model rule applies, using the same rule as
 // billing (ratio_setting.ResolveGroupRatio).
-func groupModelRatiosForViewer(userGroup, modelName string, ruleGroups []string) map[string]float64 {
+func groupModelRatiosForViewer(userId int, userGroup, modelName string, ruleGroups []string) map[string]float64 {
 	var ratios map[string]float64
 	for _, group := range ruleGroups {
-		resolved := ratio_setting.ResolveGroupRatio(userGroup, group, modelName)
-		if !resolved.HasModelRatio {
+		resolved := ratio_setting.ResolveUserGroupRatio(userId, userGroup, group, modelName)
+		if resolved.Source != ratio_setting.GroupRatioSourceGroupModel && resolved.Source != ratio_setting.GroupRatioSourceUserModel {
 			continue
 		}
 		if ratios == nil {
@@ -60,6 +60,7 @@ func groupModelRatiosForViewer(userGroup, modelName string, ruleGroups []string)
 
 func GetPricing(c *gin.Context) {
 	userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
+	userId := c.GetInt("id")
 	usableGroup := service.GetUserUsableGroups(userGroup)
 	pricing := filterPricingByUsableGroups(model.GetPricing(), usableGroup)
 	groupRatio := ratio_setting.GetGroupRatioCopy()
@@ -73,16 +74,28 @@ func GetPricing(c *gin.Context) {
 				groupRatio[group] = ratio
 			}
 		}
+		// A user's own ratio for the whole group wins over every group rule.
+		if ratio, ok := ratio_setting.GetUserGroupRatio(userId, group); ok {
+			groupRatio[group] = ratio
+		}
 	}
 
 	var ruleGroups []string
+	seenRuleGroups := map[string]bool{}
 	for group := range ratio_setting.GetGroupModelRatioCopy() {
-		if _, ok := groupRatio[group]; ok {
+		if _, ok := groupRatio[group]; ok && !seenRuleGroups[group] {
+			seenRuleGroups[group] = true
+			ruleGroups = append(ruleGroups, group)
+		}
+	}
+	for _, group := range ratio_setting.UserGroupRatioGroups(userId) {
+		if _, ok := groupRatio[group]; ok && !seenRuleGroups[group] {
+			seenRuleGroups[group] = true
 			ruleGroups = append(ruleGroups, group)
 		}
 	}
 	for i := range pricing {
-		pricing[i].GroupModelRatios = groupModelRatiosForViewer(userGroup, pricing[i].ModelName, ruleGroups)
+		pricing[i].GroupModelRatios = groupModelRatiosForViewer(userId, userGroup, pricing[i].ModelName, ruleGroups)
 		itemGroupRatio := groupRatio
 		if len(pricing[i].GroupModelRatios) > 0 {
 			itemGroupRatio = maps.Clone(groupRatio)

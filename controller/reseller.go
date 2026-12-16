@@ -69,6 +69,12 @@ func GetResellerPricing(c *gin.Context) {
 			specialGroups[group] = true
 		}
 	}
+	for group := range costRatios {
+		if ratio, ok := ratio_setting.GetUserGroupRatio(user.Id, group); ok {
+			costRatios[group] = ratio
+			specialGroups[group] = true
+		}
+	}
 	catalog := model.BuildResellerPricingCatalog(
 		model.GetPricing(),
 		user.Group,
@@ -78,14 +84,21 @@ func GetResellerPricing(c *gin.Context) {
 		costRatios,
 		specialGroups,
 	)
-	ruleGroups := ratio_setting.GetGroupModelRatioCopy()
+	ruleGroups := map[string]bool{}
+	for group := range ratio_setting.GetGroupModelRatioCopy() {
+		ruleGroups[group] = true
+	}
+	for _, group := range ratio_setting.UserGroupRatioGroups(user.Id) {
+		ruleGroups[group] = true
+	}
 	for i := range catalog.Models {
 		for group := range ruleGroups {
 			if _, ok := usableGroups[group]; !ok {
 				continue
 			}
 			official := ratio_setting.ResolveGroupRatio("", group, catalog.Models[i].ModelName)
-			if !official.HasModelRatio {
+			cost := ratio_setting.ResolveUserGroupRatio(user.Id, user.Group, group, catalog.Models[i].ModelName)
+			if !official.HasModelRatio && cost.Source != ratio_setting.GroupRatioSourceUserModel {
 				continue
 			}
 			if catalog.Models[i].GroupRatios == nil {
@@ -93,7 +106,7 @@ func GetResellerPricing(c *gin.Context) {
 			}
 			catalog.Models[i].GroupRatios[group] = model.ResellerModelGroupRatio{
 				OfficialRatio: official.Ratio,
-				CostRatio:     ratio_setting.ResolveGroupRatio(user.Group, group, catalog.Models[i].ModelName).Ratio,
+				CostRatio:     cost.Ratio,
 			}
 		}
 	}

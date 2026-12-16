@@ -898,6 +898,7 @@ func executeTaskSubmissionWith(
 		GroupRatio:           relayInfo.PriceData.GroupRatioInfo.GroupRatio,
 		GroupDefaultRatio:    relayInfo.PriceData.GroupRatioInfo.GroupDefaultRatio,
 		GroupModelRatio:      relayInfo.PriceData.GroupRatioInfo.GroupModelRatio,
+		GroupRatioSource:     relayInfo.PriceData.GroupRatioInfo.GroupRatioSource,
 		ModelRatio:           relayInfo.PriceData.ModelRatio,
 		CompletionRatio:      relayInfo.PriceData.CompletionRatio,
 		VideoCompletionRatio: relayInfo.PriceData.VideoCompletionRatio,

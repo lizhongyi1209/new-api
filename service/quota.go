@@ -112,7 +112,7 @@ func PreWssConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, usag
 	if exists {
 		relayInfo.UsingGroup = autoGroup.(string)
 	}
-	actualGroupRatio := ratio_setting.ResolveGroupRatio(relayInfo.UserGroup, relayInfo.UsingGroup, modelName).Ratio
+	actualGroupRatio := ratio_setting.ResolveUserGroupRatio(relayInfo.UserId, relayInfo.UserGroup, relayInfo.UsingGroup, modelName).Ratio
 	logger.LogDebug(ctx, "final group ratio: %f", actualGroupRatio)
 
 	quotaInfo := QuotaInfo{

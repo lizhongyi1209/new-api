@@ -509,8 +509,13 @@ func taskBillingOther(task *model.Task) *model.LogOther {
 		}
 		other.SetPublic("group_ratio", bc.GroupRatio)
 		if bc.GroupModelRatio > 0 {
-			other.SetPublic("group_default_ratio", bc.GroupDefaultRatio)
 			other.SetPublic("group_model_ratio", bc.GroupModelRatio)
+		}
+		if bc.GroupModelRatio > 0 || bc.GroupRatioSource != "" {
+			other.SetPublic("group_default_ratio", bc.GroupDefaultRatio)
+		}
+		if bc.GroupRatioSource != "" {
+			other.SetPublic("group_ratio_source", bc.GroupRatioSource)
 		}
 		if priceData := taskBillingContextPriceData(bc); priceData != nil {
 			for k, v := range priceData.OtherRatios() {
@@ -840,7 +845,7 @@ func RecalculateTaskQuotaByTokens(ctx context.Context, task *model.Task, totalTo
 		if group == "" {
 			return false
 		}
-		finalGroupRatio = ratio_setting.ResolveGroupRatio("", group, taskModelName(task)).Ratio
+		finalGroupRatio = ratio_setting.ResolveUserGroupRatio(task.UserId, "", group, taskModelName(task)).Ratio
 	}
 
 	// 计算 OtherRatios 乘积（视频折扣、时长等）

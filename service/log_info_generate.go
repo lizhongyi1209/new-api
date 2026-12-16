@@ -147,13 +147,17 @@ func AppendClientRequestAuditInfo(ctx *gin.Context, other *model.LogOther) {
 // ratio that replaced the group's default ratio. group_ratio stays the ratio
 // actually billed.
 func GroupModelRatioLogFields(info hosttypes.GroupRatioInfo) map[string]any {
-	if !info.HasModelRatio {
+	if info.GroupRatioSource == "" && !info.HasModelRatio {
 		return nil
 	}
-	return map[string]any{
-		"group_default_ratio": info.GroupDefaultRatio,
-		"group_model_ratio":   info.GroupModelRatio,
+	fields := map[string]any{"group_default_ratio": info.GroupDefaultRatio}
+	if info.HasModelRatio {
+		fields["group_model_ratio"] = info.GroupModelRatio
 	}
+	if info.GroupRatioSource != "" {
+		fields["group_ratio_source"] = info.GroupRatioSource
+	}
+	return fields
 }
 
 func GenerateTextOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, modelRatio, groupRatio, completionRatio float64,

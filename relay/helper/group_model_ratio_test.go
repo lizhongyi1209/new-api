@@ -115,3 +115,42 @@ func TestModelPriceHelperPreConsumesWithGroupModelRatio(t *testing.T) {
 		})
 	}
 }
+
+// A per-user rule decides the ratio a request is billed with, and records
+// which rule it was; users without rules keep the group rules.
+func TestHandleGroupRatioAppliesUserGroupRatios(t *testing.T) {
+	useGroupModelRatioFixture(t, `{"seedance":{"seedance-mini":0.4}}`)
+	ratio_setting.ReplaceUserGroupRatios([]ratio_setting.UserGroupRatioRule{
+		{UserId: 229, Group: "seedance", Ratio: 0.35},
+		{UserId: 229, Group: "seedance", ModelName: "seedance-pro", Ratio: 0.5},
+	})
+	t.Cleanup(func() { ratio_setting.ReplaceUserGroupRatios(nil) })
+
+	for _, tc := range []struct {
+		name      string
+		userId    int
+		userGroup string
+		model     string
+		want      float64
+		source    string
+		preWant   int
+	}{
+		{"user model rule", 229, "vip", "seedance-pro", 0.5, ratio_setting.GroupRatioSourceUserModel, 2500},
+		{"user group rule beats group model rule", 229, "vip", "seedance-mini", 0.35, ratio_setting.GroupRatioSourceUserGroup, 1750},
+		{"other user keeps group model rule", 8, "default", "seedance-mini", 0.4, ratio_setting.GroupRatioSourceGroupModel, 2000},
+		{"other user keeps group ratio", 8, "default", "seedance-pro", 0.7, "", 3500},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+			ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+			info := &relaycommon.RelayInfo{UserId: tc.userId, OriginModelName: tc.model, UserGroup: tc.userGroup, UsingGroup: "seedance", RelayFormat: types.RelayFormatOpenAI, BillingRequestInput: &billingexpr.RequestInput{}}
+
+			price, err := ModelPriceHelper(ctx, info, 0, &types.TokenCountMeta{})
+
+			require.NoError(t, err)
+			assert.InDelta(t, tc.want, price.GroupRatioInfo.GroupRatio, 1e-12)
+			assert.Equal(t, tc.source, price.GroupRatioInfo.GroupRatioSource)
+			assert.Equal(t, tc.preWant, price.QuotaToPreConsume)
+		})
+	}
+}

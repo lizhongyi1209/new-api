@@ -24,6 +24,9 @@ type GroupRatioInfo struct {
 	GroupDefaultRatio float64
 	GroupModelRatio   float64
 	HasModelRatio     bool
+	// GroupRatioSource names the rule that set GroupRatio when it is more
+	// specific than the group ratio (ratio_setting.GroupRatioSource*).
+	GroupRatioSource string
 }
 
 type PriceData struct {

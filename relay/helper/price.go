@@ -42,7 +42,7 @@ func HandleGroupRatio(ctx *gin.Context, relayInfo *relaycommon.RelayInfo) hostty
 		relayInfo.UsingGroup = autoGroup.(string)
 	}
 
-	resolved := ratio_setting.ResolveGroupRatio(relayInfo.UserGroup, relayInfo.UsingGroup, relayInfo.OriginModelName)
+	resolved := ratio_setting.ResolveUserGroupRatio(relayInfo.UserId, relayInfo.UserGroup, relayInfo.UsingGroup, relayInfo.OriginModelName)
 	return GroupRatioInfoFromResolution(resolved)
 }
 
@@ -54,14 +54,19 @@ func GroupRatioInfoFromResolution(resolved ratio_setting.GroupRatioResolution) h
 		GroupRatio:        resolved.Ratio,
 		GroupSpecialRatio: -1,
 	}
-	if resolved.HasSpecialRatio {
+	if resolved.HasSpecialRatio || resolved.HasUserRatio {
 		groupRatioInfo.GroupSpecialRatio = resolved.Ratio
 		groupRatioInfo.HasSpecialRatio = true
 	}
-	if resolved.HasModelRatio {
+	switch resolved.Source {
+	case ratio_setting.GroupRatioSourceGroupModel:
 		groupRatioInfo.GroupDefaultRatio = resolved.DefaultRatio
 		groupRatioInfo.GroupModelRatio = resolved.ModelRatio
 		groupRatioInfo.HasModelRatio = true
+		groupRatioInfo.GroupRatioSource = resolved.Source
+	case ratio_setting.GroupRatioSourceUserModel, ratio_setting.GroupRatioSourceUserGroup:
+		groupRatioInfo.GroupDefaultRatio = resolved.DefaultRatio
+		groupRatioInfo.GroupRatioSource = resolved.Source
 	}
 	return groupRatioInfo
 }

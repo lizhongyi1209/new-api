@@ -104,6 +104,10 @@ type GroupRatioResolution struct {
 	// ModelRatio is the per-model override (GroupModelRatio), when matched.
 	ModelRatio    float64
 	HasModelRatio bool
+	// Source names the rule that set Ratio (GroupRatioSource*); filled by
+	// ResolveUserGroupRatio. HasUserRatio is set when a per-user rule won.
+	Source       string
+	HasUserRatio bool
 }
 
 // ResolveGroupRatio is the single rule for the group ratio of a request:

@@ -227,6 +227,11 @@ func LoadOptionsFromDatabase() error {
 		}
 	}
 	applyPasskeyDomainOptions(passkeyOptions)
+	// Per-user group ratios live in their own table but follow the option
+	// lifecycle: loaded on start, on every sync and when another node saves.
+	if err := LoadUserGroupRatios(); err != nil {
+		common.SysError(common.LogText("failed to load user group ratios: %s", err.Error()))
+	}
 	return nil
 }
 

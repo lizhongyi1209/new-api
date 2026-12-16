@@ -353,6 +353,7 @@ type TaskBillingContext struct {
 	// replaced the group's default ratio at submission (GroupModelRatio option).
 	GroupDefaultRatio float64 `json:"group_default_ratio,omitempty"`
 	GroupModelRatio   float64 `json:"group_model_ratio,omitempty"`
+	GroupRatioSource  string  `json:"group_ratio_source,omitempty"`
 }
 
 // GetUpstreamTaskID 获取上游真实 task ID（用于与 provider 通信）
