@@ -16,10 +16,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
-import { Home } from '@/features/home'
+import { resolveAuthentication } from '@/lib/auth-session'
+import { useAuthStore } from '@/stores/auth-store'
 
+// The site has no public home page: visitors land on sign-in, signed-in
+// users on the dashboard. Query strings such as ?aff= are read by the root
+// route before this redirect.
 export const Route = createFileRoute('/')({
-  component: Home,
+  beforeLoad: async () => {
+    await resolveAuthentication()
+    const { auth } = useAuthStore.getState()
+    throw redirect({ to: auth.user ? '/dashboard' : '/sign-in', replace: true })
+  },
 })
