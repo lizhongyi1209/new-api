@@ -34,7 +34,8 @@ func SetRelayRouter(router *gin.Engine) {
 	temporaryUploadRouter.Use(middleware.RouteTag("relay"))
 	temporaryUploadRouter.Use(middleware.SystemPerformanceCheck())
 	temporaryUploadRouter.Use(middleware.TokenAuth())
-	temporaryUploadRouter.Use(middleware.UploadRateLimit())
+	// No per-IP upload limit: GoodGood sends every reference upload from one
+	// egress IP, and the 10-per-minute cap failed concurrent generation jobs.
 	temporaryUploadRouter.POST("/uploads", controller.UploadTemporaryInputAttachment)
 	{
 		modelsRouter.GET("", func(c *gin.Context) {
